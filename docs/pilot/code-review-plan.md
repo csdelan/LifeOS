@@ -686,3 +686,4 @@ built.
   writes); CR155 (a review counts a habit's first day in the home zone); CR156 (every route reads
   its day through `searchDay`, and Reviews no longer takes any text); CR157 (two comments no longer
   call `/mcp` read-only). The review's "Not fixed tonight" says why each of the rest waits.
+- **2026-11-20** at ebebf32: 6.6 (+0.2; 6.60 from 6.44). [Review](../agents/quality-reviews/2026-11-20.md).
