@@ -1040,8 +1040,11 @@ vault's folder) showed why:
 - LifeOS checks only a token's signature and expiry. So an agent keeps working for up to an hour
   after its session is deleted, and the failure shows only at its next renewal.
 
-Afterwards Supabase held only two web sessions and no agent ones. The sweep can't reach LifeOS
-again until every LifeOS tab has been reloaded or closed and `lifeos-sweep` is signed in again.
+Afterwards Supabase held only two web sessions and no agent ones. Chris closed every LifeOS tab
+on the three machines he uses it on, then signed `lifeos-sweep` in again at 11:03 (choosing
+Re-authenticate in `/mcp`; Reconnect only retries the dead tokens). It kept its client,
+`d23751f0-…`, and so its level. At 12:11, past the token's hour and with no session open, the
+desktop app's own Claude Code in the vault's folder renewed the sign-in by itself and connected.
 
 ### 5.1 The switch
 
