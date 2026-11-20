@@ -8,14 +8,18 @@
  */
 import { describe, expect, it } from "vitest";
 
-const sources = import.meta.glob<string>(["./*.tsx", "!./*.test.tsx"], {
+// The detail's own files, and the timer's, whose panel the detail shows (code review CR160).
+const sources = import.meta.glob<string>(["./*.tsx", "!./*.test.tsx", "../timer/*.tsx", "!../timer/*.test.tsx"], {
   query: "?raw",
   import: "default",
   eager: true,
 });
 
 /** Files that read and needn't say a failure, with why. */
-const exempt: Record<string, string> = {};
+const exempt: Record<string, string> = {
+  "../timer/running-timer.tsx":
+    "The shell's running-timer chip, shown only while a timer runs; the Task's own timer panel says a failed read.",
+};
 
 /** The read hooks a file imports from `@/lib/queries` (the write seam isn't a read). */
 function readHooks(source: string): string[] {

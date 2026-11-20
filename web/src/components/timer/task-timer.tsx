@@ -10,6 +10,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { ReadFailed } from "@/components/primitives/read-state";
 import { Button } from "@/components/ui/button";
 import { useTimerControl } from "@/components/timer/use-timer-control";
 import { useTimer } from "@/lib/queries";
@@ -64,7 +65,8 @@ export function TaskTimerPanel({
   estimate?: string | null;
   className?: string;
 }) {
-  const { data: timer, isLoading } = useTimer(taskId);
+  const read = useTimer(taskId);
+  const { data: timer, isLoading } = read;
   const { run, pending } = useTimerControl(taskId);
   const [confirming, setConfirming] = useState(false);
   const state: TimerState = timer?.state ?? "stopped";
@@ -73,7 +75,10 @@ export function TaskTimerPanel({
   const estimateSeconds = parseEstimateSeconds(estimate);
   const active = state !== "stopped";
   const closed = isTerminal(status);
-  const actions = availableActions(state, closed);
+  // A read that failed with nothing to show isn't a stopped timer (code review CR160): it says
+  // so, and offers no Start on a timer that may be running.
+  const unread = read.isError && !timer;
+  const actions = unread ? [] : availableActions(state, closed);
   const name = title ?? timer?.subjectTitle ?? "this task";
 
   return (
@@ -101,7 +106,8 @@ export function TaskTimerPanel({
           </span>
         )}
         <div className="ml-auto flex flex-wrap items-center gap-1.5">
-          {closed && !active ? (
+          <ReadFailed read={read} what="The timer" />
+          {closed && !active && !unread ? (
             <span className="text-xs text-muted-foreground">Reopen the task to time it.</span>
           ) : null}
           {actions.map((action) => {
