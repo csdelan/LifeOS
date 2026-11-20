@@ -36,6 +36,53 @@ export function homeDayAt(instant: Date, timeZone: string = homeTimeZone()): str
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
+const clockFormats = new Map<string, Intl.DateTimeFormat | null>();
+
+function clockFormat(timeZone: string): Intl.DateTimeFormat | null {
+  if (!clockFormats.has(timeZone)) {
+    try {
+      clockFormats.set(
+        timeZone,
+        new Intl.DateTimeFormat("en-US", {
+          timeZone,
+          hourCycle: "h23",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+        }),
+      );
+    } catch {
+      clockFormats.set(timeZone, null);
+    }
+  }
+  return clockFormats.get(timeZone) ?? null;
+}
+
+/**
+ * The instant (ms) that `day` (`yyyy-MM-dd`) at `time` (`HH:mm`) names in the home zone (code
+ * review CR158), so a day and time typed on a page land on that day at home whatever zone the
+ * browser is in. A zone this browser doesn't know reads as its own clock's.
+ */
+export function homeInstant(day: string, time: string, timeZone: string = homeTimeZone()): number {
+  const [y, m, d] = day.split("-").map(Number);
+  const [h, min] = time.split(":").map(Number);
+  const format = clockFormat(timeZone);
+  if (!format) return new Date(y, m - 1, d, h, min).getTime();
+  const wall = Date.UTC(y, m - 1, d, h, min);
+  // How far the zone's wall clock is ahead of UTC at an instant.
+  const offset = (at: number) => {
+    const part = (type: Intl.DateTimeFormatPartTypes) =>
+      Number(format.formatToParts(new Date(at)).find((p) => p.type === type)?.value ?? 0);
+    return Date.UTC(part("year"), part("month") - 1, part("day"), part("hour"), part("minute"), part("second")) - at;
+  };
+  // Twice, so a wall time near a change of the clocks takes the offset it has, not the guess's.
+  const first = wall - offset(wall);
+  return wall - offset(first);
+}
+
 /** Today in the home zone, `YYYY-MM-DD`. */
 export function todayIso(): string {
   return homeDayAt(new Date());

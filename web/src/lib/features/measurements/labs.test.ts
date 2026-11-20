@@ -135,6 +135,18 @@ describe("when a visit's sample was collected", () => {
     );
   });
 
+  // Code review CR158: the day and time are the home zone's, not the browser's, so from a browser
+  // east of Pacific a visit still lands on the day the sheet showed.
+  it("reads the day and time in the home zone, whatever zone the browser is in", () => {
+    const tokyoEvening = Date.parse("2026-11-09T11:00:00Z"); // 3 AM on the 9th in Pacific
+    expect(collectedInstant("2026-11-08", "08:15", tokyoEvening, "America/Los_Angeles")).toBe("2026-11-08T16:15:00.000Z");
+    expect(collectedInstant("2026-11-08", "", tokyoEvening, "America/Los_Angeles")).toBe("2026-11-08T20:00:00.000Z");
+    // Today at home before its noon: now.
+    expect(collectedInstant("2026-11-09", "", tokyoEvening, "America/Los_Angeles")).toBe(
+      new Date(tokyoEvening).toISOString(),
+    );
+  });
+
   it("is nothing while the day or time is incomplete", () => {
     expect(collectedInstant("", "", morning)).toBeNull();
     expect(collectedInstant("2026-11-08", "8", morning)).toBeNull();

@@ -4,7 +4,8 @@
  * serves (`GET /api/measurements/catalog`, code review CR73); a test's range follows its newest
  * report.
  */
-import { formatDay } from "@/lib/dates";
+import { formatDay, homeDayAt, homeInstant } from "@/lib/dates";
+import { homeTimeZone } from "@/lib/public-config";
 import {
   DECIMALS_MAX,
   NAME_MAX,
@@ -164,31 +165,25 @@ export function labsUsed(visits: readonly Pick<LabVisitRow, "lab">[]): string[] 
 // When the sample was collected
 // ---------------------------------------------------------------------------
 
-function pad(n: number): string {
-  return String(n).padStart(2, "0");
-}
-
-/** The local day of an instant, `yyyy-MM-dd`. */
-function localDay(ms: number): string {
-  const d = new Date(ms);
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-
 /**
- * The instant a visit's day and optional time (`HH:mm`) name: that time, else noon, as a reading
- * with no time is (§6) — or now, for today before noon. Null when the day or time is incomplete.
+ * The instant a visit's day and optional time (`HH:mm`) name in the home zone (code review
+ * CR158), the day the sheet shows: that time, else noon, as a reading with no time is (§6) — or
+ * now, for today before noon. Null when the day or time is incomplete.
  */
-export function collectedInstant(day: string, time: string, now: number): string | null {
+export function collectedInstant(
+  day: string,
+  time: string,
+  now: number,
+  timeZone: string = homeTimeZone(),
+): string | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
-  const [y, m, d] = day.split("-").map(Number);
   const clock = time.trim();
   if (clock) {
     if (!/^\d{2}:\d{2}$/.test(clock)) return null;
-    const [h, min] = clock.split(":").map(Number);
-    return new Date(y, m - 1, d, h, min).toISOString();
+    return new Date(homeInstant(day, clock, timeZone)).toISOString();
   }
-  const noon = new Date(y, m - 1, d, 12, 0).getTime();
-  return new Date(noon > now && day === localDay(now) ? now : noon).toISOString();
+  const noon = homeInstant(day, "12:00", timeZone);
+  return new Date(noon > now && day === homeDayAt(new Date(now), timeZone) ? now : noon).toISOString();
 }
 
 // ---------------------------------------------------------------------------

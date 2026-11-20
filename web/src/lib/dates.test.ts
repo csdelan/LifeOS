@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { homeDayAt, isOverdue, searchDay, todayIso } from "@/lib/dates";
+import { homeDayAt, homeInstant, isOverdue, searchDay, todayIso } from "@/lib/dates";
 
 // 06:30 UTC on 15 February 2003: 10:30 pm on the 14th in Pacific time. UTC+14 (Kiritimati)
 // and UTC−11 (Pago Pago) are a day apart, as in the kernel's HomeCalendarTests.
@@ -37,6 +37,35 @@ describe("the home zone's day (code review CR22)", () => {
     vi.useFakeTimers();
     vi.setSystemTime(instant);
     expect(todayIso()).toBe(local);
+  });
+});
+
+// Code review CR158: a day and a wall-clock time typed on a page are the home zone's, whatever
+// zone the browser is in, so what the kernel files lands on the day the page showed.
+describe("the instant a home day and time name", () => {
+  it.each([
+    ["America/Los_Angeles", "2026-11-08", "12:00", "2026-11-08T20:00:00.000Z"],
+    ["America/Los_Angeles", "2026-07-08", "08:15", "2026-07-08T15:15:00.000Z"],
+    ["Asia/Tokyo", "2026-11-08", "12:00", "2026-11-08T03:00:00.000Z"],
+    ["Pacific/Kiritimati", "2026-11-08", "00:30", "2026-11-07T10:30:00.000Z"],
+    ["UTC", "2026-11-08", "23:59", "2026-11-08T23:59:00.000Z"],
+  ])("reads %s's %s at %s", (zone, day, time, expected) => {
+    expect(new Date(homeInstant(day, time, zone)).toISOString()).toBe(expected);
+    expect(homeDayAt(new Date(homeInstant(day, time, zone)), zone)).toBe(day);
+  });
+
+  it("holds across a change of the clocks", () => {
+    // Pacific springs forward at 2 AM on 8 March 2026 and falls back at 2 AM on 1 November.
+    expect(new Date(homeInstant("2026-03-08", "12:00", "America/Los_Angeles")).toISOString()).toBe(
+      "2026-03-08T19:00:00.000Z",
+    );
+    expect(new Date(homeInstant("2026-11-01", "12:00", "America/Los_Angeles")).toISOString()).toBe(
+      "2026-11-01T20:00:00.000Z",
+    );
+  });
+
+  it("falls back to the browser's own clock with a zone it doesn't know", () => {
+    expect(homeInstant("2026-11-08", "12:00", "Mars/Olympus")).toBe(new Date(2026, 10, 8, 12, 0).getTime());
   });
 });
 
