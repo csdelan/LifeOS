@@ -1012,6 +1012,37 @@ the vault, in `99 System/tools/nightly-sweep-task.md`. Found on the way:
   agent's write level and carries it to the new client when the agent connects again, as it does
   the Person, and shows each client's id under its website.
 
+**2026-11-20:** the 03:00 sweep couldn't reach LifeOS. `lifeos-sweep` needed signing in, then
+hung on "connecting". Supabase's auth logs and a headless rerun (`claude -p --debug=mcp` in the
+vault's folder) showed why:
+- Claude Code does renew a sign-in when nobody is watching. When the hour-long access token has
+  five minutes or less left and a refresh token is stored, it asks Supabase for a new one. The
+  desktop app's sessions and `claude` in a terminal read the same `~/.claude/.credentials.json`
+  and share a lock for that.
+- Supabase refused with `refresh_token_not_found`, because the session behind the token was gone.
+  At 00:00:52 on 11-20, a browser tab on Chris's Windows PC sent
+  `POST /auth/v1/logout?scope=global`. That deletes every session of his account: the sweep's,
+  claude.ai's connector's and his other browsers'. Today's code can only sign out with
+  `scope=local` (141fbda), so that tab was still running a build from before that deploy on
+  2026-11-16. Tabs in one browser share a sign-in, so it was signed in again whenever Chris signed
+  in elsewhere in that browser. A page picks up a new build only when a file it loads lazily has
+  gone (`lib/new-build.ts`), so a tab left on one page keeps its build for days. The same tab most
+  likely cut off claude.ai's connector before the 11-17 sweep, but that day's logs are gone.
+- Why the tab signed out isn't proven. In the minute the day turned, it read Connected agents'
+  grants and renewed its sign-in three times. That minute is when `HomeDayRollover` resets every
+  cached read, and the old build signed out globally on a 401 from `/api/me`. Staging's own logs
+  from that hour are gone.
+- The "connecting" hang is the same failure, not a second one. Supabase answers a refused renewal
+  in its own shape (`{"code":400,"error_code":"refresh_token_not_found","msg":...}`), not OAuth's
+  (`{"error":"invalid_grant"}`). So Claude Code takes it for a server fault, retries three times,
+  keeps the dead tokens and dials again, rather than clearing them and asking for a sign-in. A
+  stopped staging machine also answers the first call slowly, which Claude Code waits out.
+- LifeOS checks only a token's signature and expiry. So an agent keeps working for up to an hour
+  after its session is deleted, and the failure shows only at its next renewal.
+
+Afterwards Supabase held only two web sessions and no agent ones. The sweep can't reach LifeOS
+again until every LifeOS tab has been reloaded or closed and `lifeos-sweep` is signed in again.
+
 ### 5.1 The switch
 
 `Mcp__Writes` has three levels: `off` (the default), `capture` and `full`. A write tool is
@@ -1292,9 +1323,12 @@ About routines, which are a research preview:
 - Chris's claude.ai connectors, LifeOS included, attach to a routine by default. Servers added
   with `claude mcp add` don't.
 - A routine can have GitHub repos attached, which each run clones.
-- The docs don't settle three things, which 3.1 does: whether the connector's sign-in renews
-  during a run nobody is watching, whether a routine can be fired with no repo attached, and
-  which branches a run may push to.
+- The docs don't settle two things, which 3.1 does: whether a routine can be fired with no repo
+  attached, and which branches a run may push to.
+- Whether a sign-in renews during a run nobody is watching is settled for Claude Code (2026-11-20,
+  §5 status): it does, for as long as the Supabase session behind it lives. Every agent signs in
+  as Chris, so one global sign-out from any of his sessions ends them all, and an agent learns
+  this only at its next renewal, up to an hour later.
 
 ### 6.2 Handing Claude a job
 
