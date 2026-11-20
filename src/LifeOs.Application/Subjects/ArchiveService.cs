@@ -82,8 +82,7 @@ public sealed class ArchiveService(
             return;
         }
 
-        if (all.Any(s => !s.Archived && s.Id != id
-                         && string.Equals(s.Name.Trim(), space.Name.Trim(), StringComparison.OrdinalIgnoreCase)))
+        if (UniqueNames.TakenBy(all, space.Name, id) is not null)
         {
             throw new InvalidOperationException(
                 $"You already have a space called '{space.Name}': rename one of them first.");
@@ -99,8 +98,7 @@ public sealed class ArchiveService(
             return;
         }
 
-        if (all.Any(m => !m.Archived && m.Id != id
-                         && string.Equals(m.Name.Trim(), metric.Name.Trim(), StringComparison.OrdinalIgnoreCase)))
+        if (UniqueNames.TakenBy(all, metric.Name, id) is not null)
         {
             throw new InvalidOperationException(
                 $"You already have a metric called '{metric.Name}': rename one of them first.");

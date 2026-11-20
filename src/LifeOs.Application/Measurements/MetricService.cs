@@ -303,9 +303,7 @@ public sealed class MetricService(
 
     private async Task CheckFreeAsync(string name, Guid? except, CancellationToken cancellationToken)
     {
-        var taken = (await ListAsync(cancellationToken: cancellationToken))
-            .FirstOrDefault(m => m.Id != except && Same(m.Name, name));
-        if (taken is not null)
+        if (UniqueNames.TakenBy(await metrics.GetMetricsAsync(cancellationToken), name, except) is { } taken)
         {
             throw new InvalidOperationException($"You already have a metric called '{taken.Name}'.");
         }
@@ -316,5 +314,5 @@ public sealed class MetricService(
 
     private static string Plural(int n, string noun) => n == 1 ? $"1 {noun}" : $"{n} {noun}s";
 
-    private static bool Same(string a, string b) => string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
+    private static bool Same(string a, string b) => UniqueNames.Same(a, b);
 }

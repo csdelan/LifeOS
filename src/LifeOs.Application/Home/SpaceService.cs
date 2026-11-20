@@ -233,9 +233,7 @@ public sealed class SpaceService(
 
     private async Task CheckFreeAsync(string name, Guid? except, CancellationToken cancellationToken)
     {
-        var taken = (await ListAsync(cancellationToken: cancellationToken))
-            .FirstOrDefault(s => s.Id != except && Same(s.Name, name));
-        if (taken is not null)
+        if (UniqueNames.TakenBy(await spaces.GetSpacesAsync(cancellationToken), name, except) is { } taken)
         {
             throw new InvalidOperationException($"You already have a space called '{taken.Name}'.");
         }
@@ -285,5 +283,5 @@ public sealed class SpaceService(
         return await ReadAsync(space.Id, cancellationToken);
     }
 
-    private static bool Same(string a, string b) => string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
+    private static bool Same(string a, string b) => UniqueNames.Same(a, b);
 }

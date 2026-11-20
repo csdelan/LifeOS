@@ -145,7 +145,9 @@ public sealed class RenameServiceTests(ClassDatabase classDb) : IClassFixture<Cl
                 KernelDataSource.For(classDb.ConnectionString),
                 new TestClock(new DateTimeOffset(2026, 1, 15, 12, 0, 0, TimeSpan.Zero)),
                 PostgresFixture.HabitViewZone),
-            provider.GetRequiredService<ITaskSeriesRepository>());
+            provider.GetRequiredService<ITaskSeriesRepository>(),
+            provider.GetRequiredService<ISpaceRepository>(),
+            provider.GetRequiredService<IMetricRepository>());
         var ns = Guid.NewGuid().ToString("N");
 
         var series = await subjects.CreateAsync(

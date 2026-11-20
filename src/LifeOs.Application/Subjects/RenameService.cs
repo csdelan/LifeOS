@@ -16,10 +16,14 @@ namespace LifeOs.Application.Subjects;
 /// created); past occurrences and ones renamed individually keep their own titles.
 /// Renaming a repeating Task does the same for its open repetitions (D16).
 /// </para>
+/// <para>
+/// A Space or a Metric keeps its own name rules (code review CR159): one line, 1–60 characters,
+/// and not the name of another live one (<see cref="UniqueNames"/>), as its service's set does.
+/// </para>
 /// </summary>
 public sealed class RenameService(
     SubjectService subjects, ISubjectRepository repository, IAppointmentRepository appointments, IHomeCalendar calendar,
-    ITaskSeriesRepository taskSeries)
+    ITaskSeriesRepository taskSeries, ISpaceRepository spaces, IMetricRepository metrics)
 {
     /// <summary>
     /// Renames the subject named by <paramref name="reference"/> (urn, short id, or
@@ -43,6 +47,23 @@ public sealed class RenameService(
         if (string.Equals(cleanTitle, subject.Title, StringComparison.Ordinal))
         {
             return new RenameResult(subject, subject.Title, Changed: false, OccurrencesRenamed: 0);
+        }
+
+        if (subject.Type == SubjectTypes.Space)
+        {
+            cleanTitle = SpaceLimits.CheckName(cleanTitle);
+            if (UniqueNames.TakenBy(await spaces.GetSpacesAsync(cancellationToken), cleanTitle, subject.Id) is { } space)
+            {
+                throw new InvalidOperationException($"You already have a space called '{space.Name}'.");
+            }
+        }
+        else if (subject.Type == SubjectTypes.Metric)
+        {
+            cleanTitle = MetricLimits.CheckName(cleanTitle);
+            if (UniqueNames.TakenBy(await metrics.GetMetricsAsync(cancellationToken), cleanTitle, subject.Id) is { } metric)
+            {
+                throw new InvalidOperationException($"You already have a metric called '{metric.Name}'.");
+            }
         }
 
         bool updated;
