@@ -7,7 +7,9 @@ namespace LifeOs.Application.Subjects;
 /// repeating Task's follow-ups. The write has landed by then, so a follow-up that fails is told to
 /// the <see cref="IFollowUpLog"/> and answered as pending, never thrown: a throw reads as "Nothing
 /// was written", and a retry writes it twice. What it left undone, the catch-up the API runs as it
-/// starts (repeating Tasks and rewards) and the reconcile sweep heal. Each runs to the end whatever
+/// starts heals for repeating Tasks and the day rewards (food, activity, rank-ups); an item's own
+/// reward waits for <c>bsk rewards reconcile</c> or its next change, since the start doesn't heal
+/// every item (CR46, CR57; code review CR163). Each runs to the end whatever
 /// the caller does, as filing an Inbox capture does (code review CR63).
 /// </summary>
 public sealed class AfterCommit(IFollowUpLog log)

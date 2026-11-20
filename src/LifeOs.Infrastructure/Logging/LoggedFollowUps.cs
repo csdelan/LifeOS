@@ -17,6 +17,6 @@ public sealed partial class LoggedFollowUps(ILogger<LoggedFollowUps>? logger = n
         => Log(logger, followUp, about, exception);
 
     [LoggerMessage(Level = LogLevel.Warning,
-        Message = "A write to {About} landed, but {FollowUp} failed after it; the catch-up heals it.")]
+        Message = "A write to {About} landed, but {FollowUp} failed after it; the start's catch-up or bsk rewards reconcile heals it.")]
     private static partial void Log(ILogger logger, string followUp, string about, Exception exception);
 }

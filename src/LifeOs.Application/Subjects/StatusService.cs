@@ -163,8 +163,8 @@ public sealed record StatusResult(
     public IReadOnlyList<SubjectRef> Repetitions { get; init; } = [];
 
     /// <summary>
-    /// The status is written, but its reconcile or its next repetition failed and is left to the
-    /// catch-up (code review CR113).
+    /// The status is written, but its reconcile or its next repetition failed (code review CR113):
+    /// the start's catch-up makes the repetition, and <c>bsk rewards reconcile</c> pays the reward.
     /// </summary>
     public bool FollowUpsPending { get; init; }
 }

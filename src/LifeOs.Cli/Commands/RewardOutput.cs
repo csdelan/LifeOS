@@ -19,16 +19,17 @@ internal static class RewardOutput
             $"{(signed && kv.Value > 0 ? "+" : "")}{kv.Value} {Currencies.LabelFor(kv.Key)}"));
 
     /// <summary>
-    /// What a write says when it landed but a follow-up after it failed (code review CR113): the
-    /// API catches up as it starts, and these verbs do it now.
+    /// What a write says when it landed but a follow-up after it failed (code review CR113). The
+    /// API's start catches up repetitions and the day rewards, not an item's own reward (CR46,
+    /// CR57), so it says which verb does what (code review CR163).
     /// </summary>
     public static void WritePending(bool pending)
     {
         if (pending)
         {
             Console.WriteLine(
-                "Saved, but its rewards or repetitions didn't follow yet: they catch up when the API next " +
-                "starts, or now with `bsk rewards reconcile` and `bsk tasks settle`.");
+                "Saved, but its rewards or repetitions didn't follow yet. `bsk rewards reconcile` pays its rewards " +
+                "now (the API's next start pays day rewards, not an item's), and `bsk tasks settle` makes its repetitions.");
         }
     }
 

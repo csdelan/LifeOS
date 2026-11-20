@@ -136,6 +136,6 @@ public sealed record AdherenceResult(
     Guid EventId, SubjectRef Habit, string Result, DateOnly Occurrence, IReadOnlyList<Award> Awards,
     IReadOnlyList<DomainChange> Progress)
 {
-    /// <summary>The day is written, but its reconcile failed and is left to the catch-up (CR113).</summary>
+    /// <summary>The day is written, but its reconcile failed (CR113): <c>bsk rewards reconcile</c> pays it.</summary>
     public bool FollowUpsPending { get; init; }
 }

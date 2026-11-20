@@ -692,4 +692,5 @@ built.
   keeps its name rules, R19 in part); CR160 (a Task's timer says a failed read and offers no
   Start, R24 in part); CR161 (the detail on Rewards and Habits opens the items it links to, and
   every page that shows it can); CR162 (the constraint and neglect diagnostics skip a number too
-  big to read, and `CastGuardTests` scans `db/diagnostics`).
+  big to read, and `CastGuardTests` scans `db/diagnostics`); CR163 (`bsk`'s "didn't follow yet"
+  says `bsk rewards reconcile` pays an item's reward, not the API's next start).
