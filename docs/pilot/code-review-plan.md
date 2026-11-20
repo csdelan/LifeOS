@@ -690,4 +690,5 @@ built.
   Built: CR158 (a lab visit's day and time are the home zone's, and no app code builds an instant
   from a day and an hour in the browser's zone; R28 in part); CR159 (renaming a Space or a Metric
   keeps its name rules, R19 in part); CR160 (a Task's timer says a failed read and offers no
-  Start, R24 in part).
+  Start, R24 in part); CR161 (the detail on Rewards and Habits opens the items it links to, and
+  every page that shows it can).

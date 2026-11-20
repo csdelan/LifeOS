@@ -250,7 +250,12 @@ export function RewardsPage() {
       </Tabs>
       <PeekPanel open={!!selected} title="Detail" onClose={closeSubject}>
         {selected ? (
-          <SubjectDetail subjectId={selected} onDirtyChange={setDirty} onClose={closeSubject} />
+          <SubjectDetail
+            subjectId={selected}
+            onDirtyChange={setDirty}
+            onOpenSubject={openSubject}
+            onClose={closeSubject}
+          />
         ) : null}
       </PeekPanel>
     </div>

@@ -147,6 +147,7 @@ export function HabitsPage() {
           <SubjectDetail
             subjectId={selected}
             onDirtyChange={setDirty}
+            onOpenSubject={select}
             onClose={() =>
               requestNavigation(() =>
                 void navigate({ search: { selected: undefined } }),
