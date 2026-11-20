@@ -52,10 +52,11 @@ cadenced AS (
             WHEN 'yearly'      THEN interval '1 year'
             WHEN 'annually'    THEN interval '1 year'
             -- Explicit Postgres-style intervals ("10 days", "2 weeks") pass through;
-            -- anything else yields NULL and is excluded (its window is unknowable).
+            -- anything else yields NULL and is excluded (its window is unknowable). Up to six
+            -- digits, so the cast can't pass an interval's range (code review CR162).
             ELSE CASE
                 WHEN s.attributes->>'expected_cadence'
-                     ~* '^\s*\d+\s+(hour|hours|day|days|week|weeks|month|months|year|years)\s*$'
+                     ~* '^\s*\d{1,6}\s+(hour|hours|day|days|week|weeks|month|months|year|years)\s*$'
                 THEN (s.attributes->>'expected_cadence')::interval
                 ELSE NULL
             END

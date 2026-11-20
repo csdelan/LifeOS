@@ -15,7 +15,8 @@
 --     those that booked the hours. (`committed_hours` is a plain jsonb attribute — set
 --     it with `bsk new … --attr committed_hours=5`; nothing else in the kernel writes it.)
 --
--- The limit's number is the first integer in the text; a limit with no number, or units
+-- The limit's number is the first integer in the text; a limit with no number, one of more
+-- than nine digits, or units
 -- that are neither projects nor hours, is uninterpretable and skipped rather than
 -- guessed at. Only scope=capacity is counted: scope=interaction Constraints are policy,
 -- enforced on the surfacing path later, and must not read as capacity violations here.
@@ -32,7 +33,10 @@ WITH capacity_constraints AS (
         s.type,
         s.title,
         trim(s.attributes->>'limit')                     AS limit_text,
-        (regexp_match(s.attributes->>'limit', '\d+'))[1]::int AS limit_value,
+        -- Up to nine digits fit an int; a longer number is too big to count to, so it's skipped
+        -- like a limit with none (code review CR162).
+        CASE WHEN (regexp_match(s.attributes->>'limit', '\d+'))[1] ~ '^[0-9]{1,9}$'
+             THEN (regexp_match(s.attributes->>'limit', '\d+'))[1]::int END AS limit_value,
         -- Dimension from the limit's units. Check "hour" before "project" so a mixed
         -- phrase resolves deterministically; neither present => uninterpretable (NULL).
         CASE
@@ -62,7 +66,8 @@ active_projects AS (
 -- Guard the numeric cast with a regex so a malformed committed_hours is ignored, not fatal.
 committed_hours AS (
     SELECT s.id, s.urn, s.type, s.title,
-           (s.attributes->>'committed_hours')::numeric AS hours
+           CASE WHEN btrim(s.attributes->>'committed_hours') ~ '^[0-9]+(\.[0-9]+)?$'
+                THEN btrim(s.attributes->>'committed_hours')::numeric END AS hours
     FROM bsk.subject s
     LEFT JOIN bsk_derived.subject_current_source scs ON scs.subject_id = s.id
     WHERE NOT bsk.is_terminal_status(scs.status)

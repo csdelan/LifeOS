@@ -136,6 +136,19 @@ public sealed class CastGuardTests(PostgresFixture postgres, ClassDatabase class
             $"Unguarded and not listed: {string.Join("; ", unguarded.Except(listed))}. Listed but not found: {string.Join("; ", listed.Except(unguarded))}.");
     }
 
+    /// <summary>
+    /// The diagnostics too (code review CR162): <c>bsk check</c> and <c>/mcp</c>'s diagnostics run
+    /// them in one transaction, so one cast that fails fails them all.
+    /// </summary>
+    [Fact]
+    public void Every_cast_of_a_json_value_in_the_diagnostics_is_guarded()
+    {
+        var files = Directory.EnumerateFiles(Path.Combine(RepoRoot.Path, "db", "diagnostics"), "*.sql").ToList();
+        Assert.NotEmpty(files);
+        var unguarded = files.SelectMany(f => Unguarded(Path.GetFileName(f), File.ReadAllText(f))).ToList();
+        Assert.True(unguarded.Count == 0, $"Unguarded: {string.Join("; ", unguarded)}.");
+    }
+
     [Fact]
     public void The_scan_sees_an_unguarded_cast_and_each_kind_of_guard()
     {

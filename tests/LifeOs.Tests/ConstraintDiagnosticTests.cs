@@ -115,6 +115,24 @@ public sealed class ConstraintDiagnosticTests(ClassDatabase classDb) : IClassFix
                  && e.GetProperty("id").GetString() == mine.ToString());
     }
 
+    /// <summary>
+    /// Code review CR162: a limit's number past an int ("99999999999 projects") overflowed its
+    /// cast, which failed the check and, in its shared transaction, every other diagnostic of
+    /// <c>bsk check</c> and <c>/mcp</c>'s diagnostics. It now reads as a limit too big to count to.
+    /// </summary>
+    [Fact]
+    public async Task A_limit_too_big_for_an_int_is_skipped_and_the_check_still_runs()
+    {
+        await using var connection = await OpenAsync();
+        var ns = Guid.NewGuid().ToString("N");
+        var constraint = await InsertSubjectAsync(
+            connection, "Constraint", ns, new { scope = "capacity", limit = "99999999999 active projects" });
+
+        Assert.Null(await FindAsync("constraint", constraint));
+        var report = await Runner.RunAsync(cancellationToken: Ct);
+        Assert.Contains(report.Diagnostics, d => d.Name == "constraint");
+    }
+
     [Fact]
     public async Task Active_projects_within_the_limit_are_not_flagged()
     {

@@ -82,6 +82,22 @@ public sealed class NeglectDiagnosticTests(ClassDatabase classDb) : IClassFixtur
         return neglect.Findings.FirstOrDefault(f => f.Subject.Id == subjectId);
     }
 
+    /// <summary>
+    /// Code review CR162: a cadence past an interval's range ("999999999 years") failed its cast,
+    /// and with it the check. It now reads as a cadence the check can't use, and is skipped.
+    /// </summary>
+    [Fact]
+    public async Task A_cadence_too_long_for_an_interval_is_skipped_and_the_check_still_runs()
+    {
+        await using var connection = await OpenAsync();
+        var ns = Guid.NewGuid().ToString("N");
+        var subject = await InsertSubjectAsync(
+            connection, "Commitment", ns, new { expected_cadence = "999999999 years" },
+            DateTimeOffset.UtcNow.AddDays(-30));
+
+        Assert.Null(await FindAsync(subject));
+    }
+
     [Fact]
     public async Task Stale_cadenced_subject_with_no_activity_is_flagged()
     {
