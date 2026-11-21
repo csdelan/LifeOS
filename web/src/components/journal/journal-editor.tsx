@@ -9,14 +9,20 @@ import { errorText } from "@/lib/write-action";
 
 /**
  * Writes one journal entry. The text is cleared only once {@link onAppend} has saved it; if the
- * save fails, the entry stays in the editor to try again.
+ * save fails, the entry stays in the editor to try again. `draft` is what it opens on and
+ * `onDraftChange` hears each change (blank when empty), so what's typed can outlive this editor
+ * (code review CR167).
  */
 export function JournalEditor({
   onAppend,
   disabled,
+  draft = "",
+  onDraftChange,
 }: {
   onAppend: (html: string) => Promise<void>;
   disabled?: boolean;
+  draft?: string;
+  onDraftChange?: (html: string) => void;
 }) {
   const [saving, setSaving] = useState(false);
   const editor = useEditor({
@@ -26,7 +32,8 @@ export function JournalEditor({
         placeholder: "Headings, lists, bold, italic, links. A correction is a new entry.",
       }),
     ],
-    content: "",
+    content: draft,
+    onUpdate: ({ editor: changed }) => onDraftChange?.(changed.isEmpty ? "" : changed.getHTML()),
     shouldRerenderOnTransaction: true,
     editorProps: {
       attributes: {

@@ -123,6 +123,8 @@ function ItemDetail({
   const [coverPicks, setCoverPicks] = useState(0);
   const [bountyDraft, setBountyDraft] = useState<BountyDraft>({});
   const [targetDraft, setTargetDraft] = useState<TargetDraft>({});
+  // The journal entry being written, here because its tab unmounts when another opens (code review CR167).
+  const [journalDraft, setJournalDraft] = useState("");
   const writes = useWrites();
   // A save is many writes in a row; inline runs one save at a time, so a second click or Enter
   // can't send them all again while the first is still going (code review CR60).
@@ -154,12 +156,14 @@ function ItemDetail({
   }, [data, list, habit, rels, tags, editing, form]);
 
   const bountyLines = data?.bounty ?? [];
-  const dirty = isDetailDirty(
-    editing,
-    form.formState.isDirty ||
-      bountyDirty(bountyLines, bountyDraft) ||
-      targetDirty(habit?.establishment, targetDraft),
-  );
+  const dirty =
+    journalDraft !== "" ||
+    isDetailDirty(
+      editing,
+      form.formState.isDirty ||
+        bountyDirty(bountyLines, bountyDraft) ||
+        targetDirty(habit?.establishment, targetDraft),
+    );
   useEffect(() => {
     onDirtyChange?.(dirty);
   }, [dirty, onDirtyChange]);
@@ -505,7 +509,7 @@ function ItemDetail({
           </TabsContent>
           <TabsContent value="journal">
             <Suspense fallback={<ListSkeleton rows={3} />}>
-              <JournalTab subjectId={subject.id} />
+              <JournalTab subjectId={subject.id} draft={journalDraft} onDraftChange={setJournalDraft} />
             </Suspense>
           </TabsContent>
           <TabsContent value="history">

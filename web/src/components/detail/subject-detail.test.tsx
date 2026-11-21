@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { Editor } from "@tiptap/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SubjectDetail } from "@/components/detail/subject-detail";
 import { mockReads } from "@/lib/mock/api";
@@ -92,6 +93,49 @@ describe("SubjectDetail Edit waits for the reads its form starts from", () => {
     fail(new Error("offline"));
     expect(await screen.findByText(/What Edit starts from failed to load/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
+  });
+});
+
+// The entry being written lived in the Journal tab, which unmounts when another opens, and the
+// unsaved-edits guard didn't know it: a click on History lost it (code review CR167).
+describe("SubjectDetail journal draft", () => {
+  beforeEach(() => {
+    resetStore();
+  });
+
+  it("survives a change of tab and counts as unsaved until it's appended", async () => {
+    const user = userEvent.setup();
+    const onDirty = vi.fn();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 0 } } });
+    const { container } = render(
+      <QueryClientProvider client={client}>
+        <TooltipProvider>
+          <CreateActions.Provider value={{ openNew: () => {}, openCapture: () => {}, openVoice: () => {} }}>
+            <SubjectDetail subjectId="goal-lifeos" onDirtyChange={onDirty} />
+          </CreateActions.Provider>
+        </TooltipProvider>
+      </QueryClientProvider>,
+    );
+    await screen.findByRole("heading", { name: /Ship LifeOS production UI/i }, { timeout: 4000 });
+
+    await user.click(screen.getByRole("tab", { name: /Journal/ }));
+    await user.click(await screen.findByRole("button", { name: "Append" }, { timeout: 4000 }));
+    await waitFor(() => expect(container.querySelector(".ProseMirror")).not.toBeNull());
+    // jsdom has no layout for typing into TipTap, so the text goes in through its editor.
+    const tiptap = (container.querySelector(".ProseMirror") as HTMLElement & { editor: Editor }).editor;
+    act(() => {
+      tiptap.commands.insertContent("Half a thought");
+    });
+    await waitFor(() => expect(onDirty).toHaveBeenLastCalledWith(true));
+
+    await user.click(screen.getByRole("tab", { name: /History/ }));
+    await user.click(screen.getByRole("tab", { name: /Journal/ }));
+    await waitFor(() => expect(container.querySelector(".ProseMirror")?.textContent).toContain("Half a thought"));
+    expect(onDirty).toHaveBeenLastCalledWith(true);
+
+    const append = screen.getAllByRole("button", { name: "Append" }).at(-1) as HTMLElement;
+    await user.click(append);
+    await waitFor(() => expect(onDirty).toHaveBeenLastCalledWith(false));
   });
 });
 

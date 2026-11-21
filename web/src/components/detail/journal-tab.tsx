@@ -14,12 +14,24 @@ import { formatTimestamp } from "@/lib/dates";
 /** How many journal entries the tab reads at first, and how many more each Show older (code review CR121). */
 export const JOURNAL_PAGE = 20;
 
-export function JournalTab({ subjectId }: { subjectId: string }) {
+/**
+ * An item's journal. The entry being written is held by the detail (`draft`), since this tab
+ * unmounts when another opens, and counts there as an unsaved edit (code review CR167).
+ */
+export function JournalTab({
+  subjectId,
+  draft = "",
+  onDraftChange,
+}: {
+  subjectId: string;
+  draft?: string;
+  onDraftChange?: (html: string) => void;
+}) {
   const pages = useServerPages(subjectId, JOURNAL_PAGE);
   const journal = useJournal(subjectId, pages.limit);
   const { data, isLoading } = journal;
   const writes = useWrites();
-  const [composing, setComposing] = useState(false);
+  const [composing, setComposing] = useState(() => draft !== "");
 
   return (
     <div className="space-y-4">
@@ -61,8 +73,11 @@ export function JournalTab({ subjectId }: { subjectId: string }) {
       <Separator />
       {composing ? (
         <JournalEditor
+          draft={draft}
+          onDraftChange={onDraftChange}
           onAppend={async (html) => {
             await writes.appendJournal(subjectId, html);
+            onDraftChange?.("");
             setComposing(false);
           }}
         />
