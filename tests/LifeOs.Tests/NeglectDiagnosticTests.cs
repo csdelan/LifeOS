@@ -304,6 +304,21 @@ public sealed class NeglectDiagnosticTests(ClassDatabase classDb) : IClassFixtur
         Assert.Equal(expectNull, parsed is null);
     }
 
+    // Code review CR171: a bad zone raises 22023 and an offset out of range 22009, which neither
+    // parser caught, so one such attribute failed `v_subject` on every read.
+    [Theory]
+    [InlineData("try_to_date", "2026-11-20 10:00 Foo/Bar")]
+    [InlineData("try_to_date", "2026-11-20 10:00+16:00")]
+    [InlineData("try_to_timestamptz", "2026-11-20 10:00 Foo/Bar")]
+    [InlineData("try_to_timestamptz", "2026-11-20 10:00+16:00")]
+    public async Task The_date_parsers_read_a_bad_zone_or_offset_as_null(string parser, string value)
+    {
+        await using var connection = await OpenAsync();
+        var parsed = await connection.ExecuteScalarAsync<object?>(new CommandDefinition(
+            $"SELECT bsk.{parser}(@value);", new { value }, cancellationToken: Ct));
+        Assert.Null(parsed);
+    }
+
     [Fact]
     public async Task Invalid_season_end_date_does_not_crash_the_run_and_stays_active()
     {
