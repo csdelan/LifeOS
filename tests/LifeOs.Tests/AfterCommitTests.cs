@@ -235,6 +235,21 @@ public sealed class AfterCommitTests(ClassDatabase classDb) : IClassFixture<Clas
         Assert.Equal(["following each test's range to its newest report"], log.Failed);
     }
 
+    // Code review CR173: the timer's Complete dropped the status change's pending flag.
+    [Fact]
+    public async Task A_timer_complete_whose_reconcile_fails_is_answered_pending()
+    {
+        var (kernel, ports, log) = Build();
+        var task = await kernel.GetRequiredService<SubjectService>().CreateAsync(SubjectTypes.Task, Unique("Paint the fence"), cancellationToken: Ct);
+
+        ports.Fail(nameof(ILedgerRepository));
+        var result = await kernel.GetRequiredService<TimerService>().CompleteAsync(task.Urn, Ct);
+
+        Assert.True(result.Completed);
+        Assert.True(result.FollowUpsPending);
+        Assert.Equal(["the reward reconcile"], log.Failed);
+    }
+
     // Code review CR169: Coins are real money, and a redemption answered as failed invites a retry.
     [Fact]
     public async Task A_redemption_whose_read_after_the_commit_fails_answers_what_it_wrote()

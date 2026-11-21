@@ -110,7 +110,10 @@ public sealed class TimerService(
         var completed = await status.ChangeStatusAsync(task.Urn, CompletedStatus, cancellationToken);
 
         var snapshot = await timers.GetAsync(task.Id, cancellationToken) ?? Never(task);
-        return new TimerResult(task, snapshot, [], Completed: true, completed.Awards, completed.Progress);
+        return new TimerResult(task, snapshot, [], Completed: true, completed.Awards, completed.Progress)
+        {
+            FollowUpsPending = completed.FollowUpsPending
+        };
     }
 
     private async Task<SubjectRef> ResolveTaskAsync(string reference, CancellationToken cancellationToken)
@@ -183,4 +186,8 @@ public sealed class TimerService(
 /// </summary>
 public sealed record TimerResult(
     SubjectRef Task, TimerSnapshot Timer, IReadOnlyList<SubjectRef> Paused, bool Completed,
-    IReadOnlyList<Award> Awards, IReadOnlyList<DomainChange> Progress);
+    IReadOnlyList<Award> Awards, IReadOnlyList<DomainChange> Progress)
+{
+    /// <summary>The completion landed, but its reward reconcile didn't finish (code review CR173).</summary>
+    public bool FollowUpsPending { get; init; }
+}

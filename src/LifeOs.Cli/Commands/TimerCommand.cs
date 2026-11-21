@@ -75,7 +75,8 @@ internal static class TimerCommand
                         paused = (result?.Paused ?? []).Select(p => SubjectRows.From(p)),
                         completed = result?.Completed ?? false,
                         awards = (result?.Awards ?? []).Select(RewardRows.From),
-                        progress = (result?.Progress ?? []).Select(RewardRows.From)
+                        progress = (result?.Progress ?? []).Select(RewardRows.From),
+                        followUpsPending = result?.FollowUpsPending ?? false
                     });
                     return 0;
                 }
@@ -91,6 +92,7 @@ internal static class TimerCommand
                     (result?.Completed == true ? "; marked Completed." : "."));
                 RewardOutput.WriteAwards(result?.Awards ?? []);
                 RewardOutput.WriteProgress(result?.Progress ?? []);
+                RewardOutput.WritePending(result?.FollowUpsPending ?? false);
                 return 0;
             });
         });
