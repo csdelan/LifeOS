@@ -95,6 +95,15 @@ public sealed class HotPathBudgetTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task The_running_timer_reads_what_is_active()
+    {
+        await using var db = await DomainTestDatabase.CreateSeededAsync(postgres, Ct);
+        await using var readers = QueryMeter.Readers(db);
+        var (_, cost) = await QueryMeter.MeasureAsync(() => readers.GetRequiredService<SubjectReader>().GetTimersAsync(active: true, cancellationToken: Ct));
+        Within("running timer", cost, new Budget(Statements: 4, EventRows: 1_000, RowsScanned: 5_000, ReadTime));
+    }
+
+    [Fact]
     public async Task The_domain_fold_reads_each_source_once()
     {
         await using var db = await DomainTestDatabase.CreateSeededAsync(postgres, Ct);

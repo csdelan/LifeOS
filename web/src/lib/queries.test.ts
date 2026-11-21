@@ -5,9 +5,18 @@ import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mockReads } from "@/lib/mock/api";
 import { createMockWriteClient } from "@/lib/mock/write-client";
-import type { LifeOsWriteClient } from "@/lib/production-ui-types";
+import type { LifeOsWriteClient, TaskTimer } from "@/lib/production-ui-types";
 import { useAlignment } from "@/lib/features/browse/queries";
-import { INBOX_COUNT_REFRESH_MS, qk, useAlignmentForest, useInboxCount, useSubjects } from "@/lib/queries";
+import {
+  qk,
+  SHELL_READ_FRESH_MS,
+  SHELL_READ_REFRESH_MS,
+  useAlignmentForest,
+  useInboxCount,
+  useRefreshShellReads,
+  useRunningTimer,
+  useSubjects,
+} from "@/lib/queries";
 import { decorateWrites } from "@/lib/write-effects";
 
 afterEach(() => {
@@ -148,9 +157,29 @@ describe("the Map's reads", () => {
   });
 });
 
+const runningTimer = { subjectId: "t1", state: "running" } as TaskTimer;
+
+// What the shell always shows, each with what it reads before and after another door changes it.
+const shellReads = [
+  {
+    name: "Inbox badge",
+    useRead: () => useInboxCount().data,
+    before: 1 as number | TaskTimer | null,
+    after: 0 as number | TaskTimer | null,
+    answer: (changed: boolean) => vi.spyOn(mockReads, "inboxCount").mockResolvedValue(changed ? 0 : 1),
+  },
+  {
+    name: "running timer",
+    useRead: () => useRunningTimer().data,
+    before: runningTimer as number | TaskTimer | null,
+    after: null as number | TaskTimer | null,
+    answer: (changed: boolean) => vi.spyOn(mockReads, "timers").mockResolvedValue(changed ? [] : [runningTimer]),
+  },
+];
+
 // The shell never remounts, and the nightly sweep clears the Inbox hours after the midnight reset,
-// so the badge has to read again by itself or it keeps yesterday's number.
-describe("the shell's Inbox badge, after something else clears the Inbox", () => {
+// so what it always shows has to read again by itself or it keeps yesterday's answer.
+describe.each(shellReads)("the shell's $name, after another door changes it", ({ useRead, before, after, answer }) => {
   beforeEach(() => {
     vi.useFakeTimers();
   });
@@ -159,47 +188,59 @@ describe("the shell's Inbox badge, after something else clears the Inbox", () =>
     vi.useRealTimers();
   });
 
-  async function openWithOneItem() {
-    const count = vi.spyOn(mockReads, "inboxCount").mockResolvedValue(1);
+  async function openShell(thenWait = SHELL_READ_FRESH_MS + 1) {
+    answer(false);
     // The app's own defaults (main.tsx).
     const client = new QueryClient({ defaultOptions: { queries: { staleTime: 2_000, refetchOnWindowFocus: false } } });
     const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client }, children);
-    const view = renderHook(({ pathname }) => useInboxCount(pathname), {
-      wrapper,
-      initialProps: { pathname: "/focus" },
-    });
+    const view = renderHook(
+      ({ pathname }) => {
+        useRefreshShellReads(pathname);
+        return useRead();
+      },
+      { wrapper, initialProps: { pathname: "/focus" } },
+    );
     await act(() => vi.advanceTimersByTimeAsync(0));
-    expect(view.result.current.data).toBe(1);
+    expect(view.result.current).toEqual(before);
 
-    count.mockResolvedValue(0);
-    await act(() => vi.advanceTimersByTimeAsync(3_000));
-    expect(view.result.current.data).toBe(1);
+    answer(true);
+    await act(() => vi.advanceTimersByTimeAsync(thenWait));
+    expect(view.result.current).toEqual(before);
     return view;
   }
 
   it("reads again on a move to another page", async () => {
-    const { result, rerender } = await openWithOneItem();
+    const { result, rerender } = await openShell();
 
     rerender({ pathname: "/tasks" });
     await act(() => vi.advanceTimersByTimeAsync(0));
 
-    expect(result.current.data).toBe(0);
+    expect(result.current).toEqual(after);
+  });
+
+  it("doesn't read again on a quick move, while its last answer stands", async () => {
+    const { result, rerender } = await openShell(1_000);
+
+    rerender({ pathname: "/tasks" });
+    await act(() => vi.advanceTimersByTimeAsync(0));
+
+    expect(result.current).toEqual(before);
   });
 
   it("reads again when the tab comes back into view", async () => {
-    const { result } = await openWithOneItem();
+    const { result } = await openShell();
 
     document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
     await act(() => vi.advanceTimersByTimeAsync(0));
 
-    expect(result.current.data).toBe(0);
+    expect(result.current).toEqual(after);
   });
 
   it("reads again by itself on a page left in view", async () => {
-    const { result } = await openWithOneItem();
+    const { result } = await openShell();
 
-    await act(() => vi.advanceTimersByTimeAsync(INBOX_COUNT_REFRESH_MS));
+    await act(() => vi.advanceTimersByTimeAsync(SHELL_READ_REFRESH_MS));
 
-    expect(result.current.data).toBe(0);
+    expect(result.current).toEqual(after);
   });
 });

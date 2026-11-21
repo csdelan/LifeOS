@@ -31,7 +31,7 @@ import { RunningTimer } from "@/components/timer/running-timer";
 import { useAuth } from "@/components/auth/auth-context";
 import { isLiveApi } from "@/lib/api-base";
 import { useIdleAfterFirstPage } from "@/lib/idle";
-import { useInboxCount, useMe } from "@/lib/queries";
+import { useInboxCount, useMe, useRefreshShellReads } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import {
   AlertDialog,
@@ -82,10 +82,11 @@ export function AppShell() {
   const idle = useIdleAfterFirstPage();
   const pendingNav = useRef<(() => void) | null>(null);
   const { resolvedTheme, setTheme } = useTheme();
+  const { data: inboxCount } = useInboxCount();
   const { data: me } = useMe();
   const { signOut } = useAuth();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const { data: inboxCount } = useInboxCount(pathname);
+  useRefreshShellReads(pathname);
   const navPanel = usePersistedWidth("layout.navWidth", 248, { min: 176, max: 400 });
 
   // A move to another page closes the phone's navigation, as the render that sees it.

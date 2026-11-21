@@ -35,6 +35,8 @@ export const qk = {
   habits: ["habits"] as const,
   occurrences: ["occurrences"] as const,
   timers: ["timers"] as const,
+  // The shell's running timer: nested under ["timers"], so a timer write refreshes it too.
+  timersActive: ["timers", "active"] as const,
   // Every repeating-Task read sits under ["task-series"], so a status change refreshes them all.
   taskSeries: ["task-series"] as const,
   taskSeriesHistory: (id: string) => ["task-series", "history", id] as const,

@@ -268,28 +268,45 @@ export function useInbox() {
   });
 }
 
-/** How often the shell's Inbox badge reads again while the page is in view. */
-export const INBOX_COUNT_REFRESH_MS = 60_000;
+/** How often a read the shell always shows reads again while the page is in view. */
+export const SHELL_READ_REFRESH_MS = 5 * 60_000;
+/** How long its answer stands, so clicking through pages doesn't repeat it. A write still refreshes it at once. */
+export const SHELL_READ_FRESH_MS = 30_000;
 
 /**
- * How many items wait in the Inbox: the shell's badge reads the number, not the rows (code review
- * CR107). The shell never remounts, and an agent can clear the Inbox while it's open (the nightly
- * sweep does, hours after the midnight reset), so the badge reads again on a move to another page,
- * when the tab comes back into view, and each minute while it's in view.
+ * For a read the shell always shows. The shell never remounts, and an agent or another door can
+ * change what it shows while it's open (the nightly sweep clears the Inbox hours after the
+ * midnight reset), so it reads again when the tab comes back into view and every few minutes
+ * while it's in view. The Inbox count is over its budget (`HotPathBudgetTests`), hence the slow
+ * rate. `useRefreshShellReads` adds a move to another page, so a new one goes in its list too.
  */
-export function useInboxCount(pathname: string) {
+const shellRead = {
+  staleTime: SHELL_READ_FRESH_MS,
+  refetchInterval: SHELL_READ_REFRESH_MS,
+  refetchOnWindowFocus: true,
+} as const;
+
+const SHELL_READ_KEYS = [qk.inboxCount, qk.timersActive];
+
+/** Reads the shell's always-shown reads again on a move to another page. The shell calls it once. */
+export function useRefreshShellReads(pathname: string) {
   const qc = useQueryClient();
   const seen = useRef(pathname);
   useEffect(() => {
     if (seen.current === pathname) return;
     seen.current = pathname;
-    void qc.invalidateQueries({ queryKey: qk.inboxCount, exact: true }, { cancelRefetch: false });
+    for (const queryKey of SHELL_READ_KEYS) {
+      void qc.refetchQueries({ queryKey, exact: true, type: "active", stale: true }, { cancelRefetch: false });
+    }
   }, [pathname, qc]);
+}
+
+/** How many items wait in the Inbox: the shell's badge reads the number, not the rows (code review CR107). */
+export function useInboxCount() {
   return useQuery({
+    ...shellRead,
     queryKey: qk.inboxCount,
     queryFn: () => reads().inboxCount(),
-    refetchInterval: INBOX_COUNT_REFRESH_MS,
-    refetchOnWindowFocus: true,
   });
 }
 
@@ -502,7 +519,8 @@ export function useTimers(status: string | undefined, enabled = true) {
 /** The timer running now, or null: the shell reads the running and paused ones, not every timer ever. */
 export function useRunningTimer() {
   return useQuery({
-    queryKey: [...qk.timers, "active"],
+    ...shellRead,
+    queryKey: qk.timersActive,
     queryFn: () => reads().timers({ active: true }),
     select: (timers) => timers.find((t) => t.state === "running") ?? null,
   });
