@@ -4697,7 +4697,9 @@ this ID. Chris settled how he hands over a job and what Claude may do alone on 2
 
 **Ontology fit (Claude):**
 - pending (Definition is `drafting`). The plan's design is in §6: a queue tool, the job's
-  writes, a fire from LifeOS, and a prototype on two repos first (step 3.1).
+  writes, a fire from LifeOS, and a prototype on two repos first (step 3.1). Step 3.2 is built
+  (2026-11-21): Assign to on a Task, Request to Claude in the Inbox, `my_jobs`, and an agent can
+  make and move Appointments. Nothing starts a job on its own until steps 3.3 and 3.4.
 
 
 ## Cross-cutting ontology decisions

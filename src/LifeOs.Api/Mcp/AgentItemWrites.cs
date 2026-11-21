@@ -28,10 +28,13 @@ public sealed class AgentItemWrites(SourceKernels kernels, SubjectReader reader,
 {
     /// <summary>The types <c>create_item</c> makes: the items an agent tracks work and questions with.</summary>
     public static readonly IReadOnlyList<string> CreatableTypes =
-        [SubjectTypes.Task, SubjectTypes.Project, SubjectTypes.Problem, SubjectTypes.Idea, SubjectTypes.Decision];
+        [SubjectTypes.Task, SubjectTypes.Project, SubjectTypes.Problem, SubjectTypes.Idea, SubjectTypes.Decision, SubjectTypes.Appointment];
 
     /// <summary>The longest estimated duration kept, which is free text such as <c>45m</c> or <c>1h 30m</c>.</summary>
     public const int MaxEstimateLength = 40;
+
+    /// <summary>The longest meeting link kept.</summary>
+    public const int MaxLinkLength = 2_000;
 
     /// <summary>
     /// The fields an agent sets, and the types whose form has each (<c>web/src/lib/subject-forms.ts</c>),
@@ -53,6 +56,13 @@ public sealed class AgentItemWrites(SourceKernels kernels, SubjectReader reader,
                 SubjectTypes.Goal, SubjectTypes.Project, SubjectTypes.Task, SubjectTypes.Value, SubjectTypes.Problem,
                 SubjectTypes.Decision, SubjectTypes.Idea, SubjectTypes.Person, SubjectTypes.Appointment, SubjectTypes.Habit,
                 SubjectTypes.Commitment, SubjectTypes.Constraint),
+            [AgentFieldKeys.Date] = Set(SubjectTypes.Appointment),
+            [AgentFieldKeys.Start] = Set(SubjectTypes.Appointment),
+            [AgentFieldKeys.End] = Set(SubjectTypes.Appointment),
+            [AgentFieldKeys.AllDay] = Set(SubjectTypes.Appointment),
+            [AgentFieldKeys.Location] = Set(SubjectTypes.Appointment),
+            [AgentFieldKeys.MeetingLink] = Set(SubjectTypes.Appointment),
+            [AgentFieldKeys.Notes] = Set(SubjectTypes.Appointment),
         };
 
     /// <summary>A Task's priorities, as its page offers them.</summary>
@@ -89,14 +99,16 @@ public sealed class AgentItemWrites(SourceKernels kernels, SubjectReader reader,
         McpAgent agent, string item, string? title, AgentFields fields, CancellationToken cancellationToken)
     {
         var subject = await FindAsync(item, "item", cancellationToken);
-        var wanted = await CheckFieldsAsync(subject.Type, subject.Repeating?.IsSeries == true, subject.Title, fields, cancellationToken);
+        var current = JsonNode.Parse(subject.Attributes ?? "{}") as JsonObject ?? [];
+        var series = subject.Repeating?.IsSeries == true
+            || (subject.Type == SubjectTypes.Appointment && current[Recurrence.AttributeKey] is not null);
+        var wanted = await CheckFieldsAsync(subject.Type, series, subject.Title, fields, cancellationToken);
         var newTitle = string.IsNullOrWhiteSpace(title) ? null : title;
         if (newTitle is null && wanted.Count == 0)
         {
             throw new McpException("Send a new title, or at least one field to set (\"\" clears a field).");
         }
 
-        var current = JsonNode.Parse(subject.Attributes ?? "{}") as JsonObject ?? [];
         var changes = new List<AgentFieldChange>();
         foreach (var (key, value) in wanted)
         {
@@ -137,9 +149,10 @@ public sealed class AgentItemWrites(SourceKernels kernels, SubjectReader reader,
     }
 
     /// <summary>
-    /// Makes a Task, Project, Problem, Idea or Decision, under a parent when one is named, as
-    /// <c>POST /api/subjects</c> does. With a request id it's made once: a retry answers the item
-    /// the first call made. A Problem with the title of one already there is that one.
+    /// Makes a Task, Project, Problem, Idea, Decision or Appointment, under a parent when one is
+    /// named, as <c>POST /api/subjects</c> does. With a request id it's made once: a retry answers
+    /// the item the first call made. A Problem with the title of one already there is that one,
+    /// and an Appointment needs its day.
     /// </summary>
     public async Task<AgentCreation> CreateAsync(
         McpAgent agent, string type, string title, string? parent, string? relation, AgentFields fields,
@@ -160,7 +173,13 @@ public sealed class AgentItemWrites(SourceKernels kernels, SubjectReader reader,
         var under = string.IsNullOrWhiteSpace(parent) ? null : await FindAsync(parent, "parent", cancellationToken);
         var key = AgentWrites.RequestKey(requestId);
         var attributes = new JsonObject();
-        foreach (var (field, value) in await CheckFieldsAsync(made, series: false, title, fields, cancellationToken))
+        var values = await CheckFieldsAsync(made, series: false, title, fields, cancellationToken);
+        if (made == SubjectTypes.Appointment && !values.Any(f => f.Key == AgentFieldKeys.Date))
+        {
+            throw new McpException("An Appointment needs its date: send date as yyyy-MM-dd.");
+        }
+
+        foreach (var (field, value) in values)
         {
             if (value is not null)
             {
@@ -246,10 +265,27 @@ public sealed class AgentItemWrites(SourceKernels kernels, SubjectReader reader,
                     + "Set a repetition's due or scheduled date instead.");
             }
 
+            if (series && field is AgentFieldKeys.Date or AgentFieldKeys.Start or AgentFieldKeys.End or AgentFieldKeys.AllDay)
+            {
+                throw new McpException(
+                    $"'{title}' is a repeating Appointment: when it happens is its pattern, which is Chris's. "
+                    + "Move one of its occurrences instead.");
+            }
+
             var value = sent.Trim();
+            if (field == AgentFieldKeys.Date && value.Length == 0)
+            {
+                throw new McpException("An Appointment keeps a date. Send the day to move it to, or set_status Cancelled to cancel it.");
+            }
+
             wanted.Add(new(field, value.Length == 0 ? null : field switch
             {
-                AgentFieldKeys.Due or AgentFieldKeys.Scheduled or AgentFieldKeys.TargetDate => Day(field, value),
+                AgentFieldKeys.Due or AgentFieldKeys.Scheduled or AgentFieldKeys.TargetDate or AgentFieldKeys.Date => Day(field, value),
+                AgentFieldKeys.Start or AgentFieldKeys.End => Time(field, value),
+                AgentFieldKeys.AllDay => value.ToLowerInvariant() is "true" or "false"
+                    ? value.ToLowerInvariant()
+                    : throw new McpException($"all_day is true or false; got '{value}'."),
+                AgentFieldKeys.MeetingLink => MeetingLink(value),
                 AgentFieldKeys.Priority => Priorities.FirstOrDefault(p => string.Equals(p, value, StringComparison.OrdinalIgnoreCase))
                     ?? throw new McpException($"priority is {string.Join(", ", Priorities)}; got '{value}'."),
                 AgentFieldKeys.EstimatedDuration => value.Length <= MaxEstimateLength
@@ -269,6 +305,17 @@ public sealed class AgentItemWrites(SourceKernels kernels, SubjectReader reader,
         => DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day)
             ? day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
             : throw new McpException($"{field} is a day as yyyy-MM-dd; '{value}' isn't one.");
+
+    private static string Time(string field, string value)
+        => TimeOnly.TryParseExact(value, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var time)
+            ? time.ToString("HH:mm", CultureInfo.InvariantCulture)
+            : throw new McpException($"{field} is a time as HH:mm on a 24-hour clock; '{value}' isn't one.");
+
+    private static string MeetingLink(string value)
+        => value.Length <= MaxLinkLength
+           && Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https"
+            ? value
+            : throw new McpException("meeting_link is an http or https address.");
 
     private async Task<string> AreaAsync(string reference, CancellationToken cancellationToken)
     {
@@ -312,6 +359,13 @@ public static class AgentFieldKeys
     public const string EstimatedDuration = "estimated_duration";
     public const string Area = "area";
     public const string TargetDate = SubjectGates.TargetDateKey;
+    public const string Date = AppointmentSeries.DateKey;
+    public const string Start = "start";
+    public const string End = "end";
+    public const string AllDay = "all_day";
+    public const string Location = "location";
+    public const string MeetingLink = "meeting_link";
+    public const string Notes = "notes";
 }
 
 /// <summary>
@@ -320,7 +374,9 @@ public static class AgentFieldKeys
 /// </summary>
 public sealed record AgentFields(
     string? Description = null, string? Due = null, string? Scheduled = null, string? Priority = null,
-    string? EstimatedDuration = null, string? Area = null, string? TargetDate = null)
+    string? EstimatedDuration = null, string? Area = null, string? TargetDate = null,
+    string? Date = null, string? Start = null, string? End = null, string? AllDay = null,
+    string? Location = null, string? MeetingLink = null, string? Notes = null)
 {
     /// <summary>The fields sent, by attribute key.</summary>
     public IEnumerable<KeyValuePair<string, string>> Sent()
@@ -330,6 +386,9 @@ public sealed record AgentFields(
             (AgentFieldKeys.Description, Description), (AgentFieldKeys.Due, Due), (AgentFieldKeys.Scheduled, Scheduled),
             (AgentFieldKeys.Priority, Priority), (AgentFieldKeys.EstimatedDuration, EstimatedDuration),
             (AgentFieldKeys.Area, Area), (AgentFieldKeys.TargetDate, TargetDate),
+            (AgentFieldKeys.Date, Date), (AgentFieldKeys.Start, Start), (AgentFieldKeys.End, End),
+            (AgentFieldKeys.AllDay, AllDay), (AgentFieldKeys.Location, Location),
+            (AgentFieldKeys.MeetingLink, MeetingLink), (AgentFieldKeys.Notes, Notes),
         ];
         return all.Where(f => f.Value is not null).Select(f => new KeyValuePair<string, string>(f.Key, f.Value!));
     }

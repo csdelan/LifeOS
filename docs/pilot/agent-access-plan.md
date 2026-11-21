@@ -1142,7 +1142,7 @@ is the agent's like any Task) and a Review, which he completes and `link_reflect
 - Oura connect, disconnect or sync;
 - covers;
 - a repeating Task's pattern, and stopping or restarting its series (2026-11-18);
-- assigning an item to a Person, which comes with Phase 3's step 3.2.
+- assigning an item to a Person, which stays Chris's: only his own action makes a job (§6.2).
 
 Every tool calls the same Application service its `/api` endpoint calls, never SQL, so
 every rule and invariant holds. `/mcp`, like the API and `bsk`, is a door into the
@@ -1385,9 +1385,10 @@ from his words, so the queue, the status and the journal below work the same eit
    can't be the safety. The server's tool list is.
    - The job's journal lists every change from and to. A removed tag or link leaves no
      history of its own (§5.3), so this is how one gets put back.
-   - Common commands need more tools. Today an agent can cancel an Appointment but can't move
-     it or make one: `update_item` gives an Appointment only `area`, and `create_item` doesn't
-     make Appointments, Commitments or Habits.
+   - Common commands need more tools. Since step 3.2 an agent can cancel, move and make an
+     Appointment: `update_item` and `create_item` take its date, start, end, all_day, location,
+     meeting_link and notes. A repeating one's times stay Chris's, so an agent moves one
+     occurrence. `create_item` still doesn't make Commitments or Habits.
 3. **The fire.** When Chris assigns a Task to an agent, or answers in the journal of one
    that's Waiting, LifeOS fires that agent's routine:
    - The body names only the Task ids that changed, never their text. Claude reads them
@@ -1459,7 +1460,7 @@ from his words, so the queue, the status and the journal below work the same eit
 | Step | What | Done when |
 |---|---|---|
 | 3.1 | **Prototype on two repos.** No LifeOS code, so it runs on Phase 1. Chris makes two small real Tasks. Until Assign to exists, the tag `claude` stands for the assignment. One is tagged `lifeos` (web: a fix from his queue). The other is tagged `blueskies` (desktop: a small change in BlueSkies.Platform, for example from its `FOLLOWUP-ISSUES.md`). The LifeOS job runs in a cloud routine with `csdelan/LifeOS` attached, fired by hand at the URL and token the routine shows, the way LifeOS will fire it. The BlueSkies job runs from a desktop app scheduled task on the PC. It's also tried once in the cloud routine, to see how far Linux gets. Until Phase 2, Claude reports in the pull request and by email, as the daily report did, and Chris moves the statuses | Both jobs went from tagged to a result without Chris opening a chat, and one question was asked and answered along the way. This section records what was found: whether the connector stayed signed in unattended; whether a routine fires by URL; how long a job takes from fire to result; the usage of an empty check and of a real job; whether the cloud can build and test each repo (LifeOS's database tests need Docker, and BlueSkies has Windows-only projects and the `\\bart` shares); and which branches a cloud run may push to |
-| 3.2 | Assign to and Request to Claude in the web, the queue tool, and the job's writes, with the tools common commands need (§6.3) | Tests: the queue lists only Chris's assignments and requests, oldest first, without the agent's own writes. One made through `mcp:*` makes no job. Assign to sets and clears the assignee, and Request to Claude makes an assigned Task from a dictation or a note |
+| 3.2 | Assign to and Request to Claude in the web, the queue tool, and the job's writes, with the tools common commands need (§6.3) | Built 2026-11-21, not pushed: `my_jobs` (`AgentJobTests`), `POST /api/jobs/request` (`JobRequestTests`), Assign to and Request to Claude (`agents.spec.ts`), and making and moving Appointments (`McpItemWriteTests`). Tests: the queue lists only Chris's assignments and requests, oldest first, without the agent's own writes. One made through `mcp:*` makes no job. Assign to sets and clears the assignee, and Request to Claude makes an assigned Task from a dictation or a note. Nothing runs a job until 3.3 and 3.4 |
 | 3.3 | The fire from LifeOS | Tests against a stand-in endpoint: an assignment fires once; a burst fires once; an answer on a Waiting Task fires; the body has ids only; a failed fire is logged and not retried. On staging, an assignment shows up as a run of the routine |
 | 3.4 | The runners for real: the routine with its backstop, and the PC task | Chris assigns real jobs of both kinds for a week. From what he saw, he settles the backstop interval and decision 3 |
 

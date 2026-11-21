@@ -190,9 +190,64 @@ public sealed class McpItemWriteTests(PostgresFixture postgres)
         Assert.Contains(problem.GetProperty("item").GetProperty("id").GetGuid(), inbox);
         Assert.DoesNotContain(id, inbox);
 
-        await RefusedAsync(client, "create_item", new() { ["type"] = "Goal", ["title"] = "Be fit" }, "create_item makes a Task, Project, Problem, Idea or Decision");
+        await RefusedAsync(client, "create_item", new() { ["type"] = "Goal", ["title"] = "Be fit" }, "create_item makes a Task, Project, Problem, Idea, Decision or Appointment");
         await RefusedAsync(client, "create_item", new() { ["type"] = "Task", ["title"] = "x", ["relation"] = "serves" }, "relation goes with parent");
         await RefusedAsync(client, "create_item", new() { ["type"] = "Project", ["title"] = "x", ["due"] = "2026-12-01" }, "A Project has no due");
+    }
+
+    // "Move my 3 PM" (agent-access plan §6.3.2, step 3.2): an agent makes an Appointment and moves
+    // it, and a repeating one's times stay Chris's, so it moves an occurrence.
+    [Fact]
+    public async Task An_Appointment_is_made_and_moved_and_a_repeating_ones_times_stay_Chris()
+    {
+        await using var db = await DomainTestDatabase.CreateAsync(postgres, Ct);
+        await using var host = await StartAsync(db.ConnectionString);
+        var ns = Guid.NewGuid().ToString("N")[..8];
+        var (_, taskUrn) = await PostTaskAsync(host, $"Book it {ns}");
+        await using var client = await ConnectAsync(host);
+
+        var made = await CallAsync(client, "create_item", new()
+        {
+            ["type"] = "appointment", ["title"] = $"Dentist {ns}", ["date"] = "2026-12-03", ["start"] = "15:00", ["end"] = "15:45",
+            ["location"] = "Main St", ["meeting_link"] = "https://example.test/room",
+        });
+        var item = made.GetProperty("item");
+        var id = item.GetProperty("id").GetGuid();
+        Assert.Equal(SubjectTypes.Appointment, item.GetProperty("type").GetString());
+
+        var moved = await CallAsync(client, "update_item", new()
+        {
+            ["item"] = id.ToString(), ["date"] = "2026-12-04", ["start"] = "09:30", ["end"] = "10:15",
+        });
+        var changes = moved.GetProperty("changes").EnumerateArray()
+            .Select(c => (c.GetProperty("field").GetString(), c.GetProperty("from").GetString(), c.GetProperty("to").GetString()))
+            .ToList();
+        Assert.Equal(
+            new (string?, string?, string?)[] { ("date", "2026-12-03", "2026-12-04"), ("start", "15:00", "09:30"), ("end", "15:45", "10:15") },
+            changes);
+
+        await using var owner = new NpgsqlConnection(db.ConnectionString);
+        var row = await owner.QuerySingleAsync<(string Date, string Start, string End, string Location, string Status)>(new CommandDefinition(
+            "SELECT date, start_time, end_time, location, status FROM bsk.v_appointment WHERE id = @id;",
+            new { id }, cancellationToken: Ct));
+        Assert.Equal(("2026-12-04", "09:30", "10:15", "Main St", "Scheduled"), row);
+
+        await RefusedAsync(client, "create_item", new() { ["type"] = "Appointment", ["title"] = "No day" }, "needs its date");
+        await RefusedAsync(client, "update_item", new() { ["item"] = id.ToString(), ["date"] = "" }, "keeps a date");
+        await RefusedAsync(client, "update_item", new() { ["item"] = id.ToString(), ["start"] = "3pm" }, "HH:mm");
+        await RefusedAsync(client, "update_item", new() { ["item"] = id.ToString(), ["all_day"] = "maybe" }, "true or false");
+        await RefusedAsync(client, "update_item", new() { ["item"] = id.ToString(), ["meeting_link"] = "javascript:alert(1)" }, "http or https");
+        await RefusedAsync(client, "update_item", new() { ["item"] = taskUrn, ["location"] = "Main St" }, "A Task has no location");
+
+        var series = await CallAsync(client, "create_item", new() { ["type"] = "Appointment", ["title"] = $"Standup {ns}", ["date"] = "2026-12-07" });
+        var seriesUrn = series.GetProperty("item").GetProperty("urn").GetString()!;
+        await PostOkAsync(host, "api/recur", new { subject = seriesUrn, recurrence = new { freq = "weekly", on = new[] { "mon" } } });
+        await RefusedAsync(client, "update_item", new() { ["item"] = seriesUrn, ["date"] = "2026-12-08" }, "is a repeating Appointment");
+        await RefusedAsync(client, "update_item", new() { ["item"] = seriesUrn, ["start"] = "10:00" }, "is a repeating Appointment");
+
+        // What its occurrences copy but isn't when it happens is fine on the series.
+        var located = await CallAsync(client, "update_item", new() { ["item"] = seriesUrn, ["location"] = "Room 2" });
+        Assert.Equal("location", Assert.Single(located.GetProperty("changes").EnumerateArray().ToList()).GetProperty("field").GetString());
     }
 
     [Fact]

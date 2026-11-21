@@ -83,17 +83,19 @@ public sealed class McpGuide
           item earns, as it would for Chris; moving it off Completed takes that back.
         - update_item: a new title, and the type's own fields: a Task's description, due,
           scheduled, priority (Low, Medium, High), estimated_duration (45m, 1h 30m) and area; a
-          Goal's or Project's description, target_date and area; most others' description and
-          area. Days are yyyy-MM-dd and an area is an Area's id or URN; "" clears a field. The
-          answer gives each change from and to.
-        - create_item: a Task, Project, Problem, Idea or Decision, optionally under a parent (a
-          Task serves a Project, a Project results in a Goal), with the same fields. A Problem
-          or Idea also waits in his Inbox.
+          Goal's or Project's description, target_date and area; an Appointment's date, start,
+          end, all_day, location, meeting_link, notes and area; most others' description and
+          area. Days are yyyy-MM-dd, times HH:mm on a 24-hour clock, and an area is an Area's id
+          or URN; "" clears a field. The answer gives each change from and to.
+        - create_item: a Task, Project, Problem, Idea, Decision or Appointment, optionally under
+          a parent (a Task serves a Project, a Project results in a Goal), with the same fields.
+          An Appointment needs its date. A Problem or Idea also waits in his Inbox.
         - tag: adds or removes an item's tags.
         - link: links one item to another (serves, results_in, supersedes), or removes the link.
 
         A repeating Task's series (its pattern, whether it repeats, its dates) and a Review are
-        his: change one repetition instead, and link a review with link_reflection. Archiving,
+        his: change one repetition instead, and link a review with link_reflection. When a
+        repeating Appointment happens is his too, so move one of its occurrences. Archiving,
         deleting, rewards and covers have no tool.
 
         Everything you write is marked as your agent's and the Person it acts as. Send a new UUID

@@ -54,8 +54,11 @@ public sealed class ItemWriteTools(McpWriteAccess access, AgentItemWrites writes
         Renames an item or sets its fields, as Chris does on its page. Send only what changes; a
         field left out stays as it is, and "" clears it. Each type has its own fields: a Task has
         description, due, scheduled, priority, estimated_duration and area; a Goal or Project
-        description, target_date and area; most other types description and area. The answer
-        says each change from and to; a value it already has writes nothing.
+        description, target_date and area; an Appointment date, start, end, all_day, location,
+        meeting_link, notes and area; most other types description and area. The answer says each
+        change from and to; a value it already has writes nothing. To move an Appointment, set its
+        date, start and end. A repeating Appointment's own times are its pattern, so move one of
+        its occurrences.
         """)]
     public async Task<CallToolResult> UpdateItem(
         [Description(ItemHelp)] string item,
@@ -67,11 +70,21 @@ public sealed class ItemWriteTools(McpWriteAccess access, AgentItemWrites writes
         [Description("A Task's estimated duration, such as 45m or 1h 30m." + ClearHelp)] string? estimated_duration = null,
         [Description("The id or URN of the Area the item belongs to." + ClearHelp)] string? area = null,
         [Description("A Goal's or Project's target date, yyyy-MM-dd. An Active Goal keeps one." + ClearHelp)] string? target_date = null,
+        [Description("An Appointment's day, yyyy-MM-dd. It keeps one, so this can't be cleared.")] string? date = null,
+        [Description("An Appointment's start time, HH:mm on a 24-hour clock." + ClearHelp)] string? start = null,
+        [Description("An Appointment's end time, HH:mm on a 24-hour clock." + ClearHelp)] string? end = null,
+        [Description("Whether an Appointment is all day: true or false." + ClearHelp)] string? all_day = null,
+        [Description("Where an Appointment is." + ClearHelp)] string? location = null,
+        [Description("An Appointment's meeting link, an http or https address." + ClearHelp)] string? meeting_link = null,
+        [Description("An Appointment's notes." + ClearHelp)] string? notes = null,
         CancellationToken cancellationToken = default)
     {
         var agent = await access.CurrentAsync(cancellationToken);
         var result = await writes.UpdateAsync(
-            agent, item, title, new AgentFields(description, due, scheduled, priority, estimated_duration, area, target_date),
+            agent, item, title,
+            new AgentFields(
+                description, due, scheduled, priority, estimated_duration, area, target_date,
+                date, start, end, all_day, location, meeting_link, notes),
             cancellationToken);
         var stamp = await reads.NowAsync(cancellationToken);
         var it = result.Item;
@@ -84,13 +97,13 @@ public sealed class ItemWriteTools(McpWriteAccess access, AgentItemWrites writes
 
     [McpServerTool(Name = "create_item", Title = "Create an item", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
     [Description("""
-        Makes a new Task, Project, Problem, Idea or Decision, optionally under a parent: a Task
-        serving a Project, a Project resulting in a Goal, and so on. A Problem or Idea also waits
-        in Chris's Inbox for him to triage. A Problem titled like one already there is that one.
-        It takes the same fields as update_item.
+        Makes a new Task, Project, Problem, Idea, Decision or Appointment, optionally under a
+        parent: a Task serving a Project, a Project resulting in a Goal, and so on. A Problem or
+        Idea also waits in Chris's Inbox for him to triage. A Problem titled like one already there
+        is that one. An Appointment needs its date. It takes the same fields as update_item.
         """)]
     public async Task<CallToolResult> CreateItem(
-        [Description("Task, Project, Problem, Idea or Decision.")] string type,
+        [Description("Task, Project, Problem, Idea, Decision or Appointment.")] string type,
         [Description("The new item's title.")] string title,
         [Description("The id or URN of the item it's made under. Optional.")] string? parent = null,
         [Description("How it links to parent: serves, results_in or supersedes. Leave out for its type's usual link.")] string? relation = null,
@@ -101,13 +114,22 @@ public sealed class ItemWriteTools(McpWriteAccess access, AgentItemWrites writes
         [Description("A Task's estimated duration, such as 45m or 1h 30m.")] string? estimated_duration = null,
         [Description("The id or URN of the Area it belongs to.")] string? area = null,
         [Description("A Project's target date, yyyy-MM-dd.")] string? target_date = null,
+        [Description("An Appointment's day, yyyy-MM-dd. An Appointment needs one.")] string? date = null,
+        [Description("An Appointment's start time, HH:mm on a 24-hour clock.")] string? start = null,
+        [Description("An Appointment's end time, HH:mm on a 24-hour clock.")] string? end = null,
+        [Description("Whether an Appointment is all day: true or false.")] string? all_day = null,
+        [Description("Where an Appointment is.")] string? location = null,
+        [Description("An Appointment's meeting link, an http or https address.")] string? meeting_link = null,
+        [Description("An Appointment's notes.")] string? notes = null,
         [Description("A new UUID for this item. If you retry, send the same one: LifeOS makes it once.")] string? request_id = null,
         CancellationToken cancellationToken = default)
     {
         var agent = await access.CurrentAsync(cancellationToken);
         var result = await writes.CreateAsync(
             agent, type, title, parent, relation,
-            new AgentFields(description, due, scheduled, priority, estimated_duration, area, target_date),
+            new AgentFields(
+                description, due, scheduled, priority, estimated_duration, area, target_date,
+                date, start, end, all_day, location, meeting_link, notes),
             request_id, cancellationToken);
         var stamp = await reads.NowAsync(cancellationToken);
         var it = result.Item;
