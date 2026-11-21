@@ -21,6 +21,10 @@ const exempt: Record<string, string> = {
 
 // `new Date(a, b, c, d` — four or more arguments, the fourth an hour.
 const wallClock = /new Date\(\s*[^,()]+,\s*[^,()]+,\s*[^,()]+,\s*[^,()]+/g;
+// `new Date(`${day}T12:00`)`: a day and a time as text, with no zone, is the browser's too (CR165).
+const wallClockText = /new Date\(\s*`[^`]*\$\{[^`]*\}T[^`]*`/g;
+// A `...Local` field is the home zone's wall clock; `toLocalInput` would read it as the browser's (CR165).
+const homeClockAsLocal = /toLocalInput\([^)]*\b\w+Local\b/g;
 
 describe("instants from a day and a time (code review CR158)", () => {
   it("finds the app's files", () => {
@@ -31,8 +35,20 @@ describe("instants from a day and a time (code review CR158)", () => {
   it("are the home zone's, never the browser's", () => {
     const found = Object.entries(sources)
       .filter(([file]) => !(file in exempt))
-      .flatMap(([file, source]) => [...source.matchAll(wallClock)].map((m) => `${file}: ${m[0]}`));
+      .flatMap(([file, source]) =>
+        [wallClock, wallClockText, homeClockAsLocal].flatMap((form) =>
+          [...source.matchAll(form)].map((m) => `${file}: ${m[0]}`),
+        ),
+      );
     expect(found).toEqual([]);
+  });
+
+  it("tells a day and time as text, and a home clock read as local", () => {
+    expect("new Date(`${day}T12:00`)").toMatch(wallClockText);
+    expect("new Date(`${day}T00:00:00Z`).getTime()").toMatch(wallClockText);
+    expect("new Date(iso)").not.toMatch(wallClockText);
+    expect("toLocalInput(taken ? taken.takenLocal : openedAt)").toMatch(homeClockAsLocal);
+    expect("toLocalInput(taken ? taken.takenAt : openedAt)").not.toMatch(homeClockAsLocal);
   });
 
   it("tells a wall-clock instant from a day's label", () => {

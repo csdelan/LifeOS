@@ -33,6 +33,7 @@ import {
   scoreLabel,
   SCORES,
 } from "@/lib/diet-score";
+import { homeInstant } from "@/lib/dates";
 import { formatClock, fromLocalInput, mealTypeWord, toLocalInput } from "@/lib/food";
 import { useIsDesktop } from "@/lib/media-query";
 import { jpegName, resizePhoto } from "@/lib/photo";
@@ -145,7 +146,7 @@ function FoodForm({
   const [calories, setCalories] = useState(from ? String(from.calories) : "");
   const [eatenAt, setEatenAt] = useState(() =>
     toLocalInput(
-      meal?.eatenAt ?? (day === today ? Date.now() : (template?.eatenAt ?? new Date(`${day}T12:00`))),
+      meal?.eatenAt ?? (day === today ? Date.now() : (template?.eatenAt ?? homeInstant(day, "12:00"))),
     ),
   );
   // Have another re-guesses the meal type from the time, as Log again does.

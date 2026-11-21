@@ -87,7 +87,7 @@ function ReadingForm({
   // The time the sheet opened with: sent only once it's changed, so an untouched "now" is the
   // kernel's own now and an untouched edit keeps the readings' exact time.
   const [openedAt] = useState(() => Date.now());
-  const [startAt] = useState(() => toLocalInput(taken ? taken.takenLocal : openedAt));
+  const [startAt] = useState(() => toLocalInput(taken ? taken.takenAt : openedAt));
   const [values, setValues] = useState(() =>
     metrics.map((m, i) => {
       const r = readings?.[i];
