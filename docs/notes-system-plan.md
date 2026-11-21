@@ -131,6 +131,8 @@ Live with that for a few weeks before designing the rest.
 - **2026-11-12: Chris dictates into LifeOS's voice capture (N6, option A).** The other option was Obsidian on his phone, dictating into `00 Inbox`: nothing to build in LifeOS and nothing to clear, but Obsidian on another device and two places to speak into. LifeOS is the one inbox the plan was built around, and N7 later lets the agent clear what it filed.
 - **2026-11-12: N7 is option A, capture plus dismiss.** Agents get Phase 2's `capture` level (`capture` and `add_journal_entry`) and a `dismiss` that clears only a raw capture from the Inbox, attention-only, so flagging it again undoes it; never a Task, an Idea or any other item. The vault agent dismisses the captures it files and puts its LifeOS list in the Inbox as captures, instead of the For LifeOS note. Linking a reflection to its review waits for N8.
 - **2026-11-12: stricter related links (spec v0.6).** The first backfill linked by topic and made the graph "a big web where everything is related to everything else". Chris accepted the recommendation as it stood: each link names its kind (part of, continues, answers, same thing), at most two per note, one direction, and the graph hides the maps, Home and tags.
+- **2026-11-20: parents and a connected graph (spec v1.1, Chris's exception to the freeze).** "A connected Obsidian graph should be the goal." Every note has one `parent`, a link in its properties, and following parents ends at one root, `Chris 2.0`. That rule is the difference from a Related link, which is optional and sideways and can't promise a connected graph. Hubs in `06 Hubs/` hold the tree together, and a reflection's parent comes from its `period`. The vault went from 64 separate groups to one.
+- **2026-11-20: the notes agent organizes on its own.** It looks for a note's home first and appends there, including a capture that names one ("Trading rule: ..."). Otherwise it makes a new note under a natural parent. It fixes misfiled or malformed notes (move, rename, retype, front matter) without asking, logged, about five a night to begin with, and asks in `00 Inbox` with a recommendation when unclear. It never changes Chris's words, and additions go under a dated `## AI Addition`. The three Knowledge notes that failed the validator became sources (their question's option 1).
 
 ## The vault today (surveyed 2026-11-12)
 
@@ -299,7 +301,7 @@ Decided rather than asked: the link is an event concerning the Review, not a new
 ## Status
 
 - [x] N0 — This plan
-- [x] N1 — Notes Spec (frozen at v1.0 on 2026-11-12; it lives in the vault as `99 System/Notes Spec.md`)
+- [x] N1 — Notes Spec (frozen at v1.0 on 2026-11-12, v1.1 by Chris's exception on 2026-11-20; it lives in the vault as `99 System/Notes Spec.md`)
 - [x] N2 — Snapshot and a working copy (2026-11-12; Chris opened the copy in Obsidian the same day)
 - [x] N3 — Reorganize the copy, in rounds (round 1 and its follow-ups, approved by Chris 2026-11-12 at spec v0.7)
 - [x] N4 — Freeze the spec and cut over (2026-11-12, synced to PICARD and Jupiter; HOLD and the copy deleted 2026-11-15)
