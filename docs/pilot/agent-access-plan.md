@@ -123,8 +123,8 @@ change later without redoing the design.
    it's Chris's word through the agent (decision 4), moving it off Completed takes the pay back,
    and the access log and "via Claude" show who set it. Weighed and not chosen: agents move items
    through working statuses and cancel, but the statuses that pay (Completed, Fulfilled,
-   Resolved) stay Chris's. Phase 3's assistant, which works alone, gets a narrower rule of its
-   own (§6.3).
+   Resolved) stay Chris's. Phase 3's assistant, which works alone, has a narrower rule: a job
+   pays nothing when an agent closes it (§6.5, decision 5).
 7. **Each agent has its own write level** (decided 2026-11-18). `Mcp__WriteClients` names each
    client with its level, `<id>:full` or `<id>:capture`; a bare id is `capture`, and
    `Mcp__Writes` is the ceiling no client goes above. The nightly vault sweep runs with nobody
@@ -1114,7 +1114,7 @@ dictation from the Reviews page answers.
 
 | Tool | Does | Calls |
 |---|---|---|
-| `set_status(item, status)` | Completes, cancels, starts, and so on, within the type's own statuses. It pays as Chris's own status change does (decision 6); the answer shows what it paid only while the rewards area is on | `POST /api/status`'s `StatusService` |
+| `set_status(item, status)` | Completes, cancels, starts, and so on, within the type's own statuses. It pays as Chris's own status change does (decision 6), except that a job an agent closes pays nothing (§6.5, decision 5); the answer shows what it paid only while the rewards area is on | `POST /api/status`'s `StatusService` |
 | `update_item(item, title?, description?, due?, scheduled?, priority?, estimated_duration?, area?, target_date?)` | Renames an item and sets or clears (`""`) the fields its type's page has (`AgentItemWrites.FieldTypes`): a Task's description, due, scheduled, priority, estimated duration and area; a Goal's or Project's description, target date and area; most others' description and area. Days are `yyyy-MM-dd`, a priority Low, Medium or High, an area an Area's id or URN. Only what differs is written, and the answer gives each change from and to | `POST /api/rename`'s `RenameService` and `/api/attributes`' `AttributeService` |
 | `create_item(type, title, parent?, relation?, fields..., request_id?)` | A Task, Project, Problem, Idea or Decision, optionally under a parent, with the same fields. A Problem or Idea is flagged for the Inbox, and a Problem titled like one already there is that one | `POST /api/subjects`' `SubjectCreationService` |
 | `tag(item, add?, remove?)` | Adds and removes an item's tags | `POST /api/tag`'s `TagService` |
@@ -1454,6 +1454,13 @@ from his words, so the queue, the status and the journal below work the same eit
      working with Chris do today. Publishing a package stays with Chris.
 4. **Which repos.** The prototype uses LifeOS and BlueSkies.Platform. Others join one at a
    time.
+5. **What a job pays. Decided (Chris, 2026-11-21): nothing when an agent closes it.** Claude did
+   the work, and coins are real money. An agent completing a Task assigned to an AI agent says so
+   in its `state_change` (`agent_job`, `AgentJobClose`), so neither that Task's completion nor its
+   timer time pays, and changing the assignee later doesn't make it pay. A job Chris closes
+   himself pays as usual, and so does another item a job completes at his word, such as "mark my
+   Goal complete" (decision 6 of §5). Weighed and not chosen: paying every job, which is simpler
+   but earns rewards for every errand he hands off.
 
 ### 6.6 Build order
 

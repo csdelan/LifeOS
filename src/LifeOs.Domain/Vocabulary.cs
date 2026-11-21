@@ -297,4 +297,7 @@ public static class KernelSources
 
     /// <summary>An agent's source: <c>mcp:&lt;client_id&gt;</c>.</summary>
     public static string Agent(string clientId) => $"{Mcp}:{clientId}";
+
+    /// <summary>Whether <paramref name="source"/> is an agent's (<see cref="Agent"/>).</summary>
+    public static bool IsAgent(string? source) => source?.StartsWith(Mcp + ":", StringComparison.Ordinal) == true;
 }

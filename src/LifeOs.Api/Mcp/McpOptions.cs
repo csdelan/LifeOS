@@ -320,6 +320,6 @@ public static class McpAreas
     [
         "subject_id", "status", "archived", "timer", "item_kind", "item_id", "state", "title", "attributes",
         "occurrence", "result", "note", "text", "problem", "ideas", ReviewReflections.PayloadKey, PrimaryFocus.PayloadKey,
-        AgentWrites.PersonField, PersonPhotoService.PayloadKey,
+        AgentWrites.PersonField, PersonPhotoService.PayloadKey, AgentJobClose.PayloadKey,
     ];
 }

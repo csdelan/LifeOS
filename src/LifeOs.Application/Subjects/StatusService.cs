@@ -31,6 +31,10 @@ namespace LifeOs.Application.Subjects;
 /// CR125); one already Active without one isn't refused for being set Active again.
 /// </para>
 /// <para>
+/// An agent completing a Task assigned to an AI agent says so in the event, and that close pays
+/// nothing (<see cref="AgentJobClose"/>).
+/// </para>
+/// <para>
 /// A status set to the one the subject already has writes nothing and pays nothing (agent-access
 /// plan §5.6, step 2.2): the answer is <see cref="StatusResult.Unchanged"/>. So a retried change,
 /// from an agent whose call timed out or a page sent twice, writes once, and the log holds only
@@ -64,7 +68,14 @@ public sealed class StatusService(
 
         var followUp = await taskSeries.BeforeStatusAsync(subject, status, cancellationToken);
 
-        var payload = JsonSerializer.Serialize(new { subject_id = subject.Id.ToString(), status });
+        var payload = await ClosesAgentJobAsync(subject, status, cancellationToken)
+            ? JsonSerializer.Serialize(new Dictionary<string, object>
+            {
+                ["subject_id"] = subject.Id.ToString(),
+                ["status"] = status,
+                [AgentJobClose.PayloadKey] = true,
+            })
+            : JsonSerializer.Serialize(new { subject_id = subject.Id.ToString(), status });
 
         var now = clock.UtcNow;
         if (subject.Type == SubjectTypes.Task && StatusVocabulary.IsTerminal(status)
@@ -104,6 +115,29 @@ public sealed class StatusService(
             Repetitions = made.Value,
             FollowUpsPending = earned.Pending || made.Pending,
         };
+    }
+
+    /// <summary>Whether this is an agent completing a Task assigned to an AI agent, which pays nothing (<see cref="AgentJobClose"/>).</summary>
+    private async Task<bool> ClosesAgentJobAsync(SubjectRef subject, string status, CancellationToken cancellationToken)
+    {
+        if (subject.Type != SubjectTypes.Task || status != "Completed" || !KernelSources.IsAgent(eventSource.Id))
+        {
+            return false;
+        }
+
+        var people = await repository.GetAttributeValueAsync(subject.Id, "people", cancellationToken);
+        foreach (var urn in AgentJobClose.AssigneeUrns(people))
+        {
+            if (await repository.FindByUrnAsync(urn, cancellationToken) is { Type: SubjectTypes.Person } person
+                && string.Equals(
+                    (await repository.GetAttributeValueAsync(person.Id, "person_kind", cancellationToken))?.Trim(),
+                    "ai", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Refuses a status that would leave the Goal Active without a target date (GEN-8).</summary>

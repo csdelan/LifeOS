@@ -26,16 +26,13 @@ public static class AgentJobs
 
     public static bool IsChris(string? source) => source is KernelSources.Api or KernelSources.Cli;
 
-    private static bool IsAgent(string? source)
-        => source?.StartsWith(KernelSources.Mcp + ":", StringComparison.Ordinal) == true;
-
     /// <summary>
     /// The job <paramref name="task"/> is, or null when it isn't waiting for the agent: a Waiting
     /// Task is one only once an agent has written on it and Chris has answered in its journal since.
     /// </summary>
     public static AgentJob? Read(AssignedTask task, IReadOnlyList<JobEvent> events, IReadOnlyList<string> tags)
     {
-        var agentLast = events.Where(e => IsAgent(e.SourceId)).Select(e => (DateTime?)e.RecordedAt).Max();
+        var agentLast = events.Where(e => KernelSources.IsAgent(e.SourceId)).Select(e => (DateTime?)e.RecordedAt).Max();
         var entries = events
             .Where(e => e.Kind == EventKinds.Journal && IsChris(e.SourceId))
             .OrderBy(e => e.OccurredAt).ThenBy(e => e.EventId)

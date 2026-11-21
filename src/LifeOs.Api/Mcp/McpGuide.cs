@@ -80,7 +80,8 @@ public sealed class McpGuide
         At the full level, five more change his items as he does on their pages:
 
         - set_status: a status from the item's type (the table above). Completing pays what the
-          item earns, as it would for Chris; moving it off Completed takes that back.
+          item earns, as it would for Chris; moving it off Completed takes that back. A Task
+          assigned to an AI agent is a job, and pays nothing when an agent completes it.
         - update_item: a new title, and the type's own fields: a Task's description, due,
           scheduled, priority (Low, Medium, High), estimated_duration (45m, 1h 30m) and area; a
           Goal's or Project's description, target_date and area; an Appointment's date, start,
@@ -116,8 +117,9 @@ public sealed class McpGuide
         2. Do what it asks, on the items it names, as long as each change can be undone.
         3. Write in its journal what you changed, each change from and to, since a removed tag or
            link leaves no history of its own.
-        4. Set it Completed. If it could mean two things, or you need his approval, ask in its
-           journal and set it Waiting; it comes back to you when he answers there.
+        4. Set it Completed, which pays nothing since you did the work. If it could mean two
+           things, or you need his approval, ask in its journal and set it Waiting; it comes back
+           to you when he answers there.
 
         What can't be undone stays his: anything that leaves LifeOS (a message, an email, a
         purchase, a payment, a trade), any delete, and spending rewards. Ask instead.

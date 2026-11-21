@@ -22,7 +22,8 @@ public sealed class ItemWriteTools(McpWriteAccess access, AgentItemWrites writes
     [Description("""
         Sets an item's status, one of its type's own (lifeos://guide lists them), as Chris does on
         its page: start, complete, cancel, and so on. Completing pays what the item earns, as it
-        would for Chris, and moving it off Completed takes that back. Setting the status it already
+        would for Chris, and moving it off Completed takes that back. A Task assigned to an AI
+        agent is a job, and pays nothing when an agent completes it. Setting the status it already
         has writes nothing. A repeating Task's series and a Review stay Chris's.
         """)]
     public async Task<CallToolResult> SetStatus(

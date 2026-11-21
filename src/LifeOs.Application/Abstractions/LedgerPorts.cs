@@ -81,13 +81,16 @@ public interface ILedgerRepository
     Task<IReadOnlyList<Guid>> AppendAsync(
         IReadOnlyList<LedgerWrite> writes, CancellationToken cancellationToken = default);
 
-    /// <summary>The awards <c>bsk.v_reward_due</c> says the subject is due right now.</summary>
+    /// <summary>
+    /// The awards <c>bsk.v_reward_due</c> says the subject is due right now, less a Task's when
+    /// its Completed was an agent closing a job (<see cref="AgentJobClose"/>).
+    /// </summary>
     Task<IReadOnlyList<DueAward>> GetDueAsync(Guid subjectId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Every award the record supports for the subject, whatever the wallet's start line
-    /// (<c>bsk.v_reward_trigger</c>) — read only to open the wallet at the first trigger
-    /// it pays.
+    /// (<c>bsk.v_reward_trigger</c>), less a job an agent closed as in <see cref="GetDueAsync"/>:
+    /// read only to open the wallet at the first trigger it pays.
     /// </summary>
     Task<IReadOnlyList<DueAward>> GetTriggersAsync(Guid subjectId, CancellationToken cancellationToken = default);
 

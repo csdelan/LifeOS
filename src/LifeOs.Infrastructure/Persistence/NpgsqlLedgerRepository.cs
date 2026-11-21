@@ -473,8 +473,11 @@ public sealed class NpgsqlLedgerRepository(NpgsqlDataSource dataSource, string h
                        triggered_at AS triggeredat, timed_seconds AS timedseconds,
                        to_char(coalesce(occurred_on, (triggered_at AT TIME ZONE @tz)::date), 'YYYY-MM-DD')
                            AS creditedon
-                FROM {view}
-                WHERE subject_id = @subjectId
+                FROM {view} d
+                WHERE d.subject_id = @subjectId
+                  AND NOT (d.subject_type = 'Task' AND d.trigger IN ('completed', 'timed') AND EXISTS (
+                      SELECT 1 FROM bsk.event e
+                      WHERE e.id = d.source_event_ids[1] AND jsonb_exists(e.payload, '{AgentJobClose.PayloadKey}')))
                 ORDER BY award_key;
                 SELECT bsk.home_zone();
                 """,
