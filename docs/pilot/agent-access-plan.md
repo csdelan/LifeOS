@@ -1340,9 +1340,15 @@ About routines, which are a research preview:
 acts as an AI-agent Person (§4.5). The web has `writes.involve(subject, person, role)`, but
 only Commitments use it today, so Tasks need an **Assign to** control (step 3.2).
 
-- **Only Chris's own words make a job.** The job is the assigned Task's title, its
-  description and the journal entries Chris wrote on it. The assignment counts only if Chris
-  made it himself, not through `mcp:*`. Everything else stays data, as the server
+**Two doors, one kind of job (Chris, 2026-11-20).** He can assign Claude on a Task, or choose
+**Request to Claude** on a dictation or a note. The second makes a Task assigned to Claude
+from his words, so the queue, the status and the journal below work the same either way.
+
+- **Only Chris's own action makes a job.** The job is the assigned Task's title, its
+  description and the journal entries Chris wrote on it. The assignment or request counts
+  only if Chris made it himself, signed in, not through `mcp:*`. The words alone never make a
+  job: a plain capture that says "cancel my 3 PM" stays a capture, because the Inbox also
+  holds clipped pages and what agents send. Everything else stays data, as the server
   instructions say today: captured pages and links, other items, and anything an agent
   wrote. The instructions gain this one exception, worded that narrowly.
 - **The Task's tags say what kind of job it is:**
@@ -1373,10 +1379,15 @@ only Commitments use it today, so Tasks need an **Assign to** control (step 3.2)
    - It leaves out the agent's own writes, so Claude never reacts to itself.
    - It needs no bookmark: every run starts with no memory, and the Task's status and journal
      already hold where the job stands.
-2. **Writes scoped to the job.** These are Phase 2's tools, narrowed: an assistant may set the
-   status of, and write journal entries on, only Tasks assigned to it. It may create Tasks
-   only under those, or under the Project they serve. An unattended run has nobody to click
-   Allow, so the client's ask-first (§5.4) can't be the safety. The server has to be.
+2. **Writes for the job.** Decision 3 (§6.5) lets a job use Phase 2's `full` tools on the
+   items it names, because each of them can be undone and §5.2's "Never offered" list holds
+   what can't. An unattended run has nobody to click Allow, so the client's ask-first (§5.4)
+   can't be the safety. The server's tool list is.
+   - The job's journal lists every change from and to. A removed tag or link leaves no
+     history of its own (§5.3), so this is how one gets put back.
+   - Common commands need more tools. Today an agent can cancel an Appointment but can't move
+     it or make one: `update_item` gives an Appointment only `area`, and `create_item` doesn't
+     make Appointments, Commitments or Habits.
 3. **The fire.** When Chris assigns a Task to an agent, or answers in the journal of one
    that's Waiting, LifeOS fires that agent's routine:
    - The body names only the Task ids that changed, never their text. Claude reads them
@@ -1420,17 +1431,25 @@ only Commitments use it today, so Tasks need an **Assign to** control (step 3.2)
 
 ### 6.5 Decisions (Chris)
 
-1. **How Chris hands Claude a job.** Leaning: assign a Task (2026-10-29). The alternatives
-   are an "@claude" line in any item's journal, or Claude watching every change and deciding
-   for itself. Watching everything is noisier, costs more and is riskier.
+1. **How Chris hands Claude a job. Decided (Chris, 2026-11-20): both doors.** He assigns Claude
+   on a Task, or chooses Request to Claude on a dictation or a note (§6.2). Weighed and not
+   chosen: an "@claude" line in any item's journal; Claude watching every change and deciding
+   for itself, which is noisier, costs more and is riskier; and Claude taking a capture for a
+   command from its wording, since a pasted page can say the same words.
 2. **How soon.** Recommended: within minutes, through the fire, for cloud jobs. The other
    choices are within the hour (the schedule alone, with no fire to build) or by morning
    (folded into the daily report, which has since been retired, §9).
-3. **What Claude may do without asking.** Recommended:
-   - Life jobs: add Tasks and journal entries, and set the status of its own Task. Completing
-     or cancelling anything else waits for Chris.
-   - Code jobs: push a branch, open a pull request, set the Task Waiting, and let Chris merge,
-     which deploys. The alternative is pushing small changes straight to `main`, as agents
+3. **What Claude may do without asking. Decided (Chris, 2026-11-20): what he asks, as long as
+   it can be undone.** "Claude should just execute what I say, as long as it is reversible",
+   for example a Task cancelled by mistake, which he can un-cancel. This replaces the earlier
+   recommendation that completing or cancelling anything but its own Task waits for him.
+   - Life jobs: anything §5.2's tools do, on any item the job names. When a request could mean
+     two things (two appointments at 3 PM), Claude asks in the journal rather than guess.
+   - What can't be undone stays with Chris: anything that leaves LifeOS (a message, an email, a
+     purchase, a payment, a trade), any delete, and spending rewards.
+   - Code jobs, by the same rule: push a branch, open a pull request, set the Task Waiting, and
+     let Chris merge, since a merge to `main` deploys staging and can carry a migration, which
+     can't be undone. The alternative was pushing small changes straight to `main`, as agents
      working with Chris do today. Publishing a package stays with Chris.
 4. **Which repos.** The prototype uses LifeOS and BlueSkies.Platform. Others join one at a
    time.
@@ -1440,7 +1459,7 @@ only Commitments use it today, so Tasks need an **Assign to** control (step 3.2)
 | Step | What | Done when |
 |---|---|---|
 | 3.1 | **Prototype on two repos.** No LifeOS code, so it runs on Phase 1. Chris makes two small real Tasks. Until Assign to exists, the tag `claude` stands for the assignment. One is tagged `lifeos` (web: a fix from his queue). The other is tagged `blueskies` (desktop: a small change in BlueSkies.Platform, for example from its `FOLLOWUP-ISSUES.md`). The LifeOS job runs in a cloud routine with `csdelan/LifeOS` attached, fired by hand at the URL and token the routine shows, the way LifeOS will fire it. The BlueSkies job runs from a desktop app scheduled task on the PC. It's also tried once in the cloud routine, to see how far Linux gets. Until Phase 2, Claude reports in the pull request and by email, as the daily report did, and Chris moves the statuses | Both jobs went from tagged to a result without Chris opening a chat, and one question was asked and answered along the way. This section records what was found: whether the connector stayed signed in unattended; whether a routine fires by URL; how long a job takes from fire to result; the usage of an empty check and of a real job; whether the cloud can build and test each repo (LifeOS's database tests need Docker, and BlueSkies has Windows-only projects and the `\\bart` shares); and which branches a cloud run may push to |
-| 3.2 | Assign to in the web, the queue tool, and writes scoped to the job | Tests: the queue lists only Chris's assignments, oldest first, without the agent's own writes. A write outside the agent's Tasks is refused. Assign to sets and clears the assignee |
+| 3.2 | Assign to and Request to Claude in the web, the queue tool, and the job's writes, with the tools common commands need (§6.3) | Tests: the queue lists only Chris's assignments and requests, oldest first, without the agent's own writes. One made through `mcp:*` makes no job. Assign to sets and clears the assignee, and Request to Claude makes an assigned Task from a dictation or a note |
 | 3.3 | The fire from LifeOS | Tests against a stand-in endpoint: an assignment fires once; a burst fires once; an answer on a Waiting Task fires; the body has ids only; a failed fire is logged and not retried. On staging, an assignment shows up as a run of the routine |
 | 3.4 | The runners for real: the routine with its backstop, and the PC task | Chris assigns real jobs of both kinds for a week. From what he saw, he settles the backstop interval and decision 3 |
 

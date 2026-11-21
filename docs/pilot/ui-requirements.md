@@ -4686,16 +4686,18 @@ Definition: drafting
 Build:      unmapped
 
 *(Added 2026-11-15 from [agent-access-plan.md](agent-access-plan.md) Phase 3, which proposed
-this ID. Its decisions (plan §6.5) are leanings, not yet Chris's, so this stays `drafting`.)*
+this ID. Chris settled how he hands over a job and what Claude may do alone on 2026-11-20 (plan
+§6.5, decisions 1 and 3). How soon and which repos are still open, so this stays `drafting`.)*
 
 **Workflow (Chris):**
-- *To be written by Chris.* What he asked for (plan §6, 2026-10-28 and 2026-10-29): he assigns
-  a LifeOS Task to Claude, and Claude does it on its own, fixes from his `#lifeos` queue
+- *To be written by Chris.* What he asked for (plan §6, 2026-10-28, 2026-10-29 and 2026-11-20):
+  he assigns a LifeOS Task to Claude, or sends it a dictation or note with Request to Claude,
+  and Claude does it on its own as long as it can be undone, fixes from his `#lifeos` queue
   included, with no separate prompt.
 
 **Ontology fit (Claude):**
-- pending (Definition is `drafting`). The plan's design is in §6: a queue tool, writes scoped
-  to the job, a fire from LifeOS, and a prototype on two repos first (step 3.1).
+- pending (Definition is `drafting`). The plan's design is in §6: a queue tool, the job's
+  writes, a fire from LifeOS, and a prototype on two repos first (step 3.1).
 
 
 ## Cross-cutting ontology decisions
