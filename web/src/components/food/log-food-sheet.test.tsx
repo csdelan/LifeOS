@@ -87,6 +87,48 @@ describe("LogFoodSheet's score picker (food-log plan §8)", () => {
   });
 });
 
+// Every edit resent the time from a minute-precision box, so renaming a meal dropped its seconds,
+// and in the repeated autumn hour could move it an hour (code review CR168).
+describe("LogFoodSheet editing a meal's time", () => {
+  function renderEdit(meal: MealRow) {
+    const onOpenChange = vi.fn();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <LogFoodSheet
+          open
+          onOpenChange={onOpenChange}
+          meal={meal}
+          template={null}
+          day={todayIso()}
+          today={todayIso()}
+          running={null}
+        />
+      </QueryClientProvider>,
+    );
+    return onOpenChange;
+  }
+
+  it("keeps the exact time when the time wasn't changed", async () => {
+    resetStore();
+    const eatenAt = new Date(Date.now() - 3_600_000);
+    eatenAt.setSeconds(37, 0);
+    const logged = mockLogFood({ name: "Soup", score: 4, calories: 300, eatenAt: eatenAt.toISOString() }).meal!;
+    const user = userEvent.setup();
+    const onOpenChange = renderEdit(logged);
+
+    const name = screen.getByLabelText("Name");
+    await user.clear(name);
+    await user.type(name, "Lentil soup");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+    const saved = mockFoodDay().meals.find((m) => m.id === logged.id);
+    expect(saved?.name).toBe("Lentil soup");
+    expect(Date.parse(saved!.eatenAt)).toBe(eatenAt.getTime());
+  });
+});
+
 describe("LogFoodSheet's photo on Log again and Have another (FOOD-5)", () => {
   /** A burrito logged yesterday with a photo; the photo's artifact id. */
   function burritoWithPhoto(): { meal: MealRow; photo: string } {

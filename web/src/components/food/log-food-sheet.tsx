@@ -149,6 +149,8 @@ function FoodForm({
       meal?.eatenAt ?? (day === today ? Date.now() : (template?.eatenAt ?? homeInstant(day, "12:00"))),
     ),
   );
+  // The box as it opened: an edit that leaves it alone keeps the meal's exact time (code review CR168).
+  const [openedEatenAt] = useState(eatenAt);
   // Have another re-guesses the meal type from the time, as Log again does.
   const [mealType, setMealType] = useState<FoodMealType | "">(meal?.mealType ?? "");
   const [showNutrients, setShowNutrients] = useState(
@@ -281,7 +283,7 @@ function FoodForm({
       score: shownScore,
       alcoholic,
       calories: cal,
-      eatenAt: at,
+      eatenAt: meal && eatenAt === openedEatenAt ? meal.eatenAt : at,
       mealType: mealType || undefined,
       proteinG: grams[0] as number | null,
       carbsG: grams[1] as number | null,
