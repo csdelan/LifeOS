@@ -528,6 +528,30 @@ public sealed class McpWriteTests(PostgresFixture postgres)
             "SELECT count(*) FROM bsk.subject WHERE type = 'Review';", cancellationToken: Ct)));
     }
 
+    // Code review CR170: the review named by day was opened before the request id was checked.
+    [Fact]
+    public async Task Link_reflection_with_a_reused_request_id_opens_no_review()
+    {
+        await using var db = await DomainTestDatabase.CreateAsync(postgres, Ct);
+        await using var host = await StartAsync(db.ConnectionString);
+        await ActAsAiPersonAsync(host, Writer);
+        await using var client = await McpServerTests.ConnectAsync(host, ApiTestHost.TokenFor(clientId: Writer));
+        Dictionary<string, object?> Link(string day) => new()
+        {
+            ["path"] = $"10 Reflections/{day} Daily reflection.md", ["vault"] = "Chris2.0", ["summary"] = "A day.",
+            ["kind"] = "daily", ["day"] = day, ["request_id"] = "req-reused",
+        };
+        await CallAsync(client, "link_reflection", Link("2026-11-09"));
+
+        var reused = await client.CallToolAsync("link_reflection", Link("2026-11-10"), cancellationToken: Ct);
+
+        Assert.True(reused.IsError);
+        Assert.Contains("already linked", Text(reused), StringComparison.Ordinal);
+        await using var owner = new NpgsqlConnection(db.ConnectionString);
+        Assert.Equal(1, await owner.ExecuteScalarAsync<int>(new CommandDefinition(
+            "SELECT count(*) FROM bsk.subject WHERE type = 'Review';", cancellationToken: Ct)));
+    }
+
     [Fact]
     public async Task A_capture_dictated_from_a_review_concerns_it_in_the_inbox()
     {

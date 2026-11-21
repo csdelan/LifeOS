@@ -101,6 +101,29 @@ public sealed class ReflectionService(
             await MustGetAsync(review.Id, cancellationToken), earlier.EventId, Written: false, AlreadyWritten: true);
     }
 
+    /// <summary>
+    /// Refuses a request id that already linked a reflection to any review but the
+    /// <paramref name="kind"/> review for <paramref name="day"/>, or wrote something else. Called
+    /// before that review is opened, so a refused link leaves no Review behind (code review CR170).
+    /// </summary>
+    public async Task RefuseReusedRequestAsync(
+        string? externalId, string kind, DateOnly day, CancellationToken cancellationToken = default)
+    {
+        if (externalId is null || await events.FindWriteAsync(eventSource.Id, externalId, cancellationToken) is not { } earlier)
+        {
+            return;
+        }
+
+        RequestReusedException.ThrowIfOtherKind(earlier.Kind, EventKinds.Observation, externalId);
+        if (earlier.Concerns.Count > 0
+            && await reviews.GetAsync(earlier.Concerns[0].Id, cancellationToken) is var linked
+            && (linked is null || linked.Kind != kind || linked.Period != ReviewPeriods.PeriodFor(kind, day)))
+        {
+            throw new RequestReusedException(
+                $"request_id '{externalId}' already linked a reflection to {earlier.Concerns[0].Title}. Send a new UUID for each write.");
+        }
+    }
+
     /// <summary>The review with that id.</summary>
     public async Task<Review> MustGetAsync(Guid id, CancellationToken cancellationToken = default)
         => await reviews.GetAsync(id, cancellationToken) ?? throw new SubjectNotFoundException(id.ToString());

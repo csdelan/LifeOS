@@ -251,7 +251,7 @@ public sealed class AgentWrites(
         ReviewReflections.Check(path, vault, summary, clock.UtcNow);
         var key = RequestKey(requestId);
         var kernel = Kernel(agent);
-        var (target, opened) = await ReviewForAsync(kernel, review, kind, day, cancellationToken);
+        var (target, opened) = await ReviewForAsync(kernel, review, kind, day, key, cancellationToken);
         var today = await calendar.TodayAsync(cancellationToken);
         var linked = await kernel.Reflections.LinkAsync(target.Id, path, vault, summary, key, Person(agent), cancellationToken);
         return new AgentReflection(linked.Review, linked.Review.StatusAsOf(today), opened, linked.Written, linked.AlreadyWritten);
@@ -259,7 +259,7 @@ public sealed class AgentWrites(
 
     /// <summary>The review a link names, opened first when it's named by kind and day.</summary>
     private async Task<(Review Review, bool Opened)> ReviewForAsync(
-        AgentKernel kernel, string? review, string? kind, string? day, CancellationToken cancellationToken)
+        AgentKernel kernel, string? review, string? kind, string? day, string? requestKey, CancellationToken cancellationToken)
     {
         if (!string.IsNullOrWhiteSpace(review))
         {
@@ -282,6 +282,7 @@ public sealed class AgentWrites(
             throw new McpException($"day is a day as yyyy-MM-dd; '{day}' isn't one.");
         }
 
+        await kernel.Reflections.RefuseReusedRequestAsync(requestKey, kind, on, cancellationToken);
         var result = await kernel.Reviews.OpenAsync(kind, on, cancellationToken);
         return (result.Review, result.Created);
     }
