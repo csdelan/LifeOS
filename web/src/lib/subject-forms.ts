@@ -643,6 +643,22 @@ export function attrsToWrite(
 }
 
 /**
+ * What a save of an open form writes: only the attributes changed from what it `shown`, a cleared
+ * one as a blank, which removes it. A key the form didn't touch is left to whatever another door
+ * set while Edit was open (code review CR164).
+ */
+export function changedAttrs(
+  type: SubjectType,
+  values: SubjectFormValues,
+  shown: SubjectFormValues | undefined,
+): Record<string, string> {
+  const next = attrsToWrite(type, values);
+  if (!shown) return next;
+  const before = attrsToWrite(type, shown);
+  return Object.fromEntries(Object.entries(next).filter(([key, value]) => value !== (before[key] ?? "")));
+}
+
+/**
  * The parent an item's form shows when it's edited: its Identity Statement, or for a Goal that
  * serves none, the Goal it's a sub-goal of (focus plan G2).
  */

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  changedAttrs,
   emptyFormValues,
   formConfig,
   formParentId,
@@ -23,6 +24,36 @@ describe("read-only → edit dirty logic", () => {
   it("is dirty only after Edit when the form has changes", () => {
     expect(isDetailDirty(true, false)).toBe(false);
     expect(isDetailDirty(true, true)).toBe(true);
+  });
+});
+
+// A save sent every attribute the form held, so one another door set while Edit was open was put
+// back to what the form showed, in the log for good (code review CR164).
+describe("what a save writes", () => {
+  const shown = (attrs: Record<string, string>, area = ""): SubjectFormValues => ({
+    ...emptyFormValues("Task", "edit"),
+    area,
+    attrs,
+  });
+
+  it("leaves out an attribute the form didn't change", () => {
+    const before = shown({ due: "2026-11-20", priority: "High" });
+    const after = shown({ due: "2026-11-20", priority: "Low" });
+    expect(changedAttrs("Task", after, before)).toEqual({ priority: "Low" });
+  });
+
+  it("sends a cleared attribute as a blank, which removes it", () => {
+    const before = shown({ due: "2026-11-20" });
+    expect(changedAttrs("Task", shown({ due: "" }), before)).toEqual({ due: "" });
+  });
+
+  it("writes nothing for a blank the form never held, or an unchanged area", () => {
+    const before = shown({}, "area-1");
+    expect(changedAttrs("Task", shown({ due: "" }, "area-1"), before)).toEqual({});
+  });
+
+  it("sends a changed area", () => {
+    expect(changedAttrs("Task", shown({}, "area-2"), shown({}, "area-1"))).toEqual({ area: "area-2" });
   });
 });
 

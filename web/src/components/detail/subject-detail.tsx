@@ -45,7 +45,7 @@ import { targetDirty, targetProblem, targetWrite, type TargetDraft } from "@/lib
 import { parseRecurrence, sameRecurrence } from "@/lib/recurrence";
 import { repeatLabel } from "@/lib/task-series";
 import {
-  attrsToWrite,
+  changedAttrs,
   emptyFormValues,
   formConfig,
   formParentId,
@@ -210,7 +210,7 @@ function ItemDetail({
     if (nextTitle && nextTitle !== subject.title) {
       await writes.rename(subject.id, nextTitle);
     }
-    const attrs = attrsToWrite(subject.type, values);
+    const attrs = changedAttrs(subject.type, values, form.formState.defaultValues as SubjectFormValues | undefined);
     if (Object.keys(attrs).length > 0) {
       await writes.setAttributes(subject.id, attrs);
     }
