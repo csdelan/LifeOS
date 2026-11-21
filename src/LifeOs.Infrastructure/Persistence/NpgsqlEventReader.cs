@@ -29,6 +29,22 @@ public sealed class NpgsqlEventReader(NpgsqlDataSource dataSource) : IEventReade
         return new SourceEvent(row.Value.Id, row.Value.Kind, subjectId);
     }
 
+    public async Task<CaptureText?> FindCaptureTextAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        await using var connection = dataSource.CreateConnection();
+        await connection.OpenAsync(cancellationToken);
+        var row = await connection.QuerySingleOrDefaultAsync<(Guid Id, string Kind, string SourceId, string? Text)?>(
+            new CommandDefinition(
+                """
+                SELECT e.id, e.kind, e.source_id, a.content
+                FROM bsk.event e
+                LEFT JOIN bsk.artifact a ON a.id = e.artifact_id
+                WHERE e.id = @id;
+                """,
+                new { id }, cancellationToken: cancellationToken));
+        return row is { } r ? new CaptureText(r.Id, r.Kind, r.SourceId, r.Text) : null;
+    }
+
     public async Task<bool> EverTriagedAsync(Guid itemId, CancellationToken cancellationToken = default)
     {
         await using var connection = dataSource.CreateConnection();

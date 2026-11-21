@@ -26,6 +26,8 @@ public static class WriteEndpoints
             .Produces<CreatedSubject>().Produces<ApiError>(StatusCodes.Status400BadRequest);
         api.MapPost("/promote", Promote).WithName("Promote")
             .Produces<CreatedSubject>().Produces<ApiError>(StatusCodes.Status400BadRequest);
+        api.MapPost("/jobs/request", RequestJob).WithName("RequestJob")
+            .Produces<CreatedSubject>().Produces<ApiError>(StatusCodes.Status400BadRequest);
         api.MapPost("/attributes", SetAttributes).WithName("SetAttributes")
             .Produces(StatusCodes.Status200OK).Produces<ApiError>(StatusCodes.Status400BadRequest);
         api.MapPost("/rename", Rename).WithName("Rename")
@@ -105,6 +107,24 @@ public static class WriteEndpoints
         var promoted = await promotion.PromoteFromInboxAsync(
             body.Source, body.Type, body.Title, cancellationToken);
         return Results.Ok(ToCreated(promoted.Subject));
+    }
+
+    /// <summary>
+    /// Request to Claude (agent-access plan §6.2): makes a Task from Chris's own dictation or note,
+    /// assigned to the AI agent he picked. <c>/api</c> refuses an agent's token, so only he can.
+    /// </summary>
+    private static async Task<IResult> RequestJob(
+        RequestJobBody body,
+        JobRequestService jobs,
+        CancellationToken cancellationToken)
+    {
+        if (body.Capture == Guid.Empty || string.IsNullOrWhiteSpace(body.Agent))
+        {
+            return Results.BadRequest(new ApiError("capture and agent are required."));
+        }
+
+        var requested = await jobs.RequestAsync(body.Capture, body.Agent, cancellationToken);
+        return Results.Ok(ToCreated(requested.Task));
     }
 
     private static async Task<IResult> SetAttributes(
@@ -524,6 +544,15 @@ public sealed class NewSubjectBody
     public string? Parent { get; set; }
     public string? Relation { get; set; }
     public Dictionary<string, string>? Attrs { get; set; }
+}
+
+public sealed class RequestJobBody
+{
+    /// <summary>The dictation or note, by its event id.</summary>
+    public Guid Capture { get; set; }
+
+    /// <summary>The AI-agent Person to assign it to.</summary>
+    public string Agent { get; set; } = "";
 }
 
 public sealed class PromoteBody

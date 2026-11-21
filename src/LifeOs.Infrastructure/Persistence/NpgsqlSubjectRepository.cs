@@ -34,6 +34,22 @@ public sealed class NpgsqlSubjectRepository(NpgsqlDataSource dataSource, EventSo
             new { id }, cancellationToken: cancellationToken));
     }
 
+    public async Task<SubjectRef?> FindByOriginEventAsync(
+        Guid eventId, string type, CancellationToken cancellationToken = default)
+    {
+        await using var connection = dataSource.CreateConnection();
+        await connection.OpenAsync(cancellationToken);
+
+        return await connection.QueryFirstOrDefaultAsync<SubjectRef>(new CommandDefinition(
+            """
+            SELECT id, urn, type, title FROM bsk.subject
+            WHERE origin_event_id = @eventId AND type = @type
+            ORDER BY created_at, id
+            LIMIT 1;
+            """,
+            new { eventId, type }, cancellationToken: cancellationToken));
+    }
+
     public async Task<SubjectRef?> FindByTypeAndTitleAsync(
         string type, string title, CancellationToken cancellationToken = default)
     {

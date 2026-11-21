@@ -154,6 +154,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<RelateService>();
         services.AddSingleton<TagService>();
         services.AddSingleton<PeopleService>();
+        services.AddSingleton<JobRequestService>();
         services.AddSingleton<AppointmentService>();
         services.AddSingleton<TriageService>();
 

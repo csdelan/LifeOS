@@ -1035,6 +1035,46 @@
         }
       }
     },
+    "/api/jobs/request": {
+      "post": {
+        "tags": [
+          "Writes"
+        ],
+        "operationId": "RequestJob",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestJobBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedSubject"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/attributes": {
       "post": {
         "tags": [
@@ -12405,6 +12445,18 @@
           "merged": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "RequestJobBody": {
+        "type": "object",
+        "properties": {
+          "capture": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "agent": {
+            "type": "string"
           }
         }
       },

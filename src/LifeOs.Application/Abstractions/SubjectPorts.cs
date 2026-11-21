@@ -11,6 +11,10 @@ public interface ISubjectRepository
 
     Task<SubjectRef?> FindByIdAsync(Guid id, CancellationToken cancellationToken = default);
 
+    /// <summary>The oldest <paramref name="type"/> made from the capture <paramref name="eventId"/>, or null.</summary>
+    Task<SubjectRef?> FindByOriginEventAsync(
+        Guid eventId, string type, CancellationToken cancellationToken = default);
+
     Task<SubjectRef?> FindByTypeAndTitleAsync(
         string type, string title, CancellationToken cancellationToken = default);
 

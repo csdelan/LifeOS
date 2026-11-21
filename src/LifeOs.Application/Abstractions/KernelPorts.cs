@@ -53,6 +53,9 @@ public interface IEventReader
 {
     Task<SourceEvent?> FindAsync(Guid id, CancellationToken cancellationToken = default);
 
+    /// <summary>A capture's kind, who wrote it and its text; null when no event has that id.</summary>
+    Task<CaptureText?> FindCaptureTextAsync(Guid id, CancellationToken cancellationToken = default);
+
     /// <summary>Whether any <c>triage</c> event names <paramref name="itemId"/>: it was flagged or cleared at least once.</summary>
     Task<bool> EverTriagedAsync(Guid itemId, CancellationToken cancellationToken = default);
 
@@ -69,6 +72,9 @@ public interface IEventReader
     /// </summary>
     Task<IReadOnlyList<SubjectRef>> ConcernsAsync(Guid eventId, CancellationToken cancellationToken = default);
 }
+
+/// <summary>A capture as Request to Claude reads it: its kind, the source that wrote it, and its text.</summary>
+public sealed record CaptureText(Guid Id, string Kind, string SourceId, string? Text);
 
 /// <summary>An event a source already wrote for a request: its id, kind, text and the items it concerns.</summary>
 public sealed record EarlierWrite(Guid EventId, string Kind, Guid? ArtifactId, IReadOnlyList<SubjectRef> Concerns)
