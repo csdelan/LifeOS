@@ -116,7 +116,10 @@ function DayCell({
   const future = iso > today;
   const state: AdherenceState = row?.state ?? "unrecorded";
   const said = row ? state.replace("_", " ") : future ? "to come" : "not due";
-  const [note, setNote] = useState(row?.note ?? "");
+  // What was typed, over the day's own note: this cell can mount before its month has read, so a
+  // note copied in here then stayed empty and a correction wrote the day without it (code review CR166).
+  const [typed, setTyped] = useState<string | null>(null);
+  const note = typed ?? row?.note ?? "";
   const [open, setOpen] = useState(false);
   const dayNum = Number(iso.slice(-2));
   const cell = cn(
@@ -137,6 +140,7 @@ function DayCell({
 
   const record = (s: "followed" | "partial" | "missed") => {
     onRecord(iso, s, note || undefined);
+    setTyped(null);
     setOpen(false);
   };
   return (
@@ -168,7 +172,7 @@ function DayCell({
         </div>
         <div className="mt-2 space-y-1">
           <Label className="text-[0.6875rem]">Optional note</Label>
-          <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Context…" />
+          <Input value={note} onChange={(e) => setTyped(e.target.value)} placeholder="Context…" />
         </div>
       </PopoverContent>
     </Popover>
