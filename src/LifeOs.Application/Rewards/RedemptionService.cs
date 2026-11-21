@@ -21,7 +21,7 @@ namespace LifeOs.Application.Rewards;
 /// </summary>
 public sealed class RedemptionService(
     ILedgerRepository ledger, IRewardCatalogReader catalog, SubjectService resolver, RewardService wallet,
-    IClock clock, EventSource eventSource)
+    IClock clock, EventSource eventSource, AfterCommit afterCommit)
 {
     private static readonly JsonSerializerOptions OmitNulls = new()
     {
@@ -71,7 +71,7 @@ public sealed class RedemptionService(
                 throw new ArgumentException("Say what this redemption is for: a note is required.");
             }
 
-            return await WriteRedemptionAsync(null, spend, trimmedNote, cancellationToken);
+            return await WriteRedemptionAsync(null, null, spend, trimmedNote, cancellationToken);
         }
 
         var subject = await resolver.ResolveAsync(reward, cancellationToken);
@@ -89,12 +89,21 @@ public sealed class RedemptionService(
         }
 
         var cost = item.Kind == RewardKinds.Savings ? DepositFor(item, amounts) : CostOf(item, amounts);
-        return await WriteRedemptionAsync(subject, cost, trimmedNote, cancellationToken);
+        return await WriteRedemptionAsync(subject, item, cost, trimmedNote, cancellationToken);
     }
 
+    /// <summary>
+    /// Writes the redemption, then reads the Reward and the wallet as they stand. Those reads run
+    /// through <see cref="AfterCommit"/>: the Coins have moved by then, so a read that fails or a
+    /// dropped request must not answer as "nothing was written", or a retry spends them twice
+    /// (code review CR169). It then answers from what it read before the write.
+    /// </summary>
     private async Task<Redemption> WriteRedemptionAsync(
-        SubjectRef? reward, Dictionary<string, long> spend, string? note, CancellationToken cancellationToken)
+        SubjectRef? reward, CatalogReward? itemBefore, Dictionary<string, long> spend, string? note,
+        CancellationToken cancellationToken)
     {
+        var walletBefore = await wallet.GetWalletAsync(cancellationToken);
+
         // Coins are real money: stamp what this moved and the rate it moved at.
         decimal? dollars = null;
         decimal? rate = null;
@@ -131,9 +140,17 @@ public sealed class RedemptionService(
         var ids = await ledger.AppendAsync(
             [new LedgerWrite(redeemEvent, edges, GuardBalance: true)], cancellationToken);
 
-        var item = reward is null ? null : await catalog.GetCatalogRewardAsync(reward.Id, cancellationToken);
-        return new Redemption(
-            ids[0], spend, note, dollars, rate, item, await wallet.GetWalletAsync(cancellationToken));
+        var written = new Redemption(ids[0], spend, note, dollars, rate, itemBefore, walletBefore.After(spend));
+        var read = await afterCommit.RunAsync(
+            "reading the wallet after a redemption",
+            ids[0].ToString(),
+            async ct => written with
+            {
+                Reward = reward is null ? null : await catalog.GetCatalogRewardAsync(reward.Id, ct),
+                Wallet = await wallet.GetWalletAsync(ct)
+            },
+            written);
+        return read.Value;
     }
 
     /// <summary>A deposit into a savings goal: Coins, and only Coins.</summary>

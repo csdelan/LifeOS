@@ -235,6 +235,26 @@ public sealed class AfterCommitTests(ClassDatabase classDb) : IClassFixture<Clas
         Assert.Equal(["following each test's range to its newest report"], log.Failed);
     }
 
+    // Code review CR169: Coins are real money, and a redemption answered as failed invites a retry.
+    [Fact]
+    public async Task A_redemption_whose_read_after_the_commit_fails_answers_what_it_wrote()
+    {
+        var (kernel, ports, log) = Build();
+        var rewards = kernel.GetRequiredService<RewardService>();
+        var earning = await kernel.GetRequiredService<SubjectService>().CreateAsync(
+            SubjectTypes.Task, Unique("Earn some Coins"), """{"bounty":{"completed":{"coins":100}}}""", cancellationToken: Ct);
+        await kernel.GetRequiredService<StatusService>().ChangeStatusAsync(earning.Urn, "Completed", Ct);
+        var before = (await rewards.GetWalletAsync(Ct)).BalanceOf(Currencies.Coins);
+
+        ports.FailAfter($"{nameof(ILedgerRepository)}.{nameof(ILedgerRepository.AppendAsync)}", nameof(ILedgerRepository));
+        var redeemed = await kernel.GetRequiredService<RedemptionService>().RedeemAsync(
+            new Dictionary<string, long> { [Currencies.Coins] = 30 }, "A coffee", Ct);
+
+        Assert.Equal(before - 30, redeemed.Wallet.BalanceOf(Currencies.Coins));
+        Assert.Equal("ledger", await KindOfAsync(redeemed.EventId));
+        Assert.Equal(["reading the wallet after a redemption"], log.Failed);
+    }
+
     [Fact]
     public async Task With_nothing_failing_a_write_is_not_pending()
     {
@@ -315,10 +335,23 @@ public sealed class AfterCommitTests(ClassDatabase classDb) : IClassFixture<Clas
     {
         private readonly HashSet<string> failing = [];
 
+        private readonly Dictionary<string, string> failingAfter = [];
+
         public void Fail(string portOrMethod) => failing.Add(portOrMethod);
 
+        /// <summary>Lets <paramref name="call"/> run, and fails <paramref name="portOrMethod"/> from then on.</summary>
+        public void FailAfter(string call, string portOrMethod) => failingAfter[call] = portOrMethod;
+
         internal bool Fails(Type port, string method)
-            => failing.Contains(port.Name) || failing.Contains($"{port.Name}.{method}");
+        {
+            if (failingAfter.Remove($"{port.Name}.{method}", out var next))
+            {
+                failing.Add(next);
+                return false;
+            }
+
+            return failing.Contains(port.Name) || failing.Contains($"{port.Name}.{method}");
+        }
 
         public void Decorate<T>(IServiceCollection services)
             where T : class

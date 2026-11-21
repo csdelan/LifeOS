@@ -467,6 +467,17 @@ public sealed record Wallet(DateTimeOffset? OpenedAt, IReadOnlyList<WalletLine> 
         return new Wallet(openedAt, lines, coinValueUsd);
     }
 
+    /// <summary>This wallet once <paramref name="spent"/> (positive amounts) has left it.</summary>
+    public Wallet After(IReadOnlyDictionary<string, long> spent)
+        => this with
+        {
+            Lines = Lines
+                .Select(l => spent.TryGetValue(l.Currency.Key, out var amount)
+                    ? l with { Spent = l.Spent + amount, Balance = l.Balance - amount }
+                    : l)
+                .ToList()
+        };
+
     /// <summary>The balance of <paramref name="currency"/>, or 0 when the wallet has never held it.</summary>
     public long BalanceOf(string currency)
         => Lines.FirstOrDefault(l => string.Equals(l.Currency.Key, currency, StringComparison.OrdinalIgnoreCase))
