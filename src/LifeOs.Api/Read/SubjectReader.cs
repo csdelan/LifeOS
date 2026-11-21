@@ -667,6 +667,76 @@ public sealed class SubjectReader(NpgsqlDataSource dataSource, KernelSettings se
             splitOn: "name")).AsList();
     }
 
+    /// <summary>
+    /// The Tasks assigned to <paramref name="personId"/> that are Not started or Waiting, oldest
+    /// assignment first, when the newest change that added the assignment came from one of
+    /// <paramref name="chrisSources"/> (agent-access plan §6.2). An assignment with no such change
+    /// on record makes no job.
+    /// </summary>
+    public async Task<IReadOnlyList<AssignedTask>> GetAssignedTasksAsync(
+        Guid personId, IReadOnlyList<string> chrisSources, CancellationToken cancellationToken = default)
+    {
+        await using var db = await OpenAsync(cancellationToken);
+        return (await db.QueryAsync<AssignedTask>(new CommandDefinition("""
+            SELECT s.id, s.urn, s.title, s.attributes->>'description' AS description, c.status,
+                   given.recorded_at AS assigned_at
+            FROM bsk.v_person_association pa
+            JOIN bsk.v_subject s ON s.id = pa.subject_id
+            LEFT JOIN bsk_derived.subject_current_source c ON c.subject_id = s.id
+            CROSS JOIN LATERAL (
+                SELECT e.source_id, e.recorded_at
+                FROM bsk.v_subject_event se
+                JOIN bsk.v_event e ON e.id = se.event_id
+                WHERE se.subject_id = s.id AND se.relation = 'concerns' AND e.kind = 'attribute_change'
+                  AND jsonb_typeof(e.payload #> '{attributes,people,to}') = 'array'
+                  AND e.payload #> '{attributes,people,to}'
+                      @> jsonb_build_array(jsonb_build_object('person', pa.person_urn, 'role', pa.role))
+                  AND NOT coalesce(e.payload #> '{attributes,people,from}', '[]'::jsonb)
+                      @> jsonb_build_array(jsonb_build_object('person', pa.person_urn, 'role', pa.role))
+                ORDER BY e.recorded_at DESC, e.id DESC
+                LIMIT 1
+            ) given
+            WHERE pa.person_id = @personId AND pa.role = 'assignee' AND pa.subject_type = 'Task'
+              AND NOT s.archived
+              AND NOT bsk.is_task_series(s.type, s.attributes)
+              AND given.source_id = ANY(@chrisSources)
+              AND lower(btrim(coalesce(c.status, 'Not started'))) IN ('not started', 'waiting')
+            ORDER BY given.recorded_at, s.id
+            """, new { personId, chrisSources = chrisSources.ToArray() }, cancellationToken: cancellationToken))).AsList();
+    }
+
+    /// <summary>
+    /// What happened on <paramref name="taskIds"/> that the job queue weighs: journal entries,
+    /// title and field changes, and status changes, each with who wrote it.
+    /// </summary>
+    public async Task<IReadOnlyList<JobEvent>> GetJobEventsAsync(
+        IReadOnlyCollection<Guid> taskIds, CancellationToken cancellationToken = default)
+    {
+        if (taskIds.Count == 0)
+        {
+            return [];
+        }
+
+        await using var db = await OpenAsync(cancellationToken);
+        return (await db.QueryAsync<JobEvent>(new CommandDefinition("""
+            SELECT se.subject_id::text AS subject_id, e.id AS event_id, e.kind, e.source_id, e.recorded_at, e.occurred_at,
+                   CASE WHEN e.kind = 'journal' THEN coalesce(a.content, '') END AS content,
+                   e.kind = 'attribute_change' AND jsonb_exists(e.payload, 'title') AS changes_title,
+                   e.kind = 'attribute_change' AND jsonb_typeof(e.payload->'attributes') = 'object'
+                       AND jsonb_exists(e.payload->'attributes', 'description') AS changes_description
+            FROM bsk.v_subject_event se
+            JOIN bsk.v_event e ON e.id = se.event_id
+            LEFT JOIN bsk.artifact a ON a.id = e.artifact_id
+            WHERE se.subject_id = ANY(@ids) AND se.relation = 'concerns'
+              AND e.kind IN ('journal', 'attribute_change')
+            UNION ALL
+            SELECT e.subject_id, e.id, e.kind, e.source_id, e.recorded_at, e.occurred_at, NULL, false, false
+            FROM bsk.v_event e
+            WHERE e.kind = 'state_change' AND e.subject_id = ANY(@texts)
+            """, new { ids = taskIds.ToArray(), texts = taskIds.Select(id => id.ToString()).ToArray() },
+            cancellationToken: cancellationToken))).AsList();
+    }
+
     private static JournalEntry Via(JournalEntry entry, AgentVia? via)
     {
         entry.Via = via;

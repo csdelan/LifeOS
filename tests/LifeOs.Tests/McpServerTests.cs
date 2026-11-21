@@ -820,12 +820,14 @@ public sealed class McpServerTests(PostgresFixture postgres, ClassDatabase class
             .Where(t => t.GetCustomAttribute<McpServerToolTypeAttribute>() is not null)
             .ToList();
 
-        Assert.Equal(10, toolTypes.Count);
+        Assert.Equal(11, toolTypes.Count);
         foreach (var type in toolTypes)
         {
-            // The write tools (§5.2) also take who's writing and the writes they can make, nothing else.
+            // The write tools (§5.2) also take who's writing and the writes they can make, nothing
+            // else. The job queue (§6.3) takes who's asking, and only reads.
             HashSet<Type> allowed = type == typeof(CaptureTools) ? [.. readers, typeof(McpWriteAccess), typeof(AgentWrites)]
                 : type == typeof(ItemWriteTools) ? [.. readers, typeof(McpWriteAccess), typeof(AgentItemWrites)]
+                : type == typeof(JobTools) ? [.. readers, typeof(McpWriteAccess)]
                 : readers;
             var parameters = type.GetConstructors().Single().GetParameters();
             Assert.All(parameters, p => Assert.True(allowed.Contains(p.ParameterType), $"{type.Name} takes {p.ParameterType.Name}"));
@@ -836,7 +838,13 @@ public sealed class McpServerTests(PostgresFixture postgres, ClassDatabase class
             .Select(m => m.GetCustomAttribute<McpServerToolAttribute>())
             .OfType<McpServerToolAttribute>()
             .ToList();
-        Assert.Equal(McpWriteAccess.Tools.Order(), writeTools.Select(t => t.Name!).Order());
+        // Every tool held to a level writes, but for the queue, which is held to the level a job needs.
+        var queue = Assert.Single(typeof(JobTools).GetMethods()
+            .Select(m => m.GetCustomAttribute<McpServerToolAttribute>())
+            .OfType<McpServerToolAttribute>());
+        Assert.True(queue.ReadOnly, $"{queue.Name} isn't marked read-only");
+        Assert.Equal(McpWrites.Full, McpWriteAccess.ToolLevels[queue.Name!]);
+        Assert.Equal(McpWriteAccess.Tools.Except([queue.Name!]).Order(), writeTools.Select(t => t.Name!).Order());
         // A tool that only adds says so (§5.4); one that changes what's there doesn't, and saying
         // the same thing to it again changes nothing.
         string[] adding = ["capture", "add_journal_entry", "dismiss", "link_reflection", "create_item"];
@@ -849,7 +857,7 @@ public sealed class McpServerTests(PostgresFixture postgres, ClassDatabase class
     {
         // The host lists an area's tools from McpAreas (code review CR115), so a tool type of a
         // new area that isn't in the table would never be listed.
-        Type[] core = [typeof(SnapshotTools), typeof(ItemTools), typeof(RecordTools), typeof(PlanTools), typeof(CaptureTools), typeof(ItemWriteTools)];
+        Type[] core = [typeof(SnapshotTools), typeof(ItemTools), typeof(RecordTools), typeof(PlanTools), typeof(CaptureTools), typeof(ItemWriteTools), typeof(JobTools)];
         var toolTypes = typeof(McpHost).Assembly.GetTypes()
             .Where(t => t.GetCustomAttribute<McpServerToolTypeAttribute>() is not null)
             .Select(t => t.Name)

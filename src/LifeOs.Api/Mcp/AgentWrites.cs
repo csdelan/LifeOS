@@ -53,6 +53,10 @@ public sealed class McpWriteAccess(McpOptions options, IHttpContextAccessor http
         ["create_item"] = McpWrites.Full,
         ["tag"] = McpWrites.Full,
         ["link"] = McpWrites.Full,
+
+        // Agent-access plan §6.3: the queue itself only reads, but it's held to the level a job
+        // needs, so an agent that can only capture is never handed one.
+        ["my_jobs"] = McpWrites.Full,
     };
 
     /// <summary>Every write tool, at any level.</summary>

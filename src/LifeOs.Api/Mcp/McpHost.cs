@@ -170,6 +170,7 @@ public static class McpHost
                 sp.GetRequiredService<SourceKernels>(), sp.GetRequiredService<SubjectReader>(), options));
             server.WithTools<CaptureTools>();
             server.WithTools<ItemWriteTools>();
+            server.WithTools<JobTools>();
         }
 
         // Protected resource metadata (RFC 9728) at /.well-known/oauth-protected-resource/mcp,
