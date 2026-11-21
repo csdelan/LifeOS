@@ -82,10 +82,10 @@ export function AppShell() {
   const idle = useIdleAfterFirstPage();
   const pendingNav = useRef<(() => void) | null>(null);
   const { resolvedTheme, setTheme } = useTheme();
-  const { data: inboxCount } = useInboxCount();
   const { data: me } = useMe();
   const { signOut } = useAuth();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const { data: inboxCount } = useInboxCount(pathname);
   const navPanel = usePersistedWidth("layout.navWidth", 248, { min: 176, max: 400 });
 
   // A move to another page closes the phone's navigation, as the render that sees it.

@@ -1,13 +1,13 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
 import { toast } from "sonner";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mockReads } from "@/lib/mock/api";
 import { createMockWriteClient } from "@/lib/mock/write-client";
 import type { LifeOsWriteClient } from "@/lib/production-ui-types";
 import { useAlignment } from "@/lib/features/browse/queries";
-import { qk, useAlignmentForest, useSubjects } from "@/lib/queries";
+import { INBOX_COUNT_REFRESH_MS, qk, useAlignmentForest, useInboxCount, useSubjects } from "@/lib/queries";
 import { decorateWrites } from "@/lib/write-effects";
 
 afterEach(() => {
@@ -145,5 +145,61 @@ describe("the Map's reads", () => {
 
     expect(result.current.fetchStatus).toBe("idle");
     expect(subjects).not.toHaveBeenCalled();
+  });
+});
+
+// The shell never remounts, and the nightly sweep clears the Inbox hours after the midnight reset,
+// so the badge has to read again by itself or it keeps yesterday's number.
+describe("the shell's Inbox badge, after something else clears the Inbox", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  async function openWithOneItem() {
+    const count = vi.spyOn(mockReads, "inboxCount").mockResolvedValue(1);
+    // The app's own defaults (main.tsx).
+    const client = new QueryClient({ defaultOptions: { queries: { staleTime: 2_000, refetchOnWindowFocus: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client }, children);
+    const view = renderHook(({ pathname }) => useInboxCount(pathname), {
+      wrapper,
+      initialProps: { pathname: "/focus" },
+    });
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(view.result.current.data).toBe(1);
+
+    count.mockResolvedValue(0);
+    await act(() => vi.advanceTimersByTimeAsync(3_000));
+    expect(view.result.current.data).toBe(1);
+    return view;
+  }
+
+  it("reads again on a move to another page", async () => {
+    const { result, rerender } = await openWithOneItem();
+
+    rerender({ pathname: "/tasks" });
+    await act(() => vi.advanceTimersByTimeAsync(0));
+
+    expect(result.current.data).toBe(0);
+  });
+
+  it("reads again when the tab comes back into view", async () => {
+    const { result } = await openWithOneItem();
+
+    document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+
+    expect(result.current.data).toBe(0);
+  });
+
+  it("reads again by itself on a page left in view", async () => {
+    const { result } = await openWithOneItem();
+
+    await act(() => vi.advanceTimersByTimeAsync(INBOX_COUNT_REFRESH_MS));
+
+    expect(result.current.data).toBe(0);
   });
 });

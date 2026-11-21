@@ -10,7 +10,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { getAgentsClient } from "@/lib/client";
 import { isLiveApi } from "@/lib/api-base";
 import { createWriteClient, getReads } from "@/lib/client";
@@ -268,11 +268,28 @@ export function useInbox() {
   });
 }
 
-/** How many items wait in the Inbox: the shell's badge reads the number, not the rows (code review CR107). */
-export function useInboxCount() {
+/** How often the shell's Inbox badge reads again while the page is in view. */
+export const INBOX_COUNT_REFRESH_MS = 60_000;
+
+/**
+ * How many items wait in the Inbox: the shell's badge reads the number, not the rows (code review
+ * CR107). The shell never remounts, and an agent can clear the Inbox while it's open (the nightly
+ * sweep does, hours after the midnight reset), so the badge reads again on a move to another page,
+ * when the tab comes back into view, and each minute while it's in view.
+ */
+export function useInboxCount(pathname: string) {
+  const qc = useQueryClient();
+  const seen = useRef(pathname);
+  useEffect(() => {
+    if (seen.current === pathname) return;
+    seen.current = pathname;
+    void qc.invalidateQueries({ queryKey: qk.inboxCount, exact: true }, { cancelRefetch: false });
+  }, [pathname, qc]);
   return useQuery({
     queryKey: qk.inboxCount,
     queryFn: () => reads().inboxCount(),
+    refetchInterval: INBOX_COUNT_REFRESH_MS,
+    refetchOnWindowFocus: true,
   });
 }
 
