@@ -695,3 +695,11 @@ built.
   big to read, and `CastGuardTests` scans `db/diagnostics`); CR163 (`bsk`'s "didn't follow yet"
   says `bsk rewards reconcile` pays an item's reward, not the API's next start).
 - **2026-11-21** at 00d82bc: 6.8 (+0.2; 6.81 from 6.60). [Review](../agents/quality-reviews/2026-11-21.md).
+  Built: CR164 (an item's Save writes only the attributes that changed); CR165 (a past-day meal's
+  noon and an edited reading's time keep the home day, and the check finds both forms; R28 in part);
+  CR166 (correcting a habit day keeps its note); CR167 (a journal draft survives a tab change and
+  counts as unsaved); CR168 (a meal edit keeps an untouched time exactly); CR169 (a committed
+  redemption answers as written); CR170 (a reused `request_id` opens no Review); CR171 (migration
+  0077: the date parsers read a bad zone or offset as nothing); CR172 (free text is never read as a
+  `bsk` option or response file); CR173 (`bsk timer complete` says a pending reward). The review's
+  "Not fixed tonight" says why each of the rest waits, first of all a retune re-pricing paid days.
