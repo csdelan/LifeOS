@@ -72,10 +72,16 @@ export function relationshipWrites(
   }
 
   if (type === "Commitment") {
-    const wanted = values.person;
-    const shown = before?.values.person;
-    if (wanted && wanted !== shown) writes.push({ kind: "involve", subject: subjectId, person: wanted, role: "involves" });
-    if (shown && shown !== wanted) writes.push({ kind: "involve", subject: subjectId, person: shown, role: "involves", remove: true });
+    // Everyone the form holds against everyone it opened with, so a Person it didn't change stays.
+    // The new one goes first, so a failure part way never leaves the Commitment with nobody.
+    const wanted = involvedIds(values);
+    const shown = before ? involvedIds(before.values) : [];
+    for (const id of wanted) {
+      if (!shown.includes(id)) writes.push({ kind: "involve", subject: subjectId, person: id, role: "involves" });
+    }
+    for (const id of shown) {
+      if (!wanted.includes(id)) writes.push({ kind: "involve", subject: subjectId, person: id, role: "involves", remove: true });
+    }
   }
 
   if (type === "Appointment") {
@@ -90,6 +96,10 @@ export function relationshipWrites(
   }
 
   return writes;
+}
+
+function involvedIds(values: SubjectFormValues): string[] {
+  return [...new Set([values.person, ...values.alsoInvolved].filter(Boolean))];
 }
 
 function attendeeIds(attendees: string | undefined): string[] {

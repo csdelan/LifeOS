@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { formatDay, todayIso } from "@/lib/dates";
+import { personUrnsInRole } from "@/lib/item-people";
 import { goalRefusal, habitRefusal } from "@/lib/subject-gates";
 import {
   SERIES_STATUSES,
@@ -89,6 +90,8 @@ export type SubjectFormValues = {
   parent: string;
   parents: string[];
   person: string;
+  /** A Commitment's other People, whom the one-person picker can't hold. A save keeps them. */
+  alsoInvolved: string[];
   tags: string;
   attrs: Record<string, string>;
   shown?: ShownForGates;
@@ -104,6 +107,7 @@ export const subjectFormSchema = z
     parent: z.string(),
     parents: z.array(z.string()),
     person: z.string(),
+    alsoInvolved: z.array(z.string()),
     tags: z.string(),
     attrs: z.record(z.string()),
     shown: z.object({ status: z.string(), targetDate: z.boolean(), parents: z.number() }).optional(),
@@ -550,6 +554,7 @@ export function emptyFormValues(type: SubjectType, mode: FormMode = "create"): S
     parent: "",
     parents: [],
     person: "",
+    alsoInvolved: [],
     tags: "",
     attrs,
   };
@@ -572,6 +577,21 @@ export function parseAttrBag(raw?: string | null): Record<string, string> {
   }
 }
 
+/**
+ * Who a Commitment's Person field holds when it opens. The item stores URNs and the picker
+ * chooses ids, so each is matched to the People list; one not on it (an archived Person) stays as
+ * its URN, which a removal can still name. The picker shows the newest, because a replacement is
+ * added last and so is still the one shown after its save. Anyone else goes in `alsoInvolved`.
+ */
+export function involvedPeople(
+  attributes: string | null | undefined,
+  people: readonly { id: string; urn: string }[] | undefined,
+): { person: string; alsoInvolved: string[] } {
+  const urns = people ? personUrnsInRole(attributes, "involves") : [];
+  const ids = [...new Set(urns.map((urn) => people?.find((p) => p.urn === urn)?.id ?? urn))];
+  return { person: ids[ids.length - 1] ?? "", alsoInvolved: ids.slice(0, -1) };
+}
+
 export function formValuesFromDetail(
   detail: SubjectDetail,
   extra?: {
@@ -579,7 +599,8 @@ export function formValuesFromDetail(
     habit?: HabitRow | null;
     parentId?: string;
     parents?: string[];
-    personId?: string;
+    /** The People list, which a Commitment's Person is matched against. */
+    people?: readonly { id: string; urn: string }[];
     tags?: string;
   },
 ): SubjectFormValues {
@@ -606,6 +627,8 @@ export function formValuesFromDetail(
   }
   if (detail.type === "Appointment" && detail.due && !attrs.date) attrs.date = detail.due;
   const parents = extra?.parents ?? [];
+  const involved =
+    detail.type === "Commitment" ? involvedPeople(detail.attributes, extra?.people) : { person: "", alsoInvolved: [] };
   return {
     mode: "edit",
     type: detail.type,
@@ -614,7 +637,8 @@ export function formValuesFromDetail(
     area: detail.area ?? extra?.list?.area ?? "",
     parent: extra?.parentId ?? "",
     parents,
-    person: extra?.personId ?? "",
+    person: involved.person,
+    alsoInvolved: involved.alsoInvolved,
     tags: extra?.tags ?? "",
     attrs,
     shown: {

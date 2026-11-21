@@ -1,4 +1,5 @@
 import type { UseFormReturn } from "react-hook-form";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SubjectCombobox } from "@/components/subject-combobox";
 import { Label } from "@/components/ui/label";
@@ -252,30 +253,56 @@ export function FieldBlock({
 
   if (field.kind === "person") {
     const person = form.watch("person");
-    const selected = people.find((p) => p.id === person);
+    const also = form.watch("alsoInvolved") ?? [];
+    const others = also.filter((id) => id !== person);
+    const nameOf = (id: string) => {
+      const p = people.find((x) => x.id === id);
+      return p ? `${p.title}${p.personKind === "ai" ? " (AI)" : ""}` : "A Person no longer listed";
+    };
     return (
       <Field layout={layout} editing={editing} label={field.label} error={error} hint={field.hint}>
         {editing ? (
-          <Select
-            value={person || NONE}
-            onValueChange={(v) => form.setValue("person", v === NONE ? "" : v, { shouldDirty: true })}
-          >
-            <SelectTrigger aria-label={field.label}>
-              <SelectValue placeholder="Optional" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={NONE}>None</SelectItem>
-              {people.map((p) => (
-                <SelectItem key={p.id} value={p.id}>
-                  {p.title}
-                  {p.personKind === "ai" ? " (AI)" : ""}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <div className="space-y-1.5">
+            <Select
+              value={person || NONE}
+              onValueChange={(v) => form.setValue("person", v === NONE ? "" : v, { shouldDirty: true })}
+            >
+              <SelectTrigger aria-label={field.label}>
+                <SelectValue placeholder="Optional" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NONE}>None</SelectItem>
+                {person && !people.some((p) => p.id === person) ? (
+                  <SelectItem value={person}>{nameOf(person)}</SelectItem>
+                ) : null}
+                {people.map((p) => (
+                  <SelectItem key={p.id} value={p.id}>
+                    {nameOf(p.id)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {/* The picker holds one, so anyone else stays listed until Chris removes them. */}
+            {others.map((id) => (
+              <div key={id} className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                <span>Also involves {nameOf(id)}</span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="xs"
+                  aria-label={`Remove ${nameOf(id)}`}
+                  onClick={() =>
+                    form.setValue("alsoInvolved", also.filter((x) => x !== id), { shouldDirty: true })
+                  }
+                >
+                  Remove
+                </Button>
+              </div>
+            ))}
+          </div>
         ) : (
           <p className="text-sm">
-            {selected ? `${selected.title}${selected.personKind === "ai" ? " (AI)" : ""}` : <EmptyValue />}
+            {person || others.length > 0 ? [person, ...others].filter(Boolean).map(nameOf).join(", ") : <EmptyValue />}
           </p>
         )}
       </Field>

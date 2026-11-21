@@ -2,22 +2,12 @@
  * Handing Claude a job (agent-access plan §6.2, AGENT-3): who a Task is assigned to, and which
  * Inbox items can become a request. The API holds the rule; this only decides what to offer.
  */
+import { personUrnsInRole } from "@/lib/item-people";
 import type { InboxItem } from "@/lib/production-ui-types";
 
 /** The URNs of the People assigned to an item, read from its attributes' `people`. */
 export function assigneeUrns(attributes?: string | null): string[] {
-  if (!attributes) return [];
-  try {
-    const bag: unknown = JSON.parse(attributes);
-    const people = bag && typeof bag === "object" ? (bag as { people?: unknown }).people : null;
-    if (!Array.isArray(people)) return [];
-    return people.flatMap((entry: unknown) => {
-      const { person, role } = (entry ?? {}) as { person?: unknown; role?: unknown };
-      return role === "assignee" && typeof person === "string" ? [person] : [];
-    });
-  } catch {
-    return [];
-  }
+  return personUrnsInRole(attributes, "assignee");
 }
 
 /**

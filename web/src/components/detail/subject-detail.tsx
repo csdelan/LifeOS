@@ -35,6 +35,7 @@ import { canStartDecisionFrom, type LinkedItem } from "@/lib/decisions";
 import {
   useHabit,
   useListItem,
+  usePeople,
   useRelations,
   useSubject,
   useSubjectTags,
@@ -113,10 +114,20 @@ function ItemDetail({
   const isHabit = (data?.type ?? list?.type) === "Habit";
   const habitRead = useHabit(subjectId, isHabit);
   const { data: habitRow } = habitRead;
+  const peopleRead = usePeople();
+  const { data: people } = peopleRead;
+  const isCommitment = (data?.type ?? list?.type) === "Commitment";
   // The form starts from all of these, and a save writes every attribute the type has and only
   // adds the parents it shows, so Edit waits for each: a form opened early wrote blanks, or gave a
-  // Goal a second parent, into the log (code review CR149).
-  const formReads = isHabit ? [listRead, relsRead, tagsRead, habitRead] : [listRead, relsRead, tagsRead];
+  // Goal a second parent, into the log (code review CR149). A Commitment's Person needs the People
+  // list the same way, or a choice would add to whoever it couldn't yet show.
+  const formReads = [
+    listRead,
+    relsRead,
+    tagsRead,
+    ...(isHabit ? [habitRead] : []),
+    ...(isCommitment ? [peopleRead] : []),
+  ];
   const formReady = formReads.every((r) => r.isSuccess);
   const formFailed = formReads.some((r) => r.isError);
   const [editing, setEditing] = useState(false);
@@ -151,10 +162,11 @@ function ItemDetail({
         habit,
         parentId: formParentId(data.type, rels?.parents ?? []),
         parents: habitParents,
+        people,
         tags: (tags ?? []).join(", "),
       }),
     );
-  }, [data, list, habit, rels, tags, editing, form]);
+  }, [data, list, habit, rels, tags, people, editing, form]);
 
   const bountyLines = data?.bounty ?? [];
   const dirty =
@@ -275,6 +287,7 @@ function ItemDetail({
         habit,
         parentId: formParentId(data.type, rels?.parents ?? []),
         parents: habitParents,
+        people,
         tags: (tags ?? []).join(", "),
       }),
     );
