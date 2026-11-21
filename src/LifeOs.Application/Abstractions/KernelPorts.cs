@@ -73,8 +73,11 @@ public interface IEventReader
     Task<IReadOnlyList<SubjectRef>> ConcernsAsync(Guid eventId, CancellationToken cancellationToken = default);
 }
 
-/// <summary>A capture as Request to Claude reads it: its kind, the source that wrote it, and its text.</summary>
-public sealed record CaptureText(Guid Id, string Kind, string SourceId, string? Text);
+/// <summary>
+/// A capture as Request to Claude reads it: its kind, the source that wrote it, its text, and
+/// whether it carries a file (a note with one is a captured document, a voice note its recording).
+/// </summary>
+public sealed record CaptureText(Guid Id, string Kind, string SourceId, string? Text, bool HasFile);
 
 /// <summary>An event a source already wrote for a request: its id, kind, text and the items it concerns.</summary>
 public sealed record EarlierWrite(Guid EventId, string Kind, Guid? ArtifactId, IReadOnlyList<SubjectRef> Concerns)

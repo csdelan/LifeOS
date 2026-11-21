@@ -22,7 +22,8 @@ public sealed class JobRequestService(
     {
         var capture = await events.FindCaptureTextAsync(captureId, cancellationToken)
             ?? throw new ArgumentException($"No capture has the id '{captureId}'.");
-        if (capture.Kind is not (EventKinds.Note or EventKinds.Voice))
+        if (capture.Kind is not (EventKinds.Note or EventKinds.Voice)
+            || (capture.Kind == EventKinds.Note && capture.HasFile))
         {
             throw new ArgumentException("Request to Claude takes a dictation or a typed note.");
         }

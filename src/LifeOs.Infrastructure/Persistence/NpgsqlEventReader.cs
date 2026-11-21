@@ -33,16 +33,17 @@ public sealed class NpgsqlEventReader(NpgsqlDataSource dataSource) : IEventReade
     {
         await using var connection = dataSource.CreateConnection();
         await connection.OpenAsync(cancellationToken);
-        var row = await connection.QuerySingleOrDefaultAsync<(Guid Id, string Kind, string SourceId, string? Text)?>(
+        var row = await connection.QuerySingleOrDefaultAsync<(Guid Id, string Kind, string SourceId, string? Text, bool HasFile)?>(
             new CommandDefinition(
                 """
-                SELECT e.id, e.kind, e.source_id, a.content
+                SELECT e.id, e.kind, e.source_id, a.content,
+                       EXISTS (SELECT 1 FROM bsk.artifact_blob b WHERE b.artifact_id = e.artifact_id) AS has_file
                 FROM bsk.event e
                 LEFT JOIN bsk.artifact a ON a.id = e.artifact_id
                 WHERE e.id = @id;
                 """,
                 new { id }, cancellationToken: cancellationToken));
-        return row is { } r ? new CaptureText(r.Id, r.Kind, r.SourceId, r.Text) : null;
+        return row is { } r ? new CaptureText(r.Id, r.Kind, r.SourceId, r.Text, r.HasFile) : null;
     }
 
     public async Task<bool> EverTriagedAsync(Guid itemId, CancellationToken cancellationToken = default)
