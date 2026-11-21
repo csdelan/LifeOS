@@ -272,7 +272,7 @@ internal sealed class TasksView : UserControl, IPilotView
 
         try
         {
-            var created = _bsk.RunJson<CreatedSubject>("new", "Task", title, "--attr", "priority=Medium");
+            var created = _bsk.RunJson<CreatedSubject>(BskArgs.EndingWith(["new", "Task", "--attr", "priority=Medium"], title));
             _quick.Clear();
             Reload();
             SelectSubject(created.Id);

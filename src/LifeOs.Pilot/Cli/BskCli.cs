@@ -109,10 +109,7 @@ public sealed class BskCli(string executablePath, bool fromWorkingTree = false)
     /// <summary>Runs <c>bsk … --json</c> and deserializes stdout.</summary>
     public T RunJson<T>(params string[] args)
     {
-        var withJson = new string[args.Length + 1];
-        args.CopyTo(withJson, 0);
-        withJson[^1] = "--json";
-        var stdout = Run(withJson);
+        var stdout = Run(BskArgs.WithJson(args));
         try
         {
             return JsonSerializer.Deserialize<T>(stdout, JsonOptions)

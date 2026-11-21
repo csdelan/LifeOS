@@ -10,6 +10,13 @@ namespace LifeOs.Cli;
 /// </summary>
 internal sealed record BskRoot(RootCommand Command, Option<string?> Connection, Option<bool> Json)
 {
+    // A title or a capture is free text: with response files on, "@Sarah call back" was read as a
+    // file of arguments (code review CR172).
+    private static readonly ParserConfiguration Parsing = new() { ResponseFileTokenReplacer = null };
+
+    /// <summary>Parses a command line the way <c>bsk</c> does.</summary>
+    public ParseResult Parse(IReadOnlyList<string> args) => Command.Parse(args, Parsing);
+
     public static BskRoot Create()
     {
         var connectionOption = new Option<string?>("--connection", "-c")

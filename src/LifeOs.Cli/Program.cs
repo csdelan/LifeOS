@@ -2,7 +2,7 @@ using LifeOs.Cli;
 using LifeOs.Infrastructure;
 
 var bsk = BskRoot.Create();
-var parsed = bsk.Command.Parse(args);
+var parsed = bsk.Parse(args);
 // A connection string left in the environment says where it points before anything runs (code review CR59).
 if (KernelConnectionString.AmbientRemoteNotice(
         parsed.GetValue(bsk.Connection),

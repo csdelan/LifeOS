@@ -236,14 +236,14 @@ public sealed class NewSubjectDialog : Form
 
         try
         {
-            var args = new List<string> { "new", "Task", title, "--attr", "priority=Medium" };
+            var args = new List<string> { "new", "Task", "--attr", "priority=Medium" };
             if (parentUrn is not null)
             {
                 args.Add("--parent");
                 args.Add(parentUrn);
             }
 
-            return bsk.RunJson<CreatedSubject>(args.ToArray());
+            return bsk.RunJson<CreatedSubject>(BskArgs.EndingWith(args, title));
         }
         catch (BskException ex)
         {
@@ -457,7 +457,7 @@ public sealed class NewSubjectDialog : Form
 
         try
         {
-            var args = new List<string> { "new", _currentType, title };
+            var args = new List<string> { "new", _currentType };
             if (_area.SelectedUrn is { } area && _currentType != PilotVocab.Area)
             {
                 args.Add("--area");
@@ -491,7 +491,7 @@ public sealed class NewSubjectDialog : Form
 
             _tags.CommitPending();
             var outcome = NewItemWrites.Run(
-                () => _bsk.RunJson<CreatedSubject>(args.ToArray()), created => created.Urn, FollowUps(links));
+                () => _bsk.RunJson<CreatedSubject>(BskArgs.EndingWith(args, title)), created => created.Urn, FollowUps(links));
 
             // The item exists now, so the dialog closes on it whatever else failed; a second
             // Save would make it again (code review CR67).

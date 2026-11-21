@@ -275,7 +275,7 @@ internal sealed class InboxView : UserControl, IPilotView
             return;
         }
 
-        Write("Capture failed", () => _bsk.Run("capture", text));
+        Write("Capture failed", () => _bsk.Run(BskArgs.EndingWith(["capture"], text)));
     }
 
     private void DoPromote()
