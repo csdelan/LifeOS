@@ -1475,6 +1475,17 @@ export function involvePerson(
       },
     ];
   }
+  // The item's own `people`, which Assign to reads, as the kernel keeps it.
+  const detail = state.details[subject.id];
+  if (detail) {
+    const bag = rawAttrs(detail.attributes);
+    const entries = state.associations
+      .filter((a) => a.subjectId === subject.id)
+      .map((a) => ({ person: a.personUrn, role: a.role }));
+    if (entries.length > 0) bag.people = entries;
+    else delete bag.people;
+    state.details[subject.id] = { ...detail, attributes: JSON.stringify(bag) };
+  }
   emit();
 }
 

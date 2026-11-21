@@ -25,6 +25,7 @@ import { ListSkeleton } from "@/components/primitives/skeletons";
 import { useCreateActions } from "@/components/create/create-context";
 import { BountyChip } from "@/components/rewards/bounty-chip";
 import { TaskTimerPanel } from "@/components/timer/task-timer";
+import { AssignTo } from "@/components/detail/assign-to";
 import { CoverBanner } from "@/components/cover/cover-banner";
 import { CoverPicker } from "@/components/cover/cover-picker";
 import { PersonPhotoControl } from "@/components/people/person-photo";
@@ -461,6 +462,9 @@ function ItemDetail({
             estimate={parseAttrBag(subject.attributes).estimated_duration}
             className="mt-3"
           />
+        ) : null}
+        {subject.type === "Task" && !series ? (
+          <AssignTo taskId={subject.id} attributes={subject.attributes} />
         ) : null}
       </header>
 

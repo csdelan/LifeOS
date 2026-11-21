@@ -64,6 +64,28 @@ test.describe("golden paths: connected agents", () => {
     await expect(page.getByRole("button", { name: /Camping logistics has no next action/ }).first()).toContainText("via Compass");
   });
 
+  // Handing over a job (agent-access plan §6.2, AGENT-3): a note becomes a Task assigned to the
+  // agent and leaves the Inbox, and the Task's Assign to changes or clears who has it.
+  test("Request to Claude makes an assigned Task, and Assign to changes it", async ({ page }) => {
+    const words = "Ask Maya if Sunday dinner can move so the long run isn't rushed.";
+    await page.goto("/inbox?item=inbox-5");
+    await page.getByRole("button", { name: "Request to Cursor Grok" }).click();
+    await expect(page.getByRole("button", { name: /Ask Maya if Sunday dinner/ })).toHaveCount(0);
+
+    await page.getByRole("link", { name: "Tasks", exact: true }).click();
+    await page.getByText(words, { exact: true }).first().click();
+    const assignTo = page.getByRole("combobox", { name: "Assign to" });
+    await expect(assignTo).toHaveText("Cursor Grok (AI)");
+
+    await assignTo.click();
+    await page.getByRole("option", { name: "Compass (AI)" }).click();
+    await expect(assignTo).toHaveText("Compass (AI)");
+
+    await assignTo.click();
+    await page.getByRole("option", { name: "Nobody" }).click();
+    await expect(assignTo).toHaveText("Nobody");
+  });
+
   test("an expired consent request says to start again", async ({ page }) => {
     await page.goto("/oauth/consent?authorization_id=mock-expired");
     await expect(page.getByRole("heading", { name: "This request can't be found" })).toBeVisible();

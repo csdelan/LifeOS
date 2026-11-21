@@ -15,6 +15,7 @@ import { Tag } from "@/components/primitives/tag";
 import { TagInput } from "@/components/primitives/tag-input";
 import { TypeBadge } from "@/components/primitives/type-badge";
 import { AttachmentChip } from "@/components/artifacts/attachment-chip";
+import { RequestToClaude } from "@/components/inbox/request-to-claude";
 import { Badge } from "@/components/ui/badge";
 import { CREATABLE_TYPES, typeLabel } from "@/lib/production-ui-types";
 import type { InboxItem, ResolvedInboxItem, SubjectListItem, SubjectType } from "@/lib/production-ui-types";
@@ -171,6 +172,8 @@ export function InboxPreview({
       <TagEditor item={item} hint="Classify here. Tagging keeps it in the Inbox; relating is a separate action." />
 
       <div className="grid gap-3">
+        <RequestToClaude item={item} onResolved={onResolved} />
+
         <ActionCard
           active={focusAction === "promote"}
           onFocus={() => setFocusAction("promote")}

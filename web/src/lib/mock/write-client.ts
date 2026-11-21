@@ -129,6 +129,23 @@ export function createMockWriteClient(onChange?: () => void): LifeOsWriteClient 
       return created;
     },
 
+    async requestJob(capture, agent) {
+      await wait();
+      const row = getState().inbox.find((i) => i.itemId === capture);
+      const text = row?.eventContent?.trim() ?? "";
+      const created = createSubject({
+        type: "Task",
+        title: text.split("\n")[0].trim().slice(0, 80) || "Request",
+        attrs: { description: text },
+      });
+      const carried = getState().tagsByItem[capture] ?? [];
+      if (carried.length) setTags(created.id, carried);
+      involvePerson(created.id, agent, "assignee");
+      removeInbox(capture, "promoted");
+      bump();
+      return created;
+    },
+
     async setAttributes(subject, attrs) {
       await wait();
       applyAttrs(byRef(subject)?.id ?? subject, attrs);
