@@ -694,3 +694,4 @@ built.
   every page that shows it can); CR162 (the constraint and neglect diagnostics skip a number too
   big to read, and `CastGuardTests` scans `db/diagnostics`); CR163 (`bsk`'s "didn't follow yet"
   says `bsk rewards reconcile` pays an item's reward, not the API's next start).
+- **2026-11-21** at 00d82bc: 6.8 (+0.2; 6.81 from 6.60). [Review](../agents/quality-reviews/2026-11-21.md).
