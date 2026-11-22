@@ -42,6 +42,8 @@ public sealed class AgentJobPayTests(PostgresFixture postgres)
                 "SELECT payload::text FROM bsk.event WHERE id = @id;", new { id = closed.EventId }, cancellationToken: Ct));
             using var read = JsonDocument.Parse(payload!);
             Assert.True(read.RootElement.GetProperty(AgentJobClose.PayloadKey).GetBoolean());
+            // The view BI reads as "due right now" says the same as the reconcile (migration 0078, CR182).
+            Assert.Equal(0, await DueRowsAsync(owner, job));
         }
 
         // A sweep doesn't pay it, and neither does taking the agent off it afterwards.
@@ -65,6 +67,8 @@ public sealed class AgentJobPayTests(PostgresFixture postgres)
         var his = await chris.ChangeStatusAsync(job.Urn, "Completed", Ct);
         Assert.Contains(his.Awards, a => a.Entry == LedgerEntries.Earn);
         Assert.NotEmpty(await PaidAsync(db, job));
+        await using var owner = new NpgsqlConnection(db.ConnectionString);
+        Assert.Equal(1, await DueRowsAsync(owner, job));
 
         await asAgent.ChangeStatusAsync(job.Urn, "In progress", Ct);
         Assert.Empty(await PaidAsync(db, job));
@@ -72,6 +76,7 @@ public sealed class AgentJobPayTests(PostgresFixture postgres)
         var agents = await asAgent.ChangeStatusAsync(job.Urn, "Completed", Ct);
         Assert.Empty(agents.Awards);
         Assert.Empty(await PaidAsync(db, job));
+        Assert.Equal(0, await DueRowsAsync(owner, job));
     }
 
     [Theory]
@@ -121,6 +126,11 @@ public sealed class AgentJobPayTests(PostgresFixture postgres)
 
     private static Task<IReadOnlyList<PaidAward>> PaidAsync(DomainTestDatabase db, SubjectRef subject)
         => db.Get<ILedgerRepository>().GetPaidAsync(subject.Id, Ct);
+
+    /// <summary>The awards <c>bsk.v_reward_due</c> itself lists for the subject: what a reader outside the kernel sees as due.</summary>
+    private static Task<int> DueRowsAsync(NpgsqlConnection owner, SubjectRef subject)
+        => owner.ExecuteScalarAsync<int>(new CommandDefinition(
+            "SELECT count(*) FROM bsk.v_reward_due WHERE subject_id = @id;", new { id = subject.Id }, cancellationToken: Ct));
 
     /// <summary>Timer actions, each <c>(minutes ago, action)</c>, written as the timer writes them.</summary>
     private static async Task TimeAsync(

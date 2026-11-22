@@ -466,7 +466,9 @@ public sealed class NpgsqlLedgerRepository(NpgsqlDataSource dataSource, string h
         List<AwardRow> rows;
         try
         {
-            // The awards first, so a zone Postgres doesn't know says so before the check does.
+            // The awards first, so a zone Postgres doesn't know says so before the check does. A job
+            // an agent closed is no trigger at all: the view leaves it out (migration 0078), so what
+            // bsk_reader's programs see as due is what the reconcile pays.
             await using var grid = await connection.QueryMultipleAsync(new CommandDefinition(
                 $"""
                 SELECT award_key AS awardkey, trigger, source_event_ids AS sourceeventids,
@@ -475,9 +477,6 @@ public sealed class NpgsqlLedgerRepository(NpgsqlDataSource dataSource, string h
                            AS creditedon
                 FROM {view} d
                 WHERE d.subject_id = @subjectId
-                  AND NOT (d.subject_type = 'Task' AND d.trigger IN ('completed', 'timed') AND EXISTS (
-                      SELECT 1 FROM bsk.event e
-                      WHERE e.id = d.source_event_ids[1] AND jsonb_exists(e.payload, '{AgentJobClose.PayloadKey}')))
                 ORDER BY award_key;
                 SELECT bsk.home_zone();
                 """,

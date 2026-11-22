@@ -1,4 +1,4 @@
--- The LifeOS schema as migrations 0001 to 0077 leave it. GENERATED: don't edit it.
+-- The LifeOS schema as migrations 0001 to 0078 leave it. GENERATED: don't edit it.
 -- Change the schema with a new migration in db/migrations, then run
 -- ./scripts/update-schema.ps1 to regenerate this file. CI fails while it is stale.
 --
@@ -1206,7 +1206,7 @@ CREATE VIEW bsk.v_reward_due AS
    FROM bsk.v_reward_trigger t
   WHERE triggered_at >= (( SELECT bsk.ledger_opened_at() AS ledger_opened_at));
 
--- REWARD-1/2/6 (D11): every award the record supports, one row per award key, with the events that make it due — Task/Project/Goal completed; Task timed (timer time before the completion, in timed_seconds); Habit established, days followed / partial (up to graduation, and after it while the habit is Established), and 7 / 30 / 100 streaks (up to graduation). occurred_on is the award's own local date (a habit day's date, a streak's last day), NULL when it has none. Not yet filtered by the wallet's start line; see v_reward_due.
+-- REWARD-1/2/6 (D11): every award the record supports, one row per award key, with the events that make it due — Task/Project/Goal completed; Task timed (timer time before the completion, in timed_seconds); Habit established, days followed / partial (up to graduation, and after it while the habit is Established), and 7 / 30 / 100 streaks (up to graduation). A job an agent closed (its status event carries agent_job) is no trigger at all. occurred_on is the award's own local date (a habit day's date, a streak's last day), NULL when it has none. Not yet filtered by the wallet's start line; see v_reward_due.
 CREATE VIEW bsk.v_reward_trigger AS
  SELECT c.subject_id,
     c.type AS subject_type,
@@ -1217,7 +1217,9 @@ CREATE VIEW bsk.v_reward_trigger AS
     NULL::bigint AS timed_seconds,
     NULL::date AS occurred_on
    FROM bsk_derived.subject_current_source c
-  WHERE (c.type = ANY (ARRAY['Task'::text, 'Project'::text, 'Goal'::text])) AND lower(btrim(c.status)) = 'completed'::text
+  WHERE (c.type = ANY (ARRAY['Task'::text, 'Project'::text, 'Goal'::text])) AND lower(btrim(c.status)) = 'completed'::text AND NOT (EXISTS ( SELECT 1
+           FROM bsk.event e
+          WHERE e.id = c.status_event_id AND jsonb_exists(e.payload, 'agent_job'::text)))
 UNION ALL
  SELECT c.subject_id,
     c.type AS subject_type,
@@ -1237,7 +1239,9 @@ UNION ALL
                     lead(e.occurred_at) OVER (ORDER BY e.occurred_at, e.recorded_at, e.id) AS next_at
                    FROM bsk.event e
                   WHERE e.kind = 'activity'::text AND jsonb_exists(e.payload, 'timer'::text) AND (e.payload ->> 'subject_id'::text) = c.subject_id::text AND e.occurred_at <= c.status_occurred_at) s) t
-  WHERE c.type = 'Task'::text AND lower(btrim(c.status)) = 'completed'::text AND t.seconds > 0
+  WHERE c.type = 'Task'::text AND lower(btrim(c.status)) = 'completed'::text AND t.seconds > 0 AND NOT (EXISTS ( SELECT 1
+           FROM bsk.event e
+          WHERE e.id = c.status_event_id AND jsonb_exists(e.payload, 'agent_job'::text)))
 UNION ALL
  SELECT c.subject_id,
     c.type AS subject_type,
