@@ -14,7 +14,8 @@ namespace LifeOs.Application.Subjects;
 ///   <item>a repeating Task gets its first repetition at once, from its start (D16).</item>
 /// </list>
 /// An attribute with a verb of its own (a status, a bounty, ...) is refused, as an edit refuses it
-/// (<see cref="ReservedAttributes"/>), and a Value without its statement is refused as
+/// (<see cref="ReservedAttributes"/>), a day, time, flag or priority is checked as an edit checks
+/// it (<see cref="AttributeValues"/>), and a Value without its statement is refused as
 /// <see cref="SubjectService"/> refuses it (code review CR72). Checking the door's own arguments (a
 /// relation without a parent) stays with the door, which knows what its options are called.
 /// The Inbox flag and the first repetition run after the item's commit, so one that fails is
@@ -47,6 +48,11 @@ public sealed class SubjectCreationService(
         if (JsonNode.Parse(attributesJson) is JsonObject attributes)
         {
             ReservedAttributes.Check(type, attributes.Select(pair => pair.Key));
+            // A typed value (a day, a time, a flag) is checked and stored in its one form (CR174).
+            if (AttributeValues.Canonicalize(type, attributes))
+            {
+                attributesJson = attributes.ToJsonString();
+            }
         }
 
         var request = type == SubjectTypes.Problem || string.IsNullOrWhiteSpace(externalId) ? null : externalId.Trim();

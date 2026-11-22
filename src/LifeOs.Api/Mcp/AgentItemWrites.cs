@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json.Nodes;
 using LifeOs.Api.Http;
 using LifeOs.Api.Mcp.Tools;
@@ -31,10 +30,10 @@ public sealed class AgentItemWrites(SourceKernels kernels, SubjectReader reader,
         [SubjectTypes.Task, SubjectTypes.Project, SubjectTypes.Problem, SubjectTypes.Idea, SubjectTypes.Decision, SubjectTypes.Appointment];
 
     /// <summary>The longest estimated duration kept, which is free text such as <c>45m</c> or <c>1h 30m</c>.</summary>
-    public const int MaxEstimateLength = 40;
+    public const int MaxEstimateLength = AttributeValues.MaxEstimateLength;
 
     /// <summary>The longest meeting link kept.</summary>
-    public const int MaxLinkLength = 2_000;
+    public const int MaxLinkLength = AttributeValues.MaxLinkLength;
 
     /// <summary>
     /// The fields an agent sets, and the types whose form has each (<c>web/src/lib/subject-forms.ts</c>),
@@ -66,7 +65,7 @@ public sealed class AgentItemWrites(SourceKernels kernels, SubjectReader reader,
         };
 
     /// <summary>A Task's priorities, as its page offers them.</summary>
-    public static readonly IReadOnlyList<string> Priorities = ["Low", "Medium", "High"];
+    public static readonly IReadOnlyList<string> Priorities = AttributeValues.Priorities;
 
     /// <summary>Moves an item's status within its type's own statuses, as <c>POST /api/status</c> does.</summary>
     public async Task<AgentStatusChange> SetStatusAsync(
@@ -280,42 +279,20 @@ public sealed class AgentItemWrites(SourceKernels kernels, SubjectReader reader,
 
             wanted.Add(new(field, value.Length == 0 ? null : field switch
             {
-                AgentFieldKeys.Due or AgentFieldKeys.Scheduled or AgentFieldKeys.TargetDate or AgentFieldKeys.Date => Day(field, value),
-                AgentFieldKeys.Start or AgentFieldKeys.End => Time(field, value),
-                AgentFieldKeys.AllDay => value.ToLowerInvariant() is "true" or "false"
-                    ? value.ToLowerInvariant()
-                    : throw new McpException($"all_day is true or false; got '{value}'."),
-                AgentFieldKeys.MeetingLink => MeetingLink(value),
-                AgentFieldKeys.Priority => Priorities.FirstOrDefault(p => string.Equals(p, value, StringComparison.OrdinalIgnoreCase))
-                    ?? throw new McpException($"priority is {string.Join(", ", Priorities)}; got '{value}'."),
-                AgentFieldKeys.EstimatedDuration => value.Length <= MaxEstimateLength
-                    ? value
-                    : throw new McpException($"estimated_duration is a short duration such as 45m or 1h 30m, at most {MaxEstimateLength} characters."),
                 AgentFieldKeys.Area => await AreaAsync(value, cancellationToken),
-                _ => value.Length <= PlanTools.MaxCaptureLength
+                AgentFieldKeys.Description or AgentFieldKeys.Location or AgentFieldKeys.Notes => value.Length <= PlanTools.MaxCaptureLength
                     ? value
                     : throw new McpException($"{field} is {value.Length:N0} characters; the most is {PlanTools.MaxCaptureLength:N0}."),
+                // A day, a time, a flag, a priority, a link or an estimate: the kernel's own check,
+                // which every door refuses from, in its words (code review CR174).
+                _ => AttributeValues.TryCanonical(type, field, value, out var stored, out var refusal)
+                    ? stored
+                    : throw new McpException(refusal!),
             }));
         }
 
         return wanted;
     }
-
-    private static string Day(string field, string value)
-        => DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day)
-            ? day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
-            : throw new McpException($"{field} is a day as yyyy-MM-dd; '{value}' isn't one.");
-
-    private static string Time(string field, string value)
-        => TimeOnly.TryParseExact(value, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var time)
-            ? time.ToString("HH:mm", CultureInfo.InvariantCulture)
-            : throw new McpException($"{field} is a time as HH:mm on a 24-hour clock; '{value}' isn't one.");
-
-    private static string MeetingLink(string value)
-        => value.Length <= MaxLinkLength
-           && Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https"
-            ? value
-            : throw new McpException("meeting_link is an http or https address.");
 
     private async Task<string> AreaAsync(string reference, CancellationToken cancellationToken)
     {

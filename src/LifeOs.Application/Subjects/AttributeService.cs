@@ -19,7 +19,9 @@ namespace LifeOs.Application.Subjects;
 /// </para>
 /// <para>
 /// A key with a verb of its own (a title, a status, a cover, a bounty, ...) is refused, from the
-/// one table every generic write reads (<see cref="ReservedAttributes"/>).
+/// one table every generic write reads (<see cref="ReservedAttributes"/>), and a typed value (a
+/// day, a time, a flag, a priority, a link) is checked and stored in its one form from another
+/// (<see cref="AttributeValues"/>, code review CR174).
 /// </para>
 /// </summary>
 public sealed class AttributeService(
@@ -106,7 +108,7 @@ public sealed class AttributeService(
             }
             else
             {
-                patch[key] = assignment.Value.Trim();
+                patch[key] = AttributeValues.Check(subject.Type, key, assignment.Value.Trim());
             }
         }
 
