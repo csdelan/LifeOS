@@ -6,7 +6,8 @@ import { EmptyState } from "@/components/primitives/empty-state";
 import { ListSkeleton } from "@/components/primitives/skeletons";
 import { useDirty } from "@/components/shell/unsaved-edits";
 import { useReviews, useWrites } from "@/lib/queries";
-import { endOfWeekSunday, formatDayFull, startOfWeekMonday, todayIso } from "@/lib/dates";
+import { endOfWeekSunday, formatDayFull, startOfWeekMonday } from "@/lib/dates";
+import { useHomeToday } from "@/lib/home-day";
 import {
   reviewDay,
   reviewPeriod,
@@ -33,7 +34,9 @@ export function ReviewsPage() {
   const search = useSearch({ from: "/reviews" });
   const navigate = useNavigate({ from: "/reviews" });
   const kind: ReviewKind = search.kind === "weekly" ? "weekly" : "daily";
-  const today = todayIso();
+  // Today's review opens from this day, so it's the home day that turns at midnight (AGENTS.md,
+  // code review CR181), not the day the page was rendered.
+  const today = useHomeToday();
   const period = reviewPeriod(kind, search.date ?? today);
   // Both kinds read the Monday-to-Sunday week holding the review: its dailies and its weekly.
   const weekStart = startOfWeekMonday(period.date);

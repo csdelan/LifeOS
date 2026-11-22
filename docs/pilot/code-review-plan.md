@@ -717,4 +717,6 @@ built.
   sleeps past a one-second one; from P3); CR179 (a view over a versioned record never orders its
   versions by `occurred_at`, and `recorded_at DESC` anywhere no longer counts as newest-version);
   CR180 (no view or function dates in the database's own zone: `current_date` and `now()::date`
-  are found wherever they'd appear, not only in views already reading `bsk.home_zone()`).
+  are found wherever they'd appear, not only in views already reading `bsk.home_zone()`); CR181
+  (the Reviews page takes today from `useHomeToday`, and a screen that both writes and reads
+  `todayIso()` is listed with why its writes carry no day).
