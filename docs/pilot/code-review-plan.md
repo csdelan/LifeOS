@@ -703,3 +703,4 @@ built.
   0077: the date parsers read a bad zone or offset as nothing); CR172 (free text is never read as a
   `bsk` option or response file); CR173 (`bsk timer complete` says a pending reward). The review's
   "Not fixed tonight" says why each of the rest waits, first of all a retune re-pricing paid days.
+- **2026-11-22** at 3a01368: 6.7 (−0.1; 6.71 from 6.81). [Review](../agents/quality-reviews/2026-11-22.md).
