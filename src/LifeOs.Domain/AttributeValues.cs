@@ -32,6 +32,7 @@ public static class AttributeValues
         Priority,
         Link,
         Estimate,
+        PersonKind,
     }
 
     private sealed record Rule(string Type, string Key, Shape Shape);
@@ -58,6 +59,7 @@ public static class AttributeValues
         new(SubjectTypes.Habit, AdherenceResults.AllowsPartialKey, Shape.Flag),
         new(SubjectTypes.Problem, "date_identified", Shape.Day),
         new(SubjectTypes.Decision, "decision_date", Shape.Day),
+        new(SubjectTypes.Person, PersonKinds.AttributeKey, Shape.PersonKind),
     ];
 
     /// <summary>The keys checked on a <paramref name="type"/>, for a door that lists them.</summary>
@@ -138,6 +140,15 @@ public static class AttributeValues
                 }
 
                 refusal = $"{rule.Key} is a short duration such as 45m or 1h 30m, at most {MaxEstimateLength} characters.";
+                return false;
+            case Shape.PersonKind:
+                if (PersonKinds.Canonical(text) is { } kind)
+                {
+                    canonical = kind;
+                    return true;
+                }
+
+                refusal = $"{rule.Key} is {string.Join(" or ", PersonKinds.All)}; got '{text}'.";
                 return false;
             default:
                 throw new ArgumentOutOfRangeException(nameof(type), rule.Shape, "A shape with no check.");

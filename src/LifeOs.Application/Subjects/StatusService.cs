@@ -129,9 +129,7 @@ public sealed class StatusService(
         foreach (var urn in AgentJobClose.AssigneeUrns(people))
         {
             if (await repository.FindByUrnAsync(urn, cancellationToken) is { Type: SubjectTypes.Person } person
-                && string.Equals(
-                    (await repository.GetAttributeValueAsync(person.Id, "person_kind", cancellationToken))?.Trim(),
-                    "ai", StringComparison.OrdinalIgnoreCase))
+                && PersonKinds.IsAgent(await repository.GetAttributeValueAsync(person.Id, PersonKinds.AttributeKey, cancellationToken)))
             {
                 return true;
             }

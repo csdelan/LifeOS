@@ -163,7 +163,7 @@ public sealed class PlanTools(SubjectReader subjects, McpReads reads, McpOptions
         var involvements = await subjects.GetInvolvementsAsync(kept.Select(p => p.Id).ToList(), cancellationToken);
         var people = kept.Select(p => new
         {
-            p.Id, p.Urn, Name = p.Title, Kind = p.PersonKind ?? "human", p.Role,
+            p.Id, p.Urn, Name = p.Title, Kind = p.PersonKind ?? PersonKinds.Human, p.Role,
             On = involvements[p.Id]
                 .Where(i => options.AllowsType(i.SubjectType))
                 .Take(InvolvementLimit)

@@ -63,11 +63,11 @@ public sealed partial class AgentAccessStore(string ownerConnectionString, strin
     {
         await using var connection = await OpenAsync(cancellationToken);
         return await connection.QueryFirstOrDefaultAsync<AgentWriter>(new CommandDefinition(
-            """
+            $"""
             SELECT c.write_level AS storedlevel, p.id AS personid, p.title AS personname
             FROM bsk_ops.agent_client c
             LEFT JOIN bsk.v_subject p ON p.id = c.person_id AND p.type = 'Person' AND NOT p.archived
-                                     AND lower(coalesce(p.attributes->>'person_kind', 'human')) = 'ai'
+                                     AND {PersonKinds.IsAgentSql("p.attributes")}
             WHERE c.client_id = @clientId AND c.revoked_at IS NULL;
             """,
             new { clientId },
@@ -187,14 +187,14 @@ public sealed partial class AgentAccessStore(string ownerConnectionString, strin
         if (replaced.Length > 0)
         {
             await connection.ExecuteAsync(new CommandDefinition(
-                """
+                $"""
                 UPDATE bsk_ops.agent_client n
                 SET person_id = carried.person_id, updated_at = now()
                 FROM (
                     SELECT a.person_id
                     FROM bsk_ops.agent_client a
                     JOIN bsk.v_subject p ON p.id = a.person_id AND p.type = 'Person' AND NOT p.archived
-                                        AND lower(coalesce(p.attributes->>'person_kind', 'human')) = 'ai'
+                                        AND {PersonKinds.IsAgentSql("p.attributes")}
                     WHERE a.client_id = ANY(@replaced)
                     ORDER BY a.allowed_at DESC
                     LIMIT 1
@@ -259,8 +259,8 @@ public sealed partial class AgentAccessStore(string ownerConnectionString, strin
         if (personId is { } id)
         {
             var person = await connection.QueryFirstOrDefaultAsync<PersonRow>(new CommandDefinition(
-                """
-                SELECT title, lower(coalesce(attributes->>'person_kind', 'human')) AS kind, archived
+                $"""
+                SELECT title, attributes->>'{PersonKinds.AttributeKey}' AS kind, archived
                 FROM bsk.v_subject
                 WHERE id = @id AND type = 'Person';
                 """,
@@ -271,7 +271,7 @@ public sealed partial class AgentAccessStore(string ownerConnectionString, strin
                 throw new ArgumentException($"No Person has the id {id}.");
             }
 
-            if (person.Kind != "ai" || person.Archived)
+            if (!PersonKinds.IsAgent(person.Kind) || person.Archived)
             {
                 throw new ArgumentException(person.Archived
                     ? $"{person.Title} is archived. Link an agent to a Person that's in use."
@@ -382,7 +382,7 @@ public sealed partial class AgentAccessStore(string ownerConnectionString, strin
         await using var connection = await OpenAsync(cancellationToken);
         // The week starts Monday (Postgres's date_trunc week) in the home zone.
         var rows = await connection.QueryAsync<AgentClient>(new CommandDefinition(
-            """
+            $"""
             WITH week AS (
                 SELECT date_trunc('week', now() AT TIME ZONE @zone) AT TIME ZONE @zone AS starts
             ),
@@ -412,7 +412,7 @@ public sealed partial class AgentAccessStore(string ownerConnectionString, strin
                    c.allowed_at AS allowedat, c.revoked_at AS revokedat, c.replaced_by AS replacedby,
                    c.person_id AS personid, p.title AS personname, c.write_level AS storedlevel,
                    coalesce(p.type = 'Person' AND NOT p.archived
-                            AND lower(coalesce(p.attributes->>'person_kind', 'human')) = 'ai', false) AS actsasagentperson,
+                            AND {PersonKinds.IsAgentSql("p.attributes")}, false) AS actsasagentperson,
                    k.last_call_at AS lastcallat, coalesce(k.calls_this_week, 0)::int AS callsthisweek,
                    k.last_refused_at AS lastrefusedat, coalesce(k.refused_this_week, 0)::int AS refusedthisweek
             FROM clients c

@@ -41,9 +41,9 @@ public sealed class JobRequestService(
 
         var agent = await subjects.ResolveAsync(agentReference, cancellationToken);
         var kind = agent.Type == SubjectTypes.Person
-            ? await repository.GetAttributeValueAsync(agent.Id, "person_kind", cancellationToken)
+            ? await repository.GetAttributeValueAsync(agent.Id, PersonKinds.AttributeKey, cancellationToken)
             : null;
-        if (!string.Equals(kind?.Trim(), "ai", StringComparison.OrdinalIgnoreCase))
+        if (!PersonKinds.IsAgent(kind))
         {
             throw new ArgumentException($"'{agent.Title}' isn't an AI agent, so it can't take a request.");
         }
