@@ -13,6 +13,13 @@ namespace LifeOs.Tests;
 /// goes in bsk.event_record" was the only thing that said so. This reads the catalog: each payload
 /// key such a view reads (<c>jsonb_exists(e.payload, 'key')</c>) is in <c>bsk.event_record</c>,
 /// is Oura's (named by its external id), or is listed here with why.
+/// <para>
+/// Code review CR179: the newest version is by <c>recorded_at</c>, never by <c>occurred_at</c>
+/// (AGENTS.md). The check took <c>recorded_at DESC</c> anywhere in a view as that, so a window
+/// ordered <c>occurred_at DESC, recorded_at DESC</c> over a versioned record passed. Now a view is
+/// newest-by-<c>recorded_at</c> only where an <c>ORDER BY</c> puts <c>recorded_at DESC</c> ahead
+/// of any <c>occurred_at</c>, and no view over a versioned record orders the other way round.
+/// </para>
 /// </summary>
 public sealed partial class VersionedRecordTests(PostgresFixture postgres)
 {
@@ -28,11 +35,60 @@ public sealed partial class VersionedRecordTests(PostgresFixture postgres)
     [Fact]
     public async Task Every_record_a_view_keeps_the_newest_version_of_is_named_by_event_record()
     {
+        var (views, recordRule) = await ViewsAsync();
+
+        var versioned = views.Where(v => OrderBy().Matches(v.Definition).Any(m => NewestByRecordedAt(m.Groups["clause"].Value))).ToList();
+        Assert.Contains(versioned, v => v.Name == "v_meal");
+        var unnamed = versioned
+            .SelectMany(v => PayloadKey().Matches(v.Definition).Select(m => (View: v.Name, Key: m.Groups[1].Value)))
+            .Where(x => !x.Key.StartsWith("oura_", StringComparison.Ordinal))
+            .Where(x => !NotVersions.ContainsKey(x.Key))
+            .Where(x => !IsRecord(recordRule, x.Key))
+            .Select(x => $"{x.View}: {x.Key}")
+            .Distinct()
+            .ToList();
+
+        Assert.Empty(unnamed);
+    }
+
+    [Fact]
+    public async Task No_view_over_a_versioned_record_orders_its_versions_by_occurred_at()
+    {
+        var (views, recordRule) = await ViewsAsync();
+
+        var records = views
+            .Where(v => PayloadKey().Matches(v.Definition).Any(m =>
+                !NotVersions.ContainsKey(m.Groups[1].Value)
+                && (m.Groups[1].Value.StartsWith("oura_", StringComparison.Ordinal) || IsRecord(recordRule, m.Groups[1].Value))))
+            .ToList();
+        Assert.Contains(records, v => v.Name == "v_meal");
+        var byOccurredAt = records
+            .SelectMany(v => OrderBy().Matches(v.Definition)
+                .Where(m => OccurredAtFirst(m.Groups["clause"].Value))
+                .Select(m => $"{v.Name}: ORDER BY {m.Groups["clause"].Value.Trim()}"))
+            .ToList();
+
+        Assert.Empty(byOccurredAt);
+    }
+
+    [Fact]
+    public void The_check_tells_a_newest_version_window_from_an_event_time_one()
+    {
+        Assert.True(NewestByRecordedAt("e.recorded_at DESC, e.id DESC) AS rn"));
+        Assert.True(NewestByRecordedAt("((e.payload -> 'oura_readiness'::text) ->> 'day'::text), recorded_at DESC, id DESC;"));
+        Assert.False(NewestByRecordedAt("e.occurred_at DESC, e.recorded_at DESC, e.id DESC"));
+        Assert.False(NewestByRecordedAt("e.occurred_at, e.recorded_at, e.id) AS next_at"));
+        Assert.True(OccurredAtFirst("(e.payload ->> 'item_id'::text), e.occurred_at DESC, e.recorded_at DESC, e.id DESC"));
+        Assert.False(OccurredAtFirst("e.recorded_at DESC, e.id DESC) AS rn"));
+    }
+
+    private async Task<(List<(string Name, string Definition)> Views, string RecordRule)> ViewsAsync()
+    {
         await using var db = await DomainTestDatabase.CreateAsync(postgres, Ct);
         await using var connection = new NpgsqlConnection(db.ConnectionString);
         await connection.OpenAsync(Ct);
         var views = (await connection.QueryAsync<(string Name, string Definition)>(new CommandDefinition("""
-            SELECT DISTINCT v.relname AS name, pg_get_viewdef(v.oid) AS definition
+            SELECT DISTINCT v.relname AS name, pg_get_viewdef(v.oid, true) AS definition
             FROM pg_depend d
             JOIN pg_rewrite r ON r.oid = d.objid
             JOIN pg_class v ON v.oid = r.ev_class
@@ -41,24 +97,32 @@ public sealed partial class VersionedRecordTests(PostgresFixture postgres)
             """, cancellationToken: Ct))).AsList();
         var recordRule = await connection.ExecuteScalarAsync<string>(new CommandDefinition(
             "SELECT pg_get_functiondef('bsk.event_record(text, text, jsonb)'::regprocedure);", cancellationToken: Ct));
-
-        var versioned = views.Where(v => NewestByRecordedAt().IsMatch(v.Definition)).ToList();
-        Assert.Contains(versioned, v => v.Name == "v_meal");
-        var unnamed = versioned
-            .SelectMany(v => PayloadKey().Matches(v.Definition).Select(m => (View: v.Name, Key: m.Groups[1].Value)))
-            .Where(x => !x.Key.StartsWith("oura_", StringComparison.Ordinal))
-            .Where(x => !NotVersions.ContainsKey(x.Key))
-            .Where(x => !recordRule!.Contains($"payload->'{x.Key}'", StringComparison.Ordinal)
-                        && !recordRule.Contains($"payload -> '{x.Key}'", StringComparison.Ordinal))
-            .Select(x => $"{x.View}: {x.Key}")
-            .Distinct()
-            .ToList();
-
-        Assert.Empty(unnamed);
+        return (views, recordRule!);
     }
 
-    [GeneratedRegex(@"recorded_at DESC")]
-    private static partial Regex NewestByRecordedAt();
+    private static bool IsRecord(string recordRule, string key)
+        => recordRule.Contains($"payload->'{key}'", StringComparison.Ordinal)
+           || recordRule.Contains($"payload -> '{key}'", StringComparison.Ordinal);
+
+    /// <summary>An ORDER BY that takes the newest by <c>recorded_at</c>: it's ordered descending, with no <c>occurred_at</c> ahead of it.</summary>
+    private static bool NewestByRecordedAt(string clause)
+    {
+        var recorded = clause.IndexOf("recorded_at DESC", StringComparison.Ordinal);
+        var occurred = clause.IndexOf("occurred_at", StringComparison.Ordinal);
+        return recorded >= 0 && (occurred < 0 || occurred > recorded);
+    }
+
+    /// <summary>An ORDER BY that takes the newest by <c>occurred_at</c> and only then by <c>recorded_at</c>.</summary>
+    private static bool OccurredAtFirst(string clause)
+    {
+        var recorded = clause.IndexOf("recorded_at DESC", StringComparison.Ordinal);
+        var occurred = clause.IndexOf("occurred_at DESC", StringComparison.Ordinal);
+        return recorded >= 0 && occurred >= 0 && occurred < recorded;
+    }
+
+    /// <summary>Each ORDER BY and the rest of its line: pretty-printed, a window or a DISTINCT ON keeps its order on one line.</summary>
+    [GeneratedRegex(@"ORDER BY (?<clause>[^\n]*)")]
+    private static partial Regex OrderBy();
 
     [GeneratedRegex(@"jsonb_exists\(\w+\.payload, '(\w+)'")]
     private static partial Regex PayloadKey();
