@@ -164,6 +164,40 @@ public sealed class HomeZoneDateTests(PostgresFixture postgres)
         Assert.Equal(DatedViews, reads.Select(r => r.View).Distinct().Order(StringComparer.Ordinal));
     }
 
+    // A date from the database's own clock is UTC's (code review CR180): a view or function that
+    // dated with current_date or now()::date would be found by nothing, since the check below lists
+    // only what already reads bsk.home_zone() or bsk.home_today(). Today in the home zone is
+    // bsk.home_today(), which is the one place that reads now() as a date.
+    [Fact]
+    public async Task No_view_or_function_dates_in_the_databases_own_zone()
+    {
+        await using var connection = new NpgsqlConnection(postgres.ConnectionString);
+        var definitions = await connection.QueryAsync<(string Name, string Text)>(new CommandDefinition(
+            """
+            SELECT schemaname || '.' || viewname AS name, definition AS text FROM pg_views WHERE schemaname LIKE 'bsk%'
+            UNION ALL
+            SELECT n.nspname || '.' || p.proname, pg_get_functiondef(p.oid)
+            FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+            WHERE n.nspname LIKE 'bsk%' AND p.prokind IN ('f', 'p')
+              AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e');
+            """,
+            cancellationToken: Ct));
+        var utcDate = new System.Text.RegularExpressions.Regex(
+            @"\b(current_date|localtimestamp|localtime)\b|\b(now|clock_timestamp|transaction_timestamp|statement_timestamp)\(\)\)?::date\b|\bcurrent_timestamp\)?::date\b",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        var found = definitions
+            .Where(d => d.Name != "bsk.home_today" && utcDate.IsMatch(d.Text))
+            .Select(d => $"{d.Name}: {utcDate.Match(d.Text).Value}")
+            .ToList();
+
+        Assert.Empty(found);
+        Assert.True(definitions.Count() > 50);
+        Assert.Matches(utcDate, "WHERE d.day < current_date");
+        Assert.Matches(utcDate, "(now())::date AS today");
+        Assert.DoesNotMatch(utcDate, "(now() AT TIME ZONE bsk.home_zone())::date");
+        Assert.DoesNotMatch(utcDate, "e.recorded_at DESC");
+    }
+
     // A view that starts to read a home date belongs in the test above, which reads every one of
     // them at UTC+14; a view that reads them only through another one is covered by that one.
     [Fact]

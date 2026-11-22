@@ -708,4 +708,13 @@ built.
   `AttributeValues`, so `bsk set`, `bsk new --attr`, the API's edit and create and the agent's
   `update_item` refuse the same bad value in the same words and store the same form); CR175 (the
   Pilot's rename and promote send their title after `--`, and a test reads `bsk`'s command tree
-  for every verb that takes a title or text and the Pilot's sources for a call that sends one raw).
+  for every verb that takes a title or text and the Pilot's sources for a call that sends one raw);
+  CR176 (`PersonKinds` is the one spelling of "this Person is an AI agent", a `person_kind` is
+  stored in its one form and refused otherwise, and the agent kind is spelled nowhere else outside
+  the Pilot; from P3); CR177 (every `= ANY (ARRAY[...])` list in a CHECK or a view is found in the
+  catalog and compared with its C# list, or listed as the part of one it copies; from P3 in part);
+  CR178 (a migration runs with no command timeout, held by a migration of the tests' own that
+  sleeps past a one-second one; from P3); CR179 (a view over a versioned record never orders its
+  versions by `occurred_at`, and `recorded_at DESC` anywhere no longer counts as newest-version);
+  CR180 (no view or function dates in the database's own zone: `current_date` and `now()::date`
+  are found wherever they'd appear, not only in views already reading `bsk.home_zone()`).
