@@ -185,7 +185,8 @@ internal sealed class SubjectEditDialog : Form
             // before any attribute write. Skipped when the title is unchanged.
             if (!string.Equals(newTitle, _originalTitle, StringComparison.Ordinal))
             {
-                _bsk.Run("rename", _urn, newTitle);
+                // The title is free text, sent after `--` so none of it reads as an option (CR172, CR175).
+                _bsk.Run(BskArgs.EndingWith(["rename", _urn], newTitle));
             }
 
             var values = new Dictionary<string, string?>();

@@ -293,8 +293,8 @@ internal sealed class InboxView : UserControl, IPilotView
 
         // `bsk promote` dispatches on the source: an event id promotes the capture into
         // a subject; a subject ref (an Idea) promotes it into new work. Either resolves
-        // the item out of the inbox.
-        Write("Promote failed", () => _bsk.Run("promote", _current.Ref, dialog.SubjectType, dialog.TitleText));
+        // the item out of the inbox. The title is free text, sent after `--` (CR172, CR175).
+        Write("Promote failed", () => _bsk.Run(BskArgs.EndingWith(["promote", _current.Ref, dialog.SubjectType], dialog.TitleText)));
     }
 
     private void DoRelate()
