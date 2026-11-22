@@ -50,6 +50,13 @@
     </EmbeddedResource>
   </ItemGroup>
 
+  <!-- A migration of the runner tests' own, found as the real ones are (code review CR178). -->
+  <ItemGroup>
+    <EmbeddedResource Include="MigrationFixtures\*.sql">
+      <LogicalName>LifeOs.Infrastructure.Migrations.%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+
   <!-- Unsplash's answers, shaped like its documentation's examples (cover-images plan C1). -->
   <ItemGroup>
     <EmbeddedResource Include="UnsplashFixtures\*.json">

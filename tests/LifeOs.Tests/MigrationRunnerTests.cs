@@ -195,6 +195,37 @@ public sealed class MigrationRunnerTests(PostgresFixture postgres, ClassDatabase
         }
     }
 
+    // Code review CR178: a migration ran under Npgsql's default 30-second command timeout, so a
+    // REINDEX or a view rebuilt over the grown log would fail mid-deploy. The runner's own
+    // migration here sleeps past a one-second timeout on its connection and still applies.
+    [Fact]
+    public async Task A_migration_runs_longer_than_the_connections_command_timeout()
+    {
+        var name = $"slow_{Guid.NewGuid():N}";
+        await using (var admin = new NpgsqlConnection(classDb.ConnectionString))
+        {
+            await admin.ExecuteAsync(new CommandDefinition($"CREATE DATABASE {name};", cancellationToken: Ct));
+        }
+
+        try
+        {
+            var connectionString = new NpgsqlConnectionStringBuilder(classDb.ConnectionString) { Database = name, CommandTimeout = 1 }.ConnectionString;
+            var source = new EmbeddedMigrationSource(typeof(MigrationRunnerTests).Assembly);
+            Assert.Equal([1L], source.Load().Select(s => s.Version));
+
+            var applied = await new MigrationRunner(connectionString, source).ApplyAsync(Ct);
+
+            Assert.Equal([1L], applied.Select(s => s.Version));
+            Assert.True(await RecordedAsync(connectionString, 1));
+        }
+        finally
+        {
+            NpgsqlConnection.ClearAllPools();
+            await using var admin = new NpgsqlConnection(classDb.ConnectionString);
+            await admin.ExecuteAsync(new CommandDefinition($"DROP DATABASE {name} WITH (FORCE);", cancellationToken: CancellationToken.None));
+        }
+    }
+
     /// <summary>Deletes a migration's history row, as if it had never been applied.</summary>
     private async Task ForgetAsync(string connectionString, long version)
     {

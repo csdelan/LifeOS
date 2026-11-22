@@ -185,8 +185,11 @@ public sealed class MigrationRunner
             $"SET LOCAL lock_timeout = '{(int)LockTimeout.TotalMilliseconds}ms';",
             transaction: transaction, cancellationToken: cancellationToken));
 
+        // A migration runs as long as it needs: a REINDEX or a view rebuilt over the grown log
+        // outran Npgsql's default 30-second command timeout mid-deploy (code review CR178). How
+        // long it waits to start is still bounded, by the lock timeout above.
         await connection.ExecuteAsync(new CommandDefinition(
-            script.Sql, transaction: transaction, cancellationToken: cancellationToken));
+            script.Sql, transaction: transaction, commandTimeout: 0, cancellationToken: cancellationToken));
 
         const string record = """
             INSERT INTO public.schema_migrations (version, name, checksum)
