@@ -51,36 +51,86 @@ public sealed partial class SchemaSnapshotTests(PostgresFixture postgres)
     }
 
     /// <summary>
-    /// The lists a view copies from C# (code review CR142): a view that keeps an attribute only when
-    /// it's one of a list (<c>attributes ->> 'panel' = ANY (ARRAY[...])</c>) reads a value the
-    /// kernel added later as null, and nothing failed. Each copy here is compared with its C# list.
+    /// Every list the schema copies from C# (code review CR142, CR177): a column's CHECK
+    /// (<c>col = ANY (ARRAY[...])</c>) refuses a value the kernel added later, and a view that
+    /// keeps a value only when it's one of a list (<c>attributes ->> 'panel' = ANY (ARRAY[...])</c>)
+    /// reads it as null, and nothing failed. CR142 compared the three view copies it knew, and the
+    /// test above three of the seven CHECKs, each by hand; now every such list in the catalog is
+    /// found and must be here, compared whole with its C# list, or as the part of one it copies,
+    /// with why. A JSON type list (<c>jsonb_typeof(...) = ANY</c>) names JSON's own types, not the
+    /// kernel's, and isn't one.
     /// </summary>
-    [Theory]
-    [InlineData("bsk.v_metric", "better", nameof(MetricBetter))]
-    [InlineData("bsk.v_metric", "panel", nameof(LabPanels))]
-    [InlineData("bsk.v_review", "kind", nameof(ReviewKinds))]
-    public async Task A_list_a_view_copies_from_the_kernel_matches_it(string view, string key, string list)
+    private static readonly Dictionary<string, (IReadOnlyList<string> Kernel, string? Part)> Copies = new(StringComparer.Ordinal)
+    {
+        ["bsk.subject: type"] = (SubjectTypes.All, null),
+        ["bsk.event: kind"] = (EventKinds.All, null),
+        ["bsk.event: provenance"] = (Constants(typeof(Provenances)).ToList(), null),
+        ["bsk.subject_event: provenance"] = (Constants(typeof(Provenances)).ToList(), null),
+        ["bsk.subject_event: relation"] = (SubjectEventRelations.All, null),
+        ["bsk.subject_relation: provenance"] = (Constants(typeof(Provenances)).ToList(), null),
+        ["bsk.subject_relation: relation"] = (SubjectRelations.All, null),
+        ["bsk_ops.agent_call: outcome"] = (Constants(typeof(LifeOs.Api.Mcp.AgentAccessStore)).ToList(), null),
+        ["bsk_ops.agent_client: write_level"] = (LifeOs.Api.Mcp.McpWrites.Levels, null),
+        ["bsk.v_metric: m.attributes ->> 'better'"] = (MetricBetter.All, null),
+        ["bsk.v_metric: m.attributes ->> 'panel'"] = (LabPanels.All, null),
+        ["bsk.v_review: r.attributes ->> 'kind'"] = (ReviewKinds.All, null),
+        ["bsk.v_reward_trigger: c.type"] = (BountyTriggers.EarningTypes.ToList(),
+            "the types that pay on completion; RewardEarningTests holds each type's triggers to BountyTriggers"),
+        ["bsk.v_reward_trigger: o.state"] = (AdherenceResults.All, "the two results that pay a habit's day, followed and partial"),
+        ["bsk.v_reward_trigger: s.action"] = (TimerActions.All, "the two actions that start a running segment, start and resume"),
+        ["bsk.v_task_timer: sequenced.action"] = (TimerActions.All, "the two actions that start a running segment, start and resume"),
+        ["bsk.v_task_timer: l.action"] = (TimerActions.All, "the two actions that start a running segment, start and resume"),
+    };
+
+    [Fact]
+    public async Task Every_list_the_schema_copies_from_the_kernel_matches_it()
     {
         await using var connection = new NpgsqlConnection(postgres.ConnectionString);
         await connection.OpenAsync(Ct);
-        var definition = await connection.ExecuteScalarAsync<string>(new CommandDefinition(
-            "SELECT pg_get_viewdef(@view::regclass, true);", new { view }, cancellationToken: Ct));
+        var definitions = (await connection.QueryAsync<(string Object, string Text)>(new CommandDefinition(
+            """
+            SELECT c.conrelid::regclass::text AS object, pg_get_constraintdef(c.oid) AS text
+            FROM pg_constraint c JOIN pg_namespace n ON n.oid = c.connamespace
+            WHERE c.contype = 'c' AND n.nspname LIKE 'bsk%'
+            UNION ALL
+            SELECT schemaname || '.' || viewname, pg_get_viewdef((schemaname || '.' || viewname)::regclass, true)
+            FROM pg_views WHERE schemaname LIKE 'bsk%';
+            """,
+            cancellationToken: Ct))).AsList();
 
-        var copy = System.Text.RegularExpressions.Regex.Match(
-            definition!, $@"->> '{key}'::text\) = ANY \(ARRAY\[(?<values>[^\]]*)\]\)");
-        Assert.True(copy.Success, $"{view} no longer copies a list for '{key}'; take its case out.");
-        var values = System.Text.RegularExpressions.Regex.Matches(copy.Groups["values"].Value, @"'([^']*)'::text")
-            .Select(m => m.Groups[1].Value);
+        var found = definitions
+            .SelectMany(d => ListCopy().Matches(d.Text).Select(m => (
+                Key: $"{d.Object}: {m.Groups["expr"].Value.Replace("::text", "", StringComparison.Ordinal).Trim('(', ')')}",
+                Values: Quoted().Matches(m.Groups["values"].Value).Select(q => q.Groups[1].Value).Order(StringComparer.Ordinal).ToList())))
+            .GroupBy(f => f.Key, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.First().Values, StringComparer.Ordinal);
 
-        IReadOnlyList<string> kernel = list switch
+        var unlisted = found.Keys.Except(Copies.Keys, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
+        Assert.True(unlisted.Count == 0, "A list the schema copies isn't compared with the kernel; add it to Copies: " + string.Join("; ", unlisted));
+        var gone = Copies.Keys.Except(found.Keys, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
+        Assert.True(gone.Count == 0, "No longer copies a list; take its case out of Copies: " + string.Join("; ", gone));
+
+        foreach (var (key, (kernel, part)) in Copies)
         {
-            nameof(MetricBetter) => MetricBetter.All,
-            nameof(LabPanels) => LabPanels.All,
-            nameof(ReviewKinds) => ReviewKinds.All,
-            _ => throw new ArgumentOutOfRangeException(nameof(list)),
-        };
-        Assert.Equal(kernel.Order(StringComparer.Ordinal), values.Order(StringComparer.Ordinal));
+            var values = found[key];
+            if (part is null)
+            {
+                Assert.Equal(kernel.Order(StringComparer.Ordinal), values);
+            }
+            else
+            {
+                Assert.True(values.Count < kernel.Count && values.All(kernel.Contains), $"{key} is {part}, so it copies part of its list; it has [{string.Join(", ", values)}].");
+            }
+        }
+
+        // The regex tells a kernel list from a JSON type list.
+        Assert.Equal("(c.type", ListCopy().Match("WHERE (c.type = ANY (ARRAY['Task'::text, 'Goal'::text])) AND").Groups["expr"].Value);
+        Assert.Equal("(m.attributes ->> 'panel'::text)", ListCopy().Match("WHEN (m.attributes ->> 'panel'::text) = ANY (ARRAY['cmp'::text]) THEN").Groups["expr"].Value);
+        Assert.DoesNotMatch(ListCopy(), "(jsonb_typeof((payload -> 'archived'::text)) = ANY (ARRAY['boolean'::text, 'null'::text]))");
     }
+
+    [GeneratedRegex(@"(?<expr>\(?[a-z_]+(?:\.[a-z_]+)?(?: ->> '[a-z_]+'::text\))?) = ANY \(ARRAY\[(?<values>[^\]]*)\]\)")]
+    private static partial Regex ListCopy();
 
     // The lists the doors read hold every constant once, so a new type or kind reaches them all
     // (code review CR41).
