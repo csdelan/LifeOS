@@ -358,7 +358,8 @@ describe("SubjectDetail tag autocomplete", () => {
     await waitFor(() => expect(getState().tagsByItem["task-longrun"]).toContain(target), {
       timeout: 4000,
     });
-    expect(input).toHaveValue("");
+    // The box clears once the write has landed, so a refused tag stays to try again (CR185).
+    await waitFor(() => expect(input).toHaveValue(""));
   });
 });
 

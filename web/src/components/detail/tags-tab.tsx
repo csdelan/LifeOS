@@ -20,8 +20,13 @@ export function TagsTab({ subjectId }: { subjectId: string }) {
 
   function addTags(add: string[]) {
     if (add.length === 0) return;
-    void reported.run(() => writes.tag(subjectId, { add }));
-    setDraft("");
+    // What was typed stays until the write lands, so a refused tag isn't lost, and what's typed
+    // meanwhile is kept (code review CR185).
+    const sent = draft;
+    void reported.run(() => writes.tag(subjectId, { add }), {
+      key: add.join("\n"),
+      onDone: () => setDraft((now) => (now === sent ? "" : now)),
+    });
   }
 
   async function submitRename() {

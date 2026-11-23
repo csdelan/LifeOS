@@ -65,8 +65,11 @@ export function RelationshipsTab({
 
   function addLink() {
     const edge = decision ? decisionLinkWrite(group, subjectId, target) : { from: subjectId, relation: rel, to: target };
-    void reported.run(() => writes.link(edge.from, edge.relation, edge.to));
-    setPicked(null);
+    // The choice stays until the write lands, so a refused link can be tried again (code review CR185).
+    void reported.run(() => writes.link(edge.from, edge.relation, edge.to), {
+      key: `${edge.from}|${edge.relation}|${edge.to}`,
+      onDone: () => setPicked(null),
+    });
   }
 
   return (
