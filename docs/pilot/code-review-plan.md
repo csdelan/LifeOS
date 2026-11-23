@@ -723,3 +723,9 @@ built.
   closed is no trigger in `v_reward_trigger`, so `v_reward_due` says what the reconcile pays and a
   sweep no longer lists the job).
 - **2026-11-23** at 4f6cc98: 6.8 (+0.1; 6.79 from 6.71). [Review](../agents/quality-reviews/2026-11-23.md).
+  Built: CR183 (`useWriteAction` takes a key, so a double click on an Inbox action writes once);
+  CR184 (a held Enter acts once); CR185 (a refused link or tag keeps what was typed); CR186 (an
+  item's reversal names the earn it read); CR187 (the versioned-record scan reads both forms it
+  missed); CR188 (an Inbox page finds attachments by key, held by a budget); CR189 (link and revoke
+  answer what an agent may write); CR190 (a `bsk` the Pilot can't start is said, not a crash);
+  CR191 (the layering test covers persistence, the web and the projects above).
