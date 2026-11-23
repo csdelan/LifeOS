@@ -722,3 +722,4 @@ built.
   `todayIso()` is listed with why its writes carry no day); CR182 (migration 0078: a job an agent
   closed is no trigger in `v_reward_trigger`, so `v_reward_due` says what the reconcile pays and a
   sweep no longer lists the job).
+- **2026-11-23** at 4f6cc98: 6.8 (+0.1; 6.79 from 6.71). [Review](../agents/quality-reviews/2026-11-23.md).

@@ -92,6 +92,7 @@ Overall per area (mean of its six dimensions) and the repo score (mean of the ar
 | 2026-11-20 | ebebf32 | Claude Opus 5.5, nightly review | 6.7 | 6.3 | 7.0 | 6.5 | 6.7 | 6.4 | **6.6** |
 | 2026-11-21 | 00d82bc | Claude Opus 5.5, nightly review | 6.8 | 6.8 | 7.0 | 6.3 | 6.9 | 7.0 | **6.8** |
 | 2026-11-22 | 3a01368 | Claude Opus 5.5, nightly review | 6.9 | 6.7 | 7.2 | 6.3 | 6.6 | 6.6 | **6.7** |
+| 2026-11-23 | 4f6cc98 | Claude Opus 5.5, nightly review | 6.9 | 6.8 | 7.2 | 6.3 | 6.7 | 6.9 | **6.8** |
 
 Each dimension, as the mean of the six areas:
 
@@ -106,6 +107,7 @@ Each dimension, as the mean of the six areas:
 | 2026-11-20 | ebebf32 | 6.2 | 6.3 | 7.2 | 6.6 | 6.3 | 7.1 |
 | 2026-11-21 | 00d82bc | 6.6 | 6.7 | 7.0 | 6.6 | 6.5 | 7.5 |
 | 2026-11-22 | 3a01368 | 6.2 | 6.5 | 7.3 | 6.6 | 6.6 | 7.1 |
+| 2026-11-23 | 4f6cc98 | 6.7 | 6.7 | 6.9 | 6.6 | 6.5 | 7.4 |
 
 Each area's six scores at 6152b61 (Structure, Single source, Safeguards, Scalability,
 Extendibility, Readability):
@@ -185,6 +187,7 @@ worked out afterwards from git.
 | 2026-11-20 | ebebf32 | Nightly review | 110,957 | 0.75 | 0.39 | 33 | 20.5% | 13,448 | production-ui-types.ts (2134) |
 | 2026-11-21 | 00d82bc | Nightly review | 111,052 | 0.76 | 0.39 | 33 | 20.4% | 13,448 | production-ui-types.ts (2134) |
 | 2026-11-22 | 3a01368 | Nightly review | 112,114 | 0.76 | 0.39 | 33 | 20.5% | 13,476 | production-ui-types.ts (2135) |
+| 2026-11-23 | 4f6cc98 | Nightly review | 112,330 | 0.77 | 0.39 | 33 | 20.4% | 13,476 | production-ui-types.ts (2135) |
 
 From 6152b61 the API's count includes `src/LifeOs.Contracts`, which CR89 made from `src/LifeOs.Api/Read`.
 Part of that row's fall in prod lines, and the mock's rise, is CR84 moving about 2,200 lines that only
