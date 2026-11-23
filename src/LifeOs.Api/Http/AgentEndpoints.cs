@@ -165,7 +165,7 @@ public static class AgentEndpoints
     }
 
     private static async Task<IResult> Revoke(
-        string clientId, AgentAccessStore access, CancellationToken cancellationToken)
+        string clientId, AgentAccessStore access, McpOptions mcp, CancellationToken cancellationToken)
     {
         if (!AgentAccessStore.IsClientId(clientId))
         {
@@ -173,12 +173,12 @@ public static class AgentEndpoints
         }
 
         return await access.RevokeAsync(clientId, cancellationToken) is { } client
-            ? Results.Ok(client)
+            ? Results.Ok(Describe(mcp, client))
             : NotAllowed(clientId);
     }
 
     private static async Task<IResult> LinkPerson(
-        string clientId, LinkAgentPersonBody? body, AgentAccessStore access, CancellationToken cancellationToken)
+        string clientId, LinkAgentPersonBody? body, AgentAccessStore access, McpOptions mcp, CancellationToken cancellationToken)
     {
         if (!AgentAccessStore.IsClientId(clientId))
         {
@@ -188,7 +188,7 @@ public static class AgentEndpoints
         try
         {
             return await access.LinkPersonAsync(clientId, body?.PersonId, cancellationToken) is { } client
-                ? Results.Ok(client)
+                ? Results.Ok(Describe(mcp, client))
                 : NotAllowed(clientId);
         }
         catch (ArgumentException e)

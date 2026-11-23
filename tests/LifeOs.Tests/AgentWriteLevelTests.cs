@@ -183,6 +183,34 @@ public sealed class AgentWriteLevelTests(ClassDatabase classDb) : IClassFixture<
             [McpOptions.WriteClientsKey] = writeClients,
         }, log is null ? null : log.AddTo);
 
+    /// <summary>
+    /// Code review CR189: revoke and link answered the stored row, so an agent that can write came
+    /// back as read-only with no level, until the list was read again.
+    /// </summary>
+    [Fact]
+    public async Task Linking_or_revoking_an_agent_answers_what_the_list_says_of_it()
+    {
+        var agent = NewClient("answers");
+        await using var host = await StartAsync(McpWrites.Full, writeClients: null, new LogCapture());
+        await McpWriteTests.ActAsAiPersonAsync(host, agent);
+        await SetLevelAsync(host, agent, McpWrites.Full);
+        var person = (await AgentAsync(host, agent)).PersonId;
+
+        var linked = await ReadAsync<AgentClient>(
+            await host.Client.PutAsJsonAsync($"api/agents/{agent}/person", new { personId = person }, Ct));
+        Assert.True(linked.MayWrite);
+        Assert.Equal(McpWrites.Full, linked.WriteLevel);
+        Assert.Equal(McpWrites.Full, linked.GivenLevel);
+
+        var revoked = await ReadAsync<AgentClient>(await host.Client.PostAsync($"api/agents/{agent}/revoke", content: null, Ct));
+        var listed = await AgentAsync(host, agent);
+        Assert.False(revoked.MayWrite);
+        Assert.Equal(listed.ReadOnlyBecause, revoked.ReadOnlyBecause);
+        Assert.NotNull(revoked.ReadOnlyBecause);
+        Assert.Equal(listed.GivenLevel, revoked.GivenLevel);
+        Assert.Equal(listed.WriteLevel, revoked.WriteLevel);
+    }
+
     private static async Task<AgentClient> SetLevelAsync(ApiTestHost host, string clientId, string? level)
         => await ReadAsync<AgentClient>(await host.Client.PutAsJsonAsync($"api/agents/{clientId}/level", new { level }, Ct));
 
