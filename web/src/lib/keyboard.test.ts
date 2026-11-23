@@ -29,6 +29,11 @@ describe("keyBelongsToFocus", () => {
     expect(keyBelongsToFocus({ key: "Enter", target: document.body, defaultPrevented: false })).toBe(false);
   });
 
+  it("leaves a held Enter alone, so one press acts once, and lets held arrows move", () => {
+    expect(keyBelongsToFocus({ key: "Enter", target: document.body, defaultPrevented: false, repeat: true })).toBe(true);
+    expect(keyBelongsToFocus({ key: "ArrowDown", target: document.body, defaultPrevented: false, repeat: true })).toBe(false);
+  });
+
   it("leaves a key something already handled", () => {
     expect(keyBelongsToFocus({ key: "Enter", target: document.body, defaultPrevented: true })).toBe(true);
   });
