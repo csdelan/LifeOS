@@ -12,6 +12,18 @@ public sealed class PilotChildProcessTests
 {
     private const int StderrLength = 200_000;
 
+    /// <summary>
+    /// Code review CR190: <c>Process.Start</c> throws for a missing program or a command line too
+    /// long for Windows. The Pilot's callers catch only <c>BskException</c>, so it took the window down.
+    /// </summary>
+    [Fact]
+    public void A_program_that_cant_start_answers_null()
+    {
+        var missing = Path.Combine(Path.GetTempPath(), $"no-such-bsk-{Guid.NewGuid():N}.exe");
+
+        Assert.Null(ChildProcess.Run(missing, ["--version"]));
+    }
+
     [Fact]
     public async Task A_child_that_fills_stderr_before_stdout_runs_to_its_end()
     {

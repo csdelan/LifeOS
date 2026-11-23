@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;
 
@@ -52,7 +53,16 @@ internal static class ChildProcess
             }
         };
 
-        if (!process.Start())
+        // A missing program, or a command line too long for Windows, throws here. It's "couldn't
+        // start", which the caller says in words, not a fault that takes the window down (CR190).
+        try
+        {
+            if (!process.Start())
+            {
+                return null;
+            }
+        }
+        catch (Win32Exception)
         {
             return null;
         }
