@@ -95,6 +95,21 @@ public sealed class HotPathBudgetTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task An_Inbox_page_finds_each_items_attachment_by_its_key()
+    {
+        await using var db = await DomainTestDatabase.CreateSeededAsync(postgres, Ct);
+        await using var readers = QueryMeter.Readers(db);
+        var reader = readers.GetRequiredService<SubjectReader>();
+        var (_, count) = await QueryMeter.MeasureAsync(() => reader.CountInboxAsync(Ct));
+        var (items, page) = await QueryMeter.MeasureAsync(() => reader.GetInboxAsync(limit: 50, cancellationToken: Ct));
+
+        // What the count reads to find what waits, and a few keyed rows for each item shown (CR188).
+        Assert.NotEmpty(items);
+        var allowed = count.EventRowsRead + 40 * items.Count;
+        Assert.True(page.EventRowsRead <= allowed, $"read {page.EventRowsRead} event rows, allowed {allowed}:\n{page.Describe()}");
+    }
+
+    [Fact]
     public async Task The_running_timer_reads_what_is_active()
     {
         await using var db = await DomainTestDatabase.CreateSeededAsync(postgres, Ct);

@@ -802,14 +802,22 @@ public sealed class SubjectReader(NpgsqlDataSource dataSource, KernelSettings se
             SELECT va.id, va.event_id, ce.kind AS event_kind, va.filename, va.content_type,
                    va.byte_size, va.sha256, va.has_bytes,
                    (ce.kind = 'voice' AND coalesce(btrim(ca.content), '') = '') AS needs_transcription
-            FROM bsk.event ce
+            FROM (
+                -- One keyed branch per kind of item: under one OR, neither could use an index,
+                -- and each row scanned every note and voice event (code review CR188).
+                SELECT e.id, e.kind, e.artifact_id, e.recorded_at
+                FROM bsk.event e
+                WHERE {alias}.item_kind = 'event' AND e.id = {alias}.item_id
+                  AND e.kind IN ('note', 'voice')
+                UNION ALL
+                SELECT e.id, e.kind, e.artifact_id, e.recorded_at
+                FROM bsk.v_subject_event se
+                JOIN bsk.event e ON e.id = se.event_id
+                WHERE {alias}.item_kind = 'subject' AND se.subject_id = {alias}.item_id
+                  AND se.relation = 'concerns' AND e.kind IN ('note', 'voice')
+            ) ce
             JOIN bsk.artifact ca ON ca.id = ce.artifact_id
             JOIN bsk.v_artifact va ON va.id = ce.artifact_id AND va.has_bytes
-            WHERE ce.kind IN ('note', 'voice')
-              AND ((({alias}.item_kind = 'event') AND ce.id = {alias}.item_id)
-                   OR ({alias}.item_kind = 'subject' AND ce.id IN (
-                         SELECT se.event_id FROM bsk.v_subject_event se
-                         WHERE se.subject_id = {alias}.item_id AND se.relation = 'concerns')))
             ORDER BY ce.recorded_at, ce.id
             LIMIT 1
         ) att ON true
