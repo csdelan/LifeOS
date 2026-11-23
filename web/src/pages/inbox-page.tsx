@@ -86,6 +86,7 @@ export function InboxPage() {
   async function dismiss(item: InboxItem) {
     const ref = inboxRef(item);
     await reported.run(() => writes.dismiss(ref), {
+      key: item.itemId,
       fallback: "Dismiss failed. It is still in your Inbox.",
       onDone: () => {
         toast.success("Dismissed", {
@@ -104,6 +105,7 @@ export function InboxPage() {
 
   async function drop(item: InboxItem) {
     await reported.run(() => writes.drop(inboxRef(item)), {
+      key: item.itemId,
       fallback: "Drop failed. It is still in your Inbox.",
       onDone: () => afterResolve(item),
     });

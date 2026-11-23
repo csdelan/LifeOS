@@ -146,7 +146,8 @@ export function InboxPreview({
   const resolving = useWriteAction({ report: "toast" });
 
   async function resolveWith(write: () => Promise<unknown>, failure: string) {
-    await resolving.run(write, { fallback: failure, onDone: () => onResolved() });
+    // Keyed by the item: a second click while the first runs would make a second item for good.
+    await resolving.run(write, { key: item.itemId, fallback: failure, onDone: () => onResolved() });
   }
 
   return (

@@ -49,6 +49,37 @@ describe("useWriteAction", () => {
     await expect(running).resolves.toBe("ok");
   });
 
+  it("drops a repeat of a toast write on the same key while the first runs, and no other", async () => {
+    const first = deferred<void>();
+    const write = vi.fn(() => first.promise);
+    const other = vi.fn(() => Promise.resolve());
+    const { result } = renderHook(() => useWriteAction({ report: "toast" }));
+    let running!: Promise<void | undefined>;
+    act(() => {
+      running = result.current.run(write, { key: "capture-1" });
+      void result.current.run(write, { key: "capture-1" });
+      void result.current.run(other, { key: "capture-2" });
+    });
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(other).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      first.resolve();
+      await running;
+    });
+    // The key is free again once the write has finished, so a later retry runs.
+    await act(() => result.current.run(write, { key: "capture-1" }));
+    expect(write).toHaveBeenCalledTimes(2);
+  });
+
+  it("frees a key when its write fails, so the retry runs", async () => {
+    const write = vi.fn(() => Promise.reject(new Error("Refused.")));
+    const { result } = renderHook(() => useWriteAction({ report: "toast" }));
+    await act(() => result.current.run(write, { key: "capture-1" }));
+    await act(() => result.current.run(write, { key: "capture-1" }));
+    expect(write).toHaveBeenCalledTimes(2);
+  });
+
   it("runs one inline write at a time, so a double click saves once", async () => {
     const write = vi.fn(() => deferred<void>().promise);
     const { result } = renderHook(() => useWriteAction());

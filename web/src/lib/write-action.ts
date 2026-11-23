@@ -29,12 +29,18 @@ export interface RunOptions<T> {
   onDone?: (result: T) => void;
   /** Said when this write's failure carries no words of its own, in place of the hook's. */
   fallback?: string;
+  /**
+   * What this write acts on. While one write on a key runs, another on the same key is dropped, so
+   * a double click on a toast write that isn't safe to repeat (Promote) writes once, while writes
+   * on other keys (the next habit) still run (code review CR183).
+   */
+  key?: string;
 }
 
 export interface WriteAction {
   /**
    * Runs one write. Its failure is said, never thrown, and the answer comes back, or undefined
-   * when it failed or (inline) another was still running. `then` is the write's `onDone`, or
+   * when it failed or another was still running (inline, or on its key). `then` is the write's `onDone`, or
    * its options, when one hook runs writes that fail in words of their own (Dismiss, Drop).
    */
   run<T>(write: () => Promise<T>, then?: ((result: T) => void) | RunOptions<T>): Promise<T | undefined>;
@@ -54,11 +60,15 @@ export function useWriteAction({ report = "inline", fallback, onDone: done }: Wr
   const [running, setRunning] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const inFlight = useRef(0);
+  const keysInFlight = useRef(new Set<string>());
 
   const run = useCallback(
     async <T>(write: () => Promise<T>, then?: ((result: T) => void) | RunOptions<T>): Promise<T | undefined> => {
-      const { onDone, fallback: own } = typeof then === "function" ? { onDone: then, fallback: undefined } : (then ?? {});
+      const { onDone, fallback: own, key } =
+        typeof then === "function" ? { onDone: then, fallback: undefined, key: undefined } : (then ?? {});
       if (report === "inline" && inFlight.current > 0) return undefined;
+      if (key !== undefined && keysInFlight.current.has(key)) return undefined;
+      if (key !== undefined) keysInFlight.current.add(key);
       inFlight.current += 1;
       setRunning((n) => n + 1);
       if (report === "inline") setError(null);
@@ -71,6 +81,7 @@ export function useWriteAction({ report = "inline", fallback, onDone: done }: Wr
         else setError(message);
         return undefined;
       } finally {
+        if (key !== undefined) keysInFlight.current.delete(key);
         inFlight.current -= 1;
         setRunning((n) => n - 1);
       }
