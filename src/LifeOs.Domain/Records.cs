@@ -322,11 +322,14 @@ public sealed record DueAward(
 
 /// <summary>
 /// An award the ledger currently holds for an item: its key, its trigger, what it nets
-/// to per currency (never all zero — a key that nets to zero is not paid), and its
-/// newest ledger entry.
+/// to per currency (never all zero — a key that nets to zero is not paid), its
+/// newest ledger entry, and its latest earn, read with the net so a reversal of that net can
+/// say which earn it was decided against (<see cref="LedgerWrite.ExpectLatestEarn"/>, code
+/// review CR186).
 /// </summary>
 public sealed record PaidAward(
-    string AwardKey, string? Trigger, IReadOnlyDictionary<string, long> Net, Guid LastEventId);
+    string AwardKey, string? Trigger, IReadOnlyDictionary<string, long> Net, Guid LastEventId,
+    Guid? LatestEarnId = null);
 
 /// <summary>
 /// One Reward as <c>bsk.v_reward</c> reads it (REWARD-3): its kind

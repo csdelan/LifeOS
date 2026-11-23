@@ -376,12 +376,31 @@ public sealed class NpgsqlLedgerRepository(NpgsqlDataSource dataSource, string h
         await using var connection = dataSource.CreateConnection();
         await connection.OpenAsync(cancellationToken);
         var rows = await connection.QueryAsync<PaidRow>(new CommandDefinition(
+            // One statement, so the net and the latest earn are of the same moment. Each key's earn
+            // is looked up on its own, picked as LatestEarnSql picks it.
             """
-            SELECT event_id AS eventid, occurred_at AS occurredat, recorded_at AS recordedat,
-                   award_key AS awardkey, trigger, currency, amount
-            FROM bsk.v_ledger
-            WHERE subject_id = @subjectId
-              AND award_key IS NOT NULL;
+            WITH paid AS MATERIALIZED (
+                SELECT event_id, occurred_at, recorded_at, award_key, trigger, currency, amount
+                FROM bsk.v_ledger
+                WHERE subject_id = @subjectId
+                  AND award_key IS NOT NULL
+            ), latest AS (
+                SELECT k.award_key, earn.id
+                FROM (SELECT DISTINCT award_key FROM paid) k
+                LEFT JOIN LATERAL (
+                    SELECT e.id
+                    FROM bsk.event e
+                    WHERE e.kind = 'ledger'
+                      AND e.payload->>'entry' = 'earn'
+                      AND e.payload->>'award_key' = k.award_key
+                    ORDER BY e.occurred_at DESC, e.recorded_at DESC, e.id DESC
+                    LIMIT 1 OFFSET 0
+                ) earn ON true
+            )
+            SELECT p.event_id AS eventid, p.occurred_at AS occurredat, p.recorded_at AS recordedat,
+                   p.award_key AS awardkey, p.trigger, p.currency, p.amount, l.id AS latestearnid
+            FROM paid p
+            JOIN latest l ON l.award_key = p.award_key;
             """,
             new { subjectId },
             cancellationToken: cancellationToken));
@@ -403,7 +422,7 @@ public sealed class NpgsqlLedgerRepository(NpgsqlDataSource dataSource, string h
                     .ThenByDescending(r => r.RecordedAt)
                     .ThenByDescending(r => r.EventId)
                     .First();
-                return new PaidAward(key.Key, last.Trigger, net, last.EventId);
+                return new PaidAward(key.Key, last.Trigger, net, last.EventId, last.LatestEarnId);
             })
             .Where(award => award.Net.Count > 0)
             .OrderBy(award => award.AwardKey, StringComparer.Ordinal)
@@ -728,6 +747,7 @@ public sealed class NpgsqlLedgerRepository(NpgsqlDataSource dataSource, string h
         public string? Trigger { get; set; }
         public string Currency { get; set; } = "";
         public long Amount { get; set; }
+        public Guid? LatestEarnId { get; set; }
     }
 
     private sealed class SubjectRow

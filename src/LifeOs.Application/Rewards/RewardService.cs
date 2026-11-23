@@ -360,7 +360,7 @@ public sealed class RewardService(
                 writes.Add(Entry(
                     subject, LedgerEntries.Reversal, award.AwardKey, trigger, amounts,
                     occurredAt: now, recordedAt: now, derivedFrom: [cause ?? award.LastEventId],
-                    expectPaid: true));
+                    expectPaid: true, expectLatestEarn: award.LatestEarnId));
                 awards.Add(new Award(Guid.Empty, subject, LedgerEntries.Reversal, trigger, award.AwardKey, amounts));
             }
         }
@@ -400,7 +400,8 @@ public sealed class RewardService(
         SubjectRef subject, string entry, string awardKey, string trigger,
         IReadOnlyDictionary<string, long> amounts, DateTimeOffset occurredAt, DateTimeOffset recordedAt,
         IReadOnlyList<Guid> derivedFrom, bool expectPaid, DateOnly? creditedOn = null,
-        IReadOnlyDictionary<string, long>? basis = null, IReadOnlyDictionary<string, decimal>? multipliers = null)
+        IReadOnlyDictionary<string, long>? basis = null, IReadOnlyDictionary<string, decimal>? multipliers = null,
+        Guid? expectLatestEarn = null)
     {
         var payload = JsonSerializer.Serialize(
             new
@@ -430,7 +431,8 @@ public sealed class RewardService(
             [new SubjectEventEdge(subject.Id, SubjectEventRelations.Concerns, Provenances.Derived)],
             GuardBalance: false,
             AwardKey: awardKey,
-            ExpectPaid: expectPaid);
+            ExpectPaid: expectPaid,
+            ExpectLatestEarn: expectLatestEarn);
     }
 }
 
