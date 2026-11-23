@@ -79,7 +79,17 @@ public sealed partial class VersionedRecordTests(PostgresFixture postgres)
         Assert.False(NewestByRecordedAt("e.occurred_at DESC, e.recorded_at DESC, e.id DESC"));
         Assert.False(NewestByRecordedAt("e.occurred_at, e.recorded_at, e.id) AS next_at"));
         Assert.True(OccurredAtFirst("(e.payload ->> 'item_id'::text), e.occurred_at DESC, e.recorded_at DESC, e.id DESC"));
+        Assert.True(OccurredAtFirst("e.occurred_at DESC, e.id DESC) AS rn"));
         Assert.False(OccurredAtFirst("e.recorded_at DESC, e.id DESC) AS rn"));
+        Assert.False(OccurredAtFirst("e.recorded_at DESC, e.occurred_at DESC, e.id DESC) AS rn"));
+    }
+
+    [Fact]
+    public void The_scan_sees_a_payload_key_with_or_without_its_tables_alias()
+    {
+        // Postgres prints a one-table view with a bare `payload`, as v_readiness_day is (CR187).
+        Assert.Equal("meal", PayloadKey().Match("jsonb_exists(e.payload, 'meal'::text)").Groups[1].Value);
+        Assert.Equal("oura_readiness", PayloadKey().Match("jsonb_exists(payload, 'oura_readiness'::text)").Groups[1].Value);
     }
 
     private async Task<(List<(string Name, string Definition)> Views, string RecordRule)> ViewsAsync()
@@ -112,18 +122,18 @@ public sealed partial class VersionedRecordTests(PostgresFixture postgres)
         return recorded >= 0 && (occurred < 0 || occurred > recorded);
     }
 
-    /// <summary>An ORDER BY that takes the newest by <c>occurred_at</c> and only then by <c>recorded_at</c>.</summary>
+    /// <summary>An ORDER BY that takes the newest by <c>occurred_at</c>: ahead of <c>recorded_at</c>, or with none at all.</summary>
     private static bool OccurredAtFirst(string clause)
     {
         var recorded = clause.IndexOf("recorded_at DESC", StringComparison.Ordinal);
         var occurred = clause.IndexOf("occurred_at DESC", StringComparison.Ordinal);
-        return recorded >= 0 && occurred >= 0 && occurred < recorded;
+        return occurred >= 0 && (recorded < 0 || occurred < recorded);
     }
 
     /// <summary>Each ORDER BY and the rest of its line: pretty-printed, a window or a DISTINCT ON keeps its order on one line.</summary>
     [GeneratedRegex(@"ORDER BY (?<clause>[^\n]*)")]
     private static partial Regex OrderBy();
 
-    [GeneratedRegex(@"jsonb_exists\(\w+\.payload, '(\w+)'")]
+    [GeneratedRegex(@"jsonb_exists\((?:\w+\.)?payload, '(\w+)'")]
     private static partial Regex PayloadKey();
 }
