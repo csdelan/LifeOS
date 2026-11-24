@@ -54,6 +54,15 @@ public sealed class HotPathBudgetTests(PostgresFixture postgres)
         ["inbox count"] = new(130, 7_100, 11_000,
             "v_inbox folds every capture's triage and asks bsk.is_archived of each; counting only what waits needs a "
             + "projection beside the log, as bsk_derived.subject_current_source is for status"),
+        ["focus"] = new(2_950, 39_000, 150_000,
+            "the habits' week folds every habit's history of check-ins and statuses, and each open Task, Goal and "
+            + "habit it lists asks bsk.is_archived of itself, a statement each (CR198)"),
+        ["alignment"] = new(5_100, 1_150, 770_000,
+            "it reads every item's current status from v_subject and asks bsk.is_archived of each, a statement each, "
+            + "to draw the live ones (CR198)"),
+        ["browse tasks"] = new(8_050, 2_650, 21_500,
+            "the page and its counts read v_subject over every Task and ask bsk.is_archived of each, a statement each "
+            + "(CR198)"),
     };
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -107,6 +116,30 @@ public sealed class HotPathBudgetTests(PostgresFixture postgres)
         Assert.NotEmpty(items);
         var allowed = count.EventRowsRead + 40 * items.Count;
         Assert.True(page.EventRowsRead <= allowed, $"read {page.EventRowsRead} event rows, allowed {allowed}:\n{page.Describe()}");
+    }
+
+    /// <summary>
+    /// The reads the landing page, the Map and Browse make (code review CR198): each had no budget,
+    /// so growing with history showed nowhere. Focus is also what <c>life_snapshot</c> reads, and
+    /// the alignment what the <c>alignment</c> tool folds.
+    /// </summary>
+    public static TheoryData<string> PageReads => ["focus", "alignment", "browse tasks"];
+
+    [Theory]
+    [MemberData(nameof(PageReads))]
+    public async Task A_page_read_reads_what_it_shows(string read)
+    {
+        await using var db = await DomainTestDatabase.CreateSeededAsync(postgres, Ct);
+        await using var readers = QueryMeter.Readers(db);
+        Func<Task> run = read switch
+        {
+            "focus" => () => readers.GetRequiredService<FocusReader>().DashboardAsync(Ct),
+            "alignment" => () => readers.GetRequiredService<SubjectReader>().GetAlignmentAsync(cancellationToken: Ct),
+            "browse tasks" => () => readers.GetRequiredService<BrowseReader>().ReadAsync(new BrowseQuery { Type = SubjectTypes.Task }, Ct),
+            _ => throw new ArgumentOutOfRangeException(nameof(read), read, null),
+        };
+        var cost = await QueryMeter.MeasureAsync(run);
+        Within(read, cost, Week);
     }
 
     [Fact]

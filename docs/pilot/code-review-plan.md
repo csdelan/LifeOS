@@ -735,4 +735,5 @@ built.
   CR194 (`MachineClockTests` lists every C# file that reads the machine's clock or zone);
   CR195 (the web's person roles and Task priorities are held to the kernel's by rule cases);
   CR196 (the Pilot's last unchecked vocabulary tables are compared with the kernel's, R30 in part);
-  CR197 (making and renaming an item store a title by one rule, `Titles.Normalize`).
+  CR197 (making and renaming an item store a title by one rule, `Titles.Normalize`);
+  CR198 (Focus, the alignment and Browse have budgets on the seeded history; all three are listed over).
