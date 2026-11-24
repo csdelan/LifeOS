@@ -731,4 +731,5 @@ built.
   CR191 (the layering test covers persistence, the web and the projects above).
 - **2026-11-24** at bf55372: 6.7 (−0.1; 6.68 from 6.79). [Review](../agents/quality-reviews/2026-11-24.md).
   Built: CR192 (the `food` tool reads its range's meals and fasts once, not one day's read a day);
-  CR193 (`db/migration-checksums.txt` holds every migration's checksum, so an edited one fails CI).
+  CR193 (`db/migration-checksums.txt` holds every migration's checksum, so an edited one fails CI);
+  CR194 (`MachineClockTests` lists every C# file that reads the machine's clock or zone).
