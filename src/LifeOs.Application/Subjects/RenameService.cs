@@ -96,10 +96,8 @@ public sealed class RenameService(
             subject with { Title = cleanTitle }, subject.Title, Changed: true, occurrencesRenamed);
     }
 
-    // Trim and collapse internal whitespace runs to a single space (as SubjectService does),
-    // so titles that differ only by spacing don't diverge from their created form.
-    private static string NormalizeTitle(string title)
-        => string.Join(' ', title.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+    // As an item is made (Titles), so titles that differ only by spacing don't diverge from their created form.
+    private static string NormalizeTitle(string title) => Titles.Normalize(title);
 }
 
 /// <summary>

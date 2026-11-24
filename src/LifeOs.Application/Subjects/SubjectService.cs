@@ -316,9 +316,7 @@ public sealed class SubjectService(ISubjectRepository subjects, IClock clock, Ev
             ? null
             : (System.Text.Json.Nodes.JsonNode.Parse(attributesJson) as System.Text.Json.Nodes.JsonObject)?[Recurrence.AttributeKey]?.ToJsonString();
 
-    // Trim and collapse internal whitespace runs to a single space.
-    private static string NormalizeTitle(string title)
-        => string.Join(' ', title.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+    private static string NormalizeTitle(string title) => Titles.Normalize(title);
 }
 
 /// <summary>A subject that was resolved (reused) or newly created.</summary>

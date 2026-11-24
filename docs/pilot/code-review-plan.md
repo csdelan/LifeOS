@@ -734,4 +734,5 @@ built.
   CR193 (`db/migration-checksums.txt` holds every migration's checksum, so an edited one fails CI);
   CR194 (`MachineClockTests` lists every C# file that reads the machine's clock or zone);
   CR195 (the web's person roles and Task priorities are held to the kernel's by rule cases);
-  CR196 (the Pilot's last unchecked vocabulary tables are compared with the kernel's, R30 in part).
+  CR196 (the Pilot's last unchecked vocabulary tables are compared with the kernel's, R30 in part);
+  CR197 (making and renaming an item store a title by one rule, `Titles.Normalize`).
