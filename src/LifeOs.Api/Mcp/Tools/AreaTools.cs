@@ -71,16 +71,10 @@ public sealed class FoodTools(FoodReader food, McpReads reads)
         var (start, end) = AreaRange.Parse(from, to, stamp.Today, 7);
         var days = await food.GetDaysAsync(start, end, cancellationToken);
         var drinks = await food.GetDrinksAsync(McpResults.Day(start), McpResults.Day(end), cancellationToken);
-        List<object>? meals = null;
-        if (end.DayNumber - start.DayNumber < MealDays)
-        {
-            meals = [];
-            for (var day = start; day <= end; day = day.AddDays(1))
-            {
-                var read = await food.GetDayAsync(day, cancellationToken);
-                meals.Add(new { read.Day, read.Meals, read.Fasts });
-            }
-        }
+        // The range's meals and fasts read once, not one day's read a day (code review CR192).
+        var meals = end.DayNumber - start.DayNumber < MealDays
+            ? await food.GetEntriesAsync(start, end, cancellationToken)
+            : null;
 
         return McpResults.Ok(stamp,
             $"Food, {McpResults.Day(start)} to {McpResults.Day(end)}: {McpResults.Plural(drinks.Drinks, "drink")}.",

@@ -730,3 +730,4 @@ built.
   answer what an agent may write); CR190 (a `bsk` the Pilot can't start is said, not a crash);
   CR191 (the layering test covers persistence, the web and the projects above).
 - **2026-11-24** at bf55372: 6.7 (−0.1; 6.68 from 6.79). [Review](../agents/quality-reviews/2026-11-24.md).
+  Built: CR192 (the `food` tool reads its range's meals and fasts once, not one day's read a day).

@@ -55,16 +55,7 @@ public sealed class FoodReads(IFoodLogRepository food, ILedgerRepository ledger,
     /// </summary>
     public async Task<FoodRange> GetDaysAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken = default)
     {
-        if (to < from)
-        {
-            throw new ArgumentException("The range must end on or after the day it starts.");
-        }
-
-        if (to.DayNumber - from.DayNumber + 1 > MaxRangeDays)
-        {
-            throw new ArgumentException($"Ask for at most {MaxRangeDays} days at a time.");
-        }
-
+        CheckRange(from, to);
         var today = await calendar.TodayAsync(cancellationToken);
         var byDay = (await food.GetDaysAsync(from, to, cancellationToken)).ToDictionary(d => d.Day);
         var paid = await GetPaidAsync(from, to, cancellationToken);
@@ -78,6 +69,46 @@ public sealed class FoodReads(IFoodLogRepository food, ILedgerRepository ledger,
         var asOf = to < today ? to : today;
         var streak = asOf < from ? null : (await food.GetDrinkHistoryAsync(asOf, cancellationToken)).StreakOn(asOf, today);
         return new FoodRange(from, to, today, days, streak);
+    }
+
+    /// <summary>
+    /// Each day from <paramref name="from"/> to <paramref name="to"/> (inclusive, at most
+    /// <see cref="MaxRangeDays"/>) with the entries <see cref="GetDayAsync"/> lists for it, oldest
+    /// first, and the fasts that ended on it: the range's meals and fasts read once, not one day at
+    /// a time, since a day's own read also folds every day's totals (code review CR192).
+    /// </summary>
+    public async Task<IReadOnlyList<FoodDayEntries>> GetEntriesAsync(
+        DateOnly from, DateOnly to, CancellationToken cancellationToken = default)
+    {
+        CheckRange(from, to);
+        var meals = await food.GetMealsAsync(from, to, cancellationToken);
+        var fasts = await food.GetFastsEndedAsync(from, to, cancellationToken);
+        var during = await EatenDuringFastsAsync(meals, cancellationToken);
+        var entries = new List<FoodDayEntries>();
+        for (var d = from; d <= to; d = d.AddDays(1))
+        {
+            var day = d;
+            entries.Add(new FoodDayEntries(
+                day,
+                meals.Where(m => m.EatenOn == day).OrderBy(m => m.EatenAt).ThenBy(m => m.Id).ToList(),
+                fasts.Where(f => f.EndedOn == day).ToList(),
+                during));
+        }
+
+        return entries;
+    }
+
+    private static void CheckRange(DateOnly from, DateOnly to)
+    {
+        if (to < from)
+        {
+            throw new ArgumentException("The range must end on or after the day it starts.");
+        }
+
+        if (to.DayNumber - from.DayNumber + 1 > MaxRangeDays)
+        {
+            throw new ArgumentException($"Ask for at most {MaxRangeDays} days at a time.");
+        }
     }
 
     /// <summary>
@@ -183,3 +214,10 @@ public sealed class FoodReads(IFoodLogRepository food, ILedgerRepository ledger,
         return flagged;
     }
 }
+
+/// <summary>
+/// One day's entries, oldest first, and the fasts that ended on it, as <see cref="FoodReads.GetEntriesAsync"/>
+/// answers them; <paramref name="EatenDuringFast"/> maps each entry eaten inside a recorded fast to that fast.
+/// </summary>
+public sealed record FoodDayEntries(
+    DateOnly Day, IReadOnlyList<Meal> Meals, IReadOnlyList<Fast> Fasts, IReadOnlyDictionary<Guid, Guid> EatenDuringFast);

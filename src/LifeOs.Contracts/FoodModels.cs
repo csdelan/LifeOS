@@ -25,6 +25,17 @@ public sealed class FoodDayRead
 }
 
 /// <summary>
+/// One day's entries, oldest first, and the fasts that ended on it, as <see cref="FoodDayRead"/>
+/// lists them: what the <c>food</c> tool answers for each day of a short range.
+/// </summary>
+public sealed class FoodDayEntriesRead
+{
+    public string Day { get; set; } = "";
+    public IReadOnlyList<MealRow> Meals { get; set; } = [];
+    public IReadOnlyList<FastRow> Fasts { get; set; } = [];
+}
+
+/// <summary>
 /// <c>GET /api/food/days?from&amp;to</c>: every day of the range, oldest first, at most 62 —
 /// what the Week and Month views total. <see cref="Sobriety"/> is the streak as of the range's
 /// last day so far (today, when the range holds it), null when that's before the Food Log's
@@ -212,6 +223,13 @@ public static class FoodRows
         LastMeal = view.LastMeal is { } last ? From(last, null) : null,
         Summary = From(new FoodDaySummary(view.Facts, view.Score, view.Paid), rules),
         Sobriety = From(view.Sobriety)
+    };
+
+    public static FoodDayEntriesRead From(FoodDayEntries day) => new()
+    {
+        Day = Day(day.Day),
+        Meals = day.Meals.Select(m => From(m, day.EatenDuringFast.TryGetValue(m.Id, out var fast) ? fast : null)).ToList(),
+        Fasts = day.Fasts.Select(From).ToList(),
     };
 
     public static FoodDaysRead From(FoodRange range, DietRules rules) => new()

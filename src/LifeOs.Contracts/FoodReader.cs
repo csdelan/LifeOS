@@ -31,6 +31,14 @@ public sealed class FoodReader(FoodReads reads)
     }
 
     /// <summary>
+    /// Each day from <paramref name="from"/> to <paramref name="to"/> with the entries and fasts
+    /// <see cref="GetDayAsync"/> lists for it, read once for the range (code review CR192).
+    /// </summary>
+    public async Task<IReadOnlyList<FoodDayEntriesRead>> GetEntriesAsync(
+        DateOnly from, DateOnly to, CancellationToken cancellationToken = default)
+        => (await reads.GetEntriesAsync(from, to, cancellationToken)).Select(FoodRows.From).ToList();
+
+    /// <summary>
     /// The drinks drunk between <paramref name="from"/> and <paramref name="to"/> (FOOD-6). Each
     /// end is a home-zone day (<c>yyyy-MM-dd</c>, both days included) or an ISO instant
     /// (<paramref name="to"/> excluded). By default, the last 30 days with today.
