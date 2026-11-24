@@ -79,6 +79,22 @@ public sealed class PilotVocabDriftTests
             .Select(w => $"'{w}': Pilot {LifeOs.Pilot.Shell.PilotVocab.IsTerminal(w)}, kernel {StatusVocabulary.IsTerminal(w)}"));
     }
 
+    /// <summary>
+    /// The last of the Pilot's copies (code review CR196, R30): the roles a Person can have on an
+    /// item, the alignment edges, and the types its New offers, which may leave some out (it has no
+    /// form for a Constraint, a Season or a Reward) but never offer one the kernel won't make.
+    /// </summary>
+    [Fact]
+    public void Pilot_roles_relations_and_creatable_types_match_the_kernel()
+    {
+        Assert.Equal(PersonRoles.All, LifeOs.Pilot.Shell.PilotVocab.PersonRoles);
+        Assert.Equal(SubjectRelations.All, LifeOs.Pilot.Shell.PilotVocab.AlignmentRelations);
+        Assert.Empty(LifeOs.Pilot.Shell.PilotVocab.CreatableTypes.Except(SubjectTypes.Creatable, StringComparer.Ordinal));
+        Assert.Equal(
+            LifeOs.Pilot.Shell.PilotVocab.CreatableTypes.Length,
+            LifeOs.Pilot.Shell.PilotVocab.CreatableTypes.Distinct(StringComparer.Ordinal).Count());
+    }
+
     private static Dictionary<string, string[]> ParsePilotStatusByType()
     {
         var source = File.ReadAllText(PilotVocabPath());

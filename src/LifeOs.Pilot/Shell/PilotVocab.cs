@@ -5,7 +5,7 @@ namespace LifeOs.Pilot.Shell;
 /// the kernel assemblies (invariant 9 / "no ProjectReference"), so these strings
 /// are duplicated here and kept in lockstep with <c>StatusVocabulary</c> /
 /// <c>ParentChildRelations</c>. <c>PilotVocabDriftTests</c> compares every table with the kernel's
-/// (code review CR141).
+/// (code review CR141, CR196).
 /// </summary>
 internal static class PilotVocab
 {
