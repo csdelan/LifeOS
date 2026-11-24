@@ -108,6 +108,8 @@ public sealed class RuleParityTests
         {
             key = t.Key, name = t.Name, unit = t.Unit, decimals = t.Decimals, better = t.Better, low = t.Low, high = t.High, panel = t.Panel,
         }),
+        ("catalogs", "personRoles") => PersonRoles.All,
+        ("catalogs", "priorities") => AttributeValues.Priorities,
 
         ("browse", "typeOrder") => BrowseRules.TypeOrder,
         ("browse", "page") => BrowsePage(a),

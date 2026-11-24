@@ -165,7 +165,8 @@ export function titleLabelFor(type: SubjectType): string {
   return "Title";
 }
 
-const PRIORITY_OPTIONS = [
+/** A Task's priorities: the kernel's `AttributeValues.Priorities`, held to it by tests/rules/catalogs.json. */
+export const PRIORITY_OPTIONS = [
   { value: "Low", label: "Low" },
   { value: "Medium", label: "Medium" },
   { value: "High", label: "High" },
