@@ -136,7 +136,9 @@ LifeOS is Chris's personal life tracker, and his real life data lives in it.
 
 - Files are `db/migrations/NNNN__name.sql`. `bsk migrate` is the only schema authority in every
   environment. Never use `supabase db push` or change the schema in the Supabase dashboard.
-- Never edit a migration that has been applied anywhere. Add a new one.
+- Never edit a migration that has been applied anywhere. Add a new one. `db/migration-checksums.txt`
+  lists each with its checksum, and `MigrationChecksumTests` fails on an edit, a rename or a delete;
+  a new migration adds its line at the end (the test prints it).
 - `db/schema/current.sql` is every table, index, view and function as the migrations leave them,
   so read it to see what a view is now. After adding a migration, run
   `./scripts/update-schema.ps1` and commit the file with it; a test fails while it's stale. Another
