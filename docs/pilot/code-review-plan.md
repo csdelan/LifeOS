@@ -741,4 +741,5 @@ built.
   Built: CR199 (the Pilot takes today from `bsk.home_today()`, not the PC's clock, R28 in part);
   CR201 (the web squeezes a title by one rule, `normalizeTitle`, held to `Titles.Normalize` by `tests/rules/titles.json`);
   CR202 (the web's person kinds, the first day activity pays and the hour Oura's day ends have rule cases);
-  CR203 (an unknown URN given to a resolve-or-create is a subject not found, 404, as it is to a resolve).
+  CR203 (an unknown URN given to a resolve-or-create is a subject not found, 404, as it is to a resolve);
+  CR204 (the cast scan follows a JSON value a CTE names to its cast; `v_inbox`, `v_inbox_resolved` and `v_task_timer` are listed with their CHECKs).

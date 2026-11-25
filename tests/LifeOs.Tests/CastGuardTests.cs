@@ -22,7 +22,10 @@ namespace LifeOs.Tests;
 /// 'boolean', <c>is_iso_date_text</c>, or a whole-number pattern for an int. A timestamp has no
 /// in-place test: it's read with <c>bsk.try_to_timestamptz</c>. Any other cast is in
 /// <see cref="Checked"/>, with the CHECK that guards it, or in <see cref="Minted"/>, with why only a
-/// well-formed value reaches it. What this doesn't check is a number past its type's range.
+/// well-formed value reaches it. A JSON value a CTE or subquery names (<c>payload -&gt;&gt; 'item_id'
+/// AS item_id</c>) is followed to a cast of that name (<c>lt.item_id::uuid</c>), as code review
+/// CR204 added. What this doesn't check is a number past its type's range, or a name given a value
+/// read through more than one arrow.
 /// </para>
 /// </summary>
 public sealed class CastGuardTests(PostgresFixture postgres, ClassDatabase classDb) : IClassFixture<ClassDatabase>
@@ -36,6 +39,9 @@ public sealed class CastGuardTests(PostgresFixture postgres, ClassDatabase class
         ["bsk.v_ledger numeric e.payload->>'dollars'"] = "event_ledger_dollars_check",
         ["bsk.v_ledger numeric e.payload->>'coin_rate'"] = "event_ledger_coin_rate_check",
         ["bsk.v_ledger uuid NULLIF(e.payload->>'subject_id','')"] = "event_ledger_subject_id_check",
+        ["bsk.v_inbox uuid lt.item_id"] = "event_triage_item_id_check",
+        ["bsk.v_inbox_resolved uuid lt.item_id"] = "event_triage_item_id_check",
+        ["bsk.v_task_timer uuid l.subject_key"] = "event_timer_subject_id_check",
         ["bsk.v_metric boolean e.payload->>'archived'"] = "event_archive_change_archived_check",
         ["bsk.v_space boolean e.payload->>'archived'"] = "event_archive_change_archived_check",
         ["bsk_derived.habit_occurrence_source date e.payload->>'occurrence'"] = "event_activity_occurrence_check",
@@ -166,6 +172,15 @@ public sealed class CastGuardTests(PostgresFixture postgres, ClassDatabase class
                        NULLIF(s.payload->>'id', '')::uuid
                 """).Order(StringComparer.Ordinal));
 
+        // A JSON value a CTE names, cast by that name further on (CR204), and the same tested in a WHERE.
+        Assert.Equal(
+            ["v uuid lt.item_id"],
+            Unguarded("v", "WITH lt AS (SELECT e.payload ->> 'item_id'::text AS item_id FROM bsk.event e) SELECT lt.item_id::uuid FROM lt"));
+        Assert.Empty(Unguarded("v", """
+            WITH lt AS (SELECT e.payload ->> 'item_id'::text AS item_id FROM bsk.event e)
+            SELECT lt.item_id::uuid FROM lt WHERE bsk.is_uuid_text(lt.item_id)
+            """));
+
         // A test in a CASE already closed guards nothing after it.
         Assert.Single(Unguarded("v", "SELECT CASE WHEN jsonb_typeof(s.payload->'n') = 'number' THEN 1 END, (s.payload->>'n')::numeric"));
         Assert.Empty(Unguarded("v", """
@@ -288,13 +303,7 @@ public sealed class CastGuardTests(PostgresFixture postgres, ClassDatabase class
                 continue;
             }
 
-            var type = match.Groups["type"].Value switch
-            {
-                "int" => "integer",
-                "bool" => "boolean",
-                "timestamp with time zone" => "timestamptz",
-                var t => t,
-            };
+            var type = TypeName(match.Groups["type"].Value);
             string[] guards = [.. Guards(type, Flat(value)), .. Guards(type, Flat(operand))];
             if (guards.Length > 0 && (InPlace(text[..start], guards) || InWhere(flat, guards)))
             {
@@ -303,7 +312,47 @@ public sealed class CastGuardTests(PostgresFixture postgres, ClassDatabase class
 
             yield return $"{where} {type} {shown}";
         }
+
+        // A name a CTE or a subquery gives a JSON value, cast further on, is a cast of that value
+        // (code review CR204): v_inbox names payload->>'item_id' item_id and casts lt.item_id::uuid.
+        var aliases = JsonAlias.Matches(text)
+            .GroupBy(m => m.Groups["alias"].Value, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.First().Groups["value"].Value, StringComparer.Ordinal);
+        foreach (Match cast in NameCast.Matches(text))
+        {
+            if (!aliases.TryGetValue(cast.Groups["name"].Value, out var value))
+            {
+                continue;
+            }
+
+            var type = TypeName(cast.Groups["type"].Value);
+            string[] guards = [.. Guards(type, Flat(cast.Groups["name"].Value)), .. Guards(type, Flat(value))];
+            if (guards.Length > 0 && (InPlace(text[..cast.Index], guards) || InWhere(flat, guards)))
+            {
+                continue;
+            }
+
+            yield return $"{where} {type} {cast.Groups["ref"].Value}";
+        }
     }
+
+    private static string TypeName(string type) => type switch
+    {
+        "int" => "integer",
+        "bool" => "boolean",
+        "timestamp with time zone" => "timestamptz",
+        _ => type,
+    };
+
+    // A JSON value read as text and named: e.payload ->> 'item_id'::text AS item_id.
+    private static readonly Regex JsonAlias = new(
+        @"(?<value>\(*[A-Za-z_][\w.]*\s*(?:->>|#>>)\s*'[^']*'(?:::text)?\)*)\s+AS\s+(?<alias>[a-z_][a-z0-9_]*)\b",
+        RegexOptions.CultureInvariant);
+
+    // A cast of a bare name, maybe qualified and in parentheses: lt.item_id::uuid, (lt.item_id)::uuid.
+    private static readonly Regex NameCast = new(
+        @"(?<![\w.'""])\(?(?<ref>(?:[a-z_][a-z0-9_]*\.)?(?<name>[a-z_][a-z0-9_]*))\)?::(?<type>uuid|integer|int|bigint|smallint|numeric|date|timestamp with time zone|timestamptz|boolean|bool)\b",
+        RegexOptions.CultureInvariant);
 
     // Whether the operand is a JSON value read as text, maybe through TextFunctions: then the value,
     // and the operand as the tables above write it. A CASE, another call or a cast is a value
