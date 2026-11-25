@@ -737,3 +737,4 @@ built.
   CR196 (the Pilot's last unchecked vocabulary tables are compared with the kernel's, R30 in part);
   CR197 (making and renaming an item store a title by one rule, `Titles.Normalize`);
   CR198 (Focus, the alignment and Browse have budgets on the seeded history; all three are listed over).
+- **2026-11-25** at d8eb32f: 6.6 (−0.1; 6.57 from 6.68). [Review](../agents/quality-reviews/2026-11-25.md).
