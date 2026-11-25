@@ -216,7 +216,7 @@ LifeOS is Chris's personal life tracker, and his real life data lives in it.
   replaces any function an index calls must (`IndexedFunctionRebuildTests`).
 - Rewards and XP progression is a pure fold over events and is never stored.
 - The web copies some kernel rules (activity XP, the diet score, Home Score parts, review periods,
-  level curves, the status vocabulary, the currency list, the mock's measurement starter list, and
+  level curves, the status vocabulary, the currency list, the title rule, the mock's measurement starter list, and
   a repeat pattern's dates, which the kernel works out in SQL, `bsk.recurrence_occurrences`). The
   live app reads the starter list from `GET /api/measurements/catalog` and the bounty defaults
   from `GET /api/bounty/defaults`; prefer an endpoint like these to a new copy.

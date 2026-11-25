@@ -1,5 +1,6 @@
 import { objectUrlFor, revokeIfBlobUrl } from "@/lib/artifacts";
 import { deriveTitle } from "@/lib/capture";
+import { normalizeTitle } from "@/lib/titles";
 import {
   ACTIVITY_RULES,
   exerciseSeconds,
@@ -648,7 +649,7 @@ export function setTags(itemRef: string, add: string[] = [], remove: string[] = 
 export function renameSubject(subjectRef: string, rawTitle: string): RenamedSubject {
   const item = byRef(subjectRef);
   if (!item) throw new Error(`No subject matches '${subjectRef}'.`);
-  const title = rawTitle.trim().split(/\s+/).join(" ");
+  const title = normalizeTitle(rawTitle);
   if (!title) throw new Error("A new title is required.");
   const previousTitle = item.title;
   if (title === previousTitle) {

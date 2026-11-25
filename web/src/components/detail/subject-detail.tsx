@@ -63,6 +63,7 @@ import { TagsTab } from "./tags-tab";
 import { HistoryTab } from "./history-tab";
 import { OverviewTab } from "./overview-tab";
 import { useWriteAction } from "@/lib/write-action";
+import { normalizeTitle } from "@/lib/titles";
 import { ReadFailed } from "@/components/primitives/read-state";
 import { useDirty } from "@/components/shell/unsaved-edits";
 
@@ -223,7 +224,7 @@ function ItemDetail({
   async function writeSave(values: SubjectFormValues) {
     // Rename first, so a refused rename (two Problems can't share a title) stops the
     // save before any other field changes — the same order the Pilot's Edit uses.
-    const nextTitle = values.title.trim().split(/\s+/).join(" ");
+    const nextTitle = normalizeTitle(values.title);
     if (nextTitle && nextTitle !== subject.title) {
       await writes.rename(subject.id, nextTitle);
     }

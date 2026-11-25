@@ -1,0 +1,61 @@
+{
+  "about": "An item\u0027s title as it is stored (code review CR197, CR201): Titles.Normalize in C#, normalizeTitle in the web\u0027s lib/titles.ts, which a rename from the detail sends. Whitespace is .NET\u0027s char.IsWhiteSpace: U\u002B0085 is one and U\u002BFEFF isn\u0027t, unlike JavaScript\u0027s \\s.",
+  "cases": [
+    {
+      "rule": "normalize",
+      "args": [
+        "  Fix   the gate  "
+      ],
+      "out": "Fix the gate"
+    },
+    {
+      "rule": "normalize",
+      "args": [
+        "tab\tand\nnewline"
+      ],
+      "out": "tab and newline"
+    },
+    {
+      "rule": "normalize",
+      "args": [
+        "no\u00A0break"
+      ],
+      "out": "no break"
+    },
+    {
+      "rule": "normalize",
+      "args": [
+        "next\u0085line"
+      ],
+      "out": "next line"
+    },
+    {
+      "rule": "normalize",
+      "args": [
+        "\uFEFFkept"
+      ],
+      "out": "\uFEFFkept"
+    },
+    {
+      "rule": "normalize",
+      "args": [
+        "ideographic\u3000space"
+      ],
+      "out": "ideographic space"
+    },
+    {
+      "rule": "normalize",
+      "args": [
+        ""
+      ],
+      "out": ""
+    },
+    {
+      "rule": "normalize",
+      "args": [
+        "   "
+      ],
+      "out": ""
+    }
+  ]
+}

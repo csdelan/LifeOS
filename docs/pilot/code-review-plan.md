@@ -738,4 +738,5 @@ built.
   CR197 (making and renaming an item store a title by one rule, `Titles.Normalize`);
   CR198 (Focus, the alignment and Browse have budgets on the seeded history; all three are listed over).
 - **2026-11-25** at d8eb32f: 6.6 (−0.1; 6.57 from 6.68). [Review](../agents/quality-reviews/2026-11-25.md).
-  Built: CR199 (the Pilot takes today from `bsk.home_today()`, not the PC's clock, R28 in part).
+  Built: CR199 (the Pilot takes today from `bsk.home_today()`, not the PC's clock, R28 in part);
+  CR201 (the web squeezes a title by one rule, `normalizeTitle`, held to `Titles.Normalize` by `tests/rules/titles.json`).

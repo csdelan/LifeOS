@@ -22,7 +22,7 @@ public sealed class RuleParityTests
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    public static TheoryData<string> Files => new(["activity", "home", "reviews", "levels", "diet", "statuses", "catalogs", "browse", "alignment", "gates"]);
+    public static TheoryData<string> Files => new(["activity", "home", "reviews", "levels", "diet", "statuses", "catalogs", "browse", "alignment", "gates", "titles"]);
 
     [Theory]
     [MemberData(nameof(Files))]
@@ -119,6 +119,8 @@ public sealed class RuleParityTests
         ("alignment", "childTypes") => ParentChildRelations.ChildTypesFor(Text(a[0])!),
 
         ("gates", "goal") => SubjectGates.GoalRefusal(Text(a[0]), Bool(a[1]), Text(a[2]), Bool(a[3])),
+        ("titles", "normalize") => Titles.Normalize(Text(a[0])!),
+
         ("gates", "habit") => SubjectGates.HabitRefusal(a[0] is null ? null : Int(a[0]), Int(a[1])),
 
         _ => throw new InvalidOperationException($"tests/rules/{file}.json names a rule this test doesn't know: {rule}."),
