@@ -44,13 +44,4 @@ public sealed class SubjectServiceTests(ClassDatabase classDb) : IClassFixture<C
         Assert.False(byUrn.Created);
         Assert.Equal(created.Subject.Id, byUrn.Subject.Id);
     }
-
-    [Fact]
-    public async Task An_unknown_urn_is_an_error()
-    {
-        var service = Service();
-
-        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
-            await service.ResolveOrCreateAsync(SubjectTypes.Problem, "urn:bsk:problem:does-not-exist", Ct));
-    }
 }

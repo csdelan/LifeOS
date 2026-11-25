@@ -36,6 +36,18 @@ public sealed class SubjectResolverTests(ClassDatabase classDb) : IClassFixture<
         Assert.Equal(created.Id, byTitle.Id);
     }
 
+    // Code review CR203: an unknown URN is a subject not found from both ways of naming one; the
+    // resolve-or-create threw a plain fault, which /api answers 400 and /mcp as a bug, not 404.
+    [Fact]
+    public async Task An_unknown_urn_is_not_found_whether_or_not_the_call_may_create()
+    {
+        var service = Service();
+        var urn = $"urn:bsk:problem:no-such-problem-{Guid.NewGuid():N}";
+
+        await Assert.ThrowsAsync<SubjectNotFoundException>(() => service.ResolveAsync(urn, Ct));
+        await Assert.ThrowsAsync<SubjectNotFoundException>(() => service.ResolveOrCreateAsync(SubjectTypes.Problem, urn, Ct));
+    }
+
     // Code review CR43: the web names items by id, and every door hands the id straight to the
     // service, which looks it up by key rather than reading the whole item first.
     [Fact]

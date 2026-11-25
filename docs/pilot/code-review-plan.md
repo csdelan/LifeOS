@@ -740,4 +740,5 @@ built.
 - **2026-11-25** at d8eb32f: 6.6 (−0.1; 6.57 from 6.68). [Review](../agents/quality-reviews/2026-11-25.md).
   Built: CR199 (the Pilot takes today from `bsk.home_today()`, not the PC's clock, R28 in part);
   CR201 (the web squeezes a title by one rule, `normalizeTitle`, held to `Titles.Normalize` by `tests/rules/titles.json`);
-  CR202 (the web's person kinds, the first day activity pays and the hour Oura's day ends have rule cases).
+  CR202 (the web's person kinds, the first day activity pays and the hour Oura's day ends have rule cases);
+  CR203 (an unknown URN given to a resolve-or-create is a subject not found, 404, as it is to a resolve).

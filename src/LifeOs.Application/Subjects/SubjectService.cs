@@ -229,7 +229,7 @@ public sealed class SubjectService(ISubjectRepository subjects, IClock clock, Ev
         if (Urns.IsUrn(urnOrTitle))
         {
             var byUrn = await subjects.FindByUrnAsync(urnOrTitle, cancellationToken)
-                ?? throw new InvalidOperationException($"No subject found with URN '{urnOrTitle}'.");
+                ?? throw new SubjectNotFoundException(urnOrTitle);
             return new ResolvedSubject(byUrn, Created: false);
         }
 
