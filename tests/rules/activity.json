@@ -1,5 +1,5 @@
 {
-  "about": "Activity XP (activity plan \u00A73.8): ActivityRules.Default and ExerciseRules in C#, lib/activity-score.ts and lib/mock/exercise-rules.ts in the web.",
+  "about": "Activity XP (activity plan \u00A73.8): ActivityRules.Default and ExerciseRules in C#, lib/activity-score.ts and lib/mock/exercise-rules.ts in the web; and the first day activity pays and the hour Oura's day ends (ActivityRules.XpFrom, ActivityAwards.DayStartHour), which the web copies as ACTIVITY_RULES.xpFrom and DAY_START_HOUR in lib/activity-xp.ts (code review CR202).",
   "cases": [
     {
       "rule": "stepsXp",
@@ -429,6 +429,32 @@
         "counted": false,
         "reason": "A walk: it\u0027s in your steps"
       }
+    },
+    {
+      "rule": "pays",
+      "args": [
+        "2026-10-21"
+      ],
+      "out": false
+    },
+    {
+      "rule": "pays",
+      "args": [
+        "2026-10-22"
+      ],
+      "out": true
+    },
+    {
+      "rule": "pays",
+      "args": [
+        "2027-01-01"
+      ],
+      "out": true
+    },
+    {
+      "rule": "dayStartHour",
+      "args": [],
+      "out": 4
     }
   ]
 }

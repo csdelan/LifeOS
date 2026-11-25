@@ -80,6 +80,8 @@ public sealed class RuleParityTests
         ("activity", "sleepXp") => ActivityRules.Default.SleepXp(Int(a[0])),
         ("activity", "exerciseXp") => ActivityRules.Default.ExerciseXp(Long(a[0])),
         ("activity", "exerciseVerdict") => ExerciseRules.Counts(Text(a[0]), Text(a[1])),
+        ("activity", "pays") => ActivityRules.Default.Pays(DateOnly.ParseExact(Text(a[0])!, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)),
+        ("activity", "dayStartHour") => ActivityAwards.DayStartHour,
 
         ("home", "points") => HomeRules.Points(Decimal(a[0])),
         ("home", "fade") => HomeRules.Fade(Text(a[0])!, Int(a[1]), Int(a[2])),
@@ -110,6 +112,7 @@ public sealed class RuleParityTests
         }),
         ("catalogs", "personRoles") => PersonRoles.All,
         ("catalogs", "priorities") => AttributeValues.Priorities,
+        ("catalogs", "personKinds") => PersonKinds.All,
 
         ("browse", "typeOrder") => BrowseRules.TypeOrder,
         ("browse", "page") => BrowsePage(a),

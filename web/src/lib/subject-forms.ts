@@ -172,7 +172,7 @@ export const PRIORITY_OPTIONS = [
   { value: "High", label: "High" },
 ];
 
-const PERSON_KIND_OPTIONS = [
+export const PERSON_KIND_OPTIONS = [
   { value: "human", label: "Human" },
   { value: "ai", label: "AI agent" },
 ];

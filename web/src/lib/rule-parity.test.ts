@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { exerciseXp, sleepXp, stepsXp } from "@/lib/activity-score";
+import { activityPays, exerciseXp, sleepXp, stepsXp } from "@/lib/activity-score";
+import { DAY_START_HOUR } from "@/lib/activity-xp";
 import {
   caloriesPartFor,
   drinkFactorFor,
@@ -12,7 +13,7 @@ import { ENVIRONMENT, HEALTH, levelFor, totalFor } from "@/lib/mock/domain-fold"
 import { exerciseVerdict } from "@/lib/mock/exercise-rules";
 import { fade, partDrag, partValue, ratingPoints, spaceScore } from "@/lib/home-score";
 import { PERSON_ROLES, STATUS_BY_TYPE, childTypesFor, inferChildRelation, initialStatus, isTerminal } from "@/lib/production-ui-types";
-import { PRIORITY_OPTIONS } from "@/lib/subject-forms";
+import { PERSON_KIND_OPTIONS, PRIORITY_OPTIONS } from "@/lib/subject-forms";
 import type { HomePart, ReviewKind, SubjectType } from "@/lib/production-ui-types";
 import { reviewPeriod } from "@/lib/reviews";
 import { goalRefusal, habitRefusal } from "@/lib/subject-gates";
@@ -58,6 +59,9 @@ const rules: Record<string, Record<string, (...args: unknown[]) => unknown>> = {
     sleepXp: (score) => sleepXp(n(score)),
     exerciseXp: (seconds) => exerciseXp(n(seconds)),
     exerciseVerdict: (source, activity) => exerciseVerdict(source as string | null, activity as string | null),
+    // The first day activity pays, and the hour Oura's day ends, which live screens project XP by (CR202).
+    pays: (day) => activityPays(s(day)),
+    dayStartHour: () => DAY_START_HOUR,
   },
   home: {
     points: (rating) => ratingPoints(n(rating)),
@@ -124,6 +128,8 @@ const rules: Record<string, Record<string, (...args: unknown[]) => unknown>> = {
     // The roles a Person can have on an item, and a Task's priorities, as the forms offer them (CR195).
     personRoles: () => [...PERSON_ROLES],
     priorities: () => PRIORITY_OPTIONS.map((o) => o.value),
+    // The kinds a Person can be, as the form offers them (CR202).
+    personKinds: () => PERSON_KIND_OPTIONS.map((o) => o.value),
   },
   // The mock's copy of GET /api/browse (code review CR120).
   browse: {

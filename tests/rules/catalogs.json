@@ -1,5 +1,5 @@
 {
-  "about": "Lists the web keeps a copy of (code review CR73): Currencies.All in C#, CURRENCIES in the web\u0027s lib/rewards.ts, whose symbols and hints are the web\u0027s own; and MetricCatalog.All, which the live app reads from GET /api/measurements/catalog and the mock copies in lib/mock/metric-catalog.ts; PersonRoles.All, which the web copies as PERSON_ROLES in lib/production-ui-types.ts; and AttributeValues.Priorities, a Task\u0027s priorities, which the web\u0027s form offers as PRIORITY_OPTIONS in lib/subject-forms.ts (code review CR195).",
+  "about": "Lists the web keeps a copy of (code review CR73): Currencies.All in C#, CURRENCIES in the web\u0027s lib/rewards.ts, whose symbols and hints are the web\u0027s own; and MetricCatalog.All, which the live app reads from GET /api/measurements/catalog and the mock copies in lib/mock/metric-catalog.ts; PersonRoles.All, which the web copies as PERSON_ROLES in lib/production-ui-types.ts; and AttributeValues.Priorities, a Task\u0027s priorities, which the web\u0027s form offers as PRIORITY_OPTIONS in lib/subject-forms.ts (code review CR195); and PersonKinds.All, which it offers as PERSON_KIND_OPTIONS there (code review CR202).",
   "cases": [
     {
       "rule": "currencies",
@@ -361,6 +361,14 @@
         "Low",
         "Medium",
         "High"
+      ]
+    },
+    {
+      "rule": "personKinds",
+      "args": [],
+      "out": [
+        "human",
+        "ai"
       ]
     }
   ]
