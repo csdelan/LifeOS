@@ -27,8 +27,7 @@ public sealed partial class MachineClockTests
         ["LifeOs.Pilot/Controls/TaskTimerBar.cs"] = (1, "the running timer counts up on screen"),
         ["LifeOs.Pilot/Views/TasksView.cs"] = (1, "the running timer counts up on screen"),
         ["LifeOs.Pilot/Views/DashboardView.cs"] = (1, "the time the dashboard last refreshed"),
-        ["LifeOs.Pilot/Reader/SubjectReader.cs"] = (1, "the Pilot's today is the PC's (R28)"),
-        ["LifeOs.Pilot/Shell/Ui.cs"] = (1, "the Pilot's today is the PC's (R28)"),
+        ["LifeOs.Pilot/Shell/Ui.cs"] = (1, "Ui.PcToday, a prompt's starting value only; the Pilot's today is the database's (CR199)"),
     };
 
     [Fact]
@@ -59,6 +58,26 @@ public sealed partial class MachineClockTests
         Assert.Empty(MachineClock().Matches("clock.UtcNow; calendar.TodayAsync(); DateTime.Nowhere"));
         Assert.Empty(MachineClock().Matches(Code("// DateTime.Now in a comment\n/// <c>DateTime.Today</c>")));
         Assert.Contains(Sources(), f => f.Path == "LifeOs.Application/Subjects/StatusService.cs");
+    }
+
+    /// <summary>
+    /// Code review CR199 (R28): the Pilot passed the PC's date to <c>bsk adhere --on</c>, so on a PC
+    /// east of Pacific a check-off went to the wrong day of an append-only log. Its today is now the
+    /// database's (<c>SubjectReader.GetHomeToday</c>); the PC's date, <c>Ui.PcToday</c>, may only
+    /// start a prompt Chris confirms, in the files listed here.
+    /// </summary>
+    [Fact]
+    public void The_Pilot_uses_the_PCs_date_only_to_start_a_prompt()
+    {
+        string[] prompts = ["LifeOs.Pilot/Controls/DetailPane.cs"];
+        var found = Sources()
+            .Where(f => f.Path.StartsWith("LifeOs.Pilot/", StringComparison.Ordinal) && f.Path != "LifeOs.Pilot/Shell/Ui.cs")
+            .Where(f => Code(f.Text).Contains("Ui.PcToday", StringComparison.Ordinal))
+            .Select(f => f.Path)
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+
+        Assert.Equal(prompts, found);
     }
 
     // The machine's clock: DateTime.Now, Today and UtcNow, DateTimeOffset.Now and UtcNow, and its zone.

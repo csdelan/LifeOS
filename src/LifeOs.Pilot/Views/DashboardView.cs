@@ -102,7 +102,7 @@ internal sealed class DashboardView : UserControl, IPilotView
 
     private void AddAppointments()
     {
-        var today = Ui.TodayIso;
+        var today = _reader.GetHomeToday().ToString("yyyy-MM-dd");
         var items = _reader.GetAppointments(onIso: today).Where(a => !a.IsSeries).ToList();
         var panel = Section("Today's Appointments");
         if (items.Count == 0)
@@ -125,7 +125,7 @@ internal sealed class DashboardView : UserControl, IPilotView
 
     private void AddHabits()
     {
-        var today = Ui.Today;
+        var today = _reader.GetHomeToday();
         var items = _reader.GetHabitOccurrences(on: today);
         var panel = Section("Today's Habits");
         if (items.Count == 0)
@@ -172,7 +172,7 @@ internal sealed class DashboardView : UserControl, IPilotView
 
     private void AddTasks()
     {
-        var today = Ui.Today;
+        var today = _reader.GetHomeToday();
         var tasks = _reader.GetSubjects(PilotVocab.Task)
             .Where(t => PilotVocab.IsActiveWorkStatus(PilotVocab.Task, t.Status))
             .ToList();

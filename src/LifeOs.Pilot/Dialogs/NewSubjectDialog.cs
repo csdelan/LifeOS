@@ -576,7 +576,7 @@ public sealed class NewSubjectDialog : Form
                 break;
             case PilotVocab.Problem:
                 Yield("description", _description.Text);
-                Yield("date_identified", _identified.IsoDate ?? Ui.TodayIso);
+                Yield("date_identified", _identified.IsoDate ?? _reader.GetHomeToday().ToString("yyyy-MM-dd"));
                 Yield("impact", _impact.Text);
                 break;
             case PilotVocab.Decision:

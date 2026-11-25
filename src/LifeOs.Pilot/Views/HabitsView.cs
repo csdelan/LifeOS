@@ -186,12 +186,13 @@ internal sealed class HabitsView : UserControl, IPilotView
             return;
         }
 
-        var on = _occurrences.CurrentRow?.DataBoundItem is HabitOccurrenceRow occ
-            ? occ.OccurrenceDate.ToString("yyyy-MM-dd")
-            : Ui.TodayIso;
+        // With no occurrence picked, bsk writes the home zone's today, not the PC's (R28).
+        string[] on = _occurrences.CurrentRow?.DataBoundItem is HabitOccurrenceRow occ
+            ? ["--on", occ.OccurrenceDate.ToString("yyyy-MM-dd")]
+            : [];
         Ui.RunWrite(this, _bsk, "Adhere failed", bsk =>
         {
-            bsk.Run("adhere", habit.Urn, result, "--on", on);
+            bsk.Run(["adhere", habit.Urn, result, .. on]);
             ShowHabit(habit);
             Reload();
             SelectSubject(habit.Id);

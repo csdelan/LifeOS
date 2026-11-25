@@ -15,7 +15,7 @@ namespace LifeOs.Tests;
 /// detail, and Flag to Inbox offered to re-open an item it wrongly thought was Completed. The view
 /// now reads the live fold, and the Pilot no longer runs a rebuild after its own writes.
 /// </summary>
-public sealed class PilotReaderTests(ClassDatabase classDb) : IClassFixture<ClassDatabase>
+public sealed class PilotReaderTests(PostgresFixture postgres, ClassDatabase classDb) : IClassFixture<ClassDatabase>
 {
     private CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -63,5 +63,23 @@ public sealed class PilotReaderTests(ClassDatabase classDb) : IClassFixture<Clas
         var timer = pilot.GetTimer(timed.Id);
         Assert.Equal((timed.Id, "running"), (timer?.SubjectId, timer?.State));
         Assert.Null(pilot.GetTimer(untimed.Id));
+    }
+
+    /// <summary>
+    /// Code review CR199 (R28): the Pilot's today is the home zone's, read from the database, so a
+    /// check-off it writes lands on the home day whatever zone the PC is in. A home zone 14 hours
+    /// ahead of UTC is a different day from the PC's for most of every day.
+    /// </summary>
+    [Fact]
+    public async Task The_Pilots_today_is_the_home_zones_not_the_PCs()
+    {
+        await using var db = await DomainTestDatabase.CreateAsync(postgres, Ct, zone: "Pacific/Kiritimati");
+        var pilot = new PilotSubjectReader(BskReader.ConnectionStringFrom(db.ConnectionString));
+
+        var before = await db.TodayAsync();
+        var today = pilot.GetHomeToday();
+        var after = await db.TodayAsync();
+
+        Assert.True(today == before || today == after, $"the Pilot read {today}; the home day is {before}");
     }
 }

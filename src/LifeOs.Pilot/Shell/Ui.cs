@@ -244,9 +244,11 @@ internal static class Ui
         return DateOnly.TryParse(text.Trim(), out date);
     }
 
-    public static DateOnly Today => DateOnly.FromDateTime(DateTime.Now);
-
-    public static string TodayIso => Today.ToString("yyyy-MM-dd");
+    /// <summary>
+    /// The PC's date, only as a prompt's starting value that Chris confirms or changes. A day the
+    /// Pilot writes or filters by is the home zone's, from <c>SubjectReader.GetHomeToday</c> (R28).
+    /// </summary>
+    public static DateOnly PcToday => DateOnly.FromDateTime(DateTime.Now);
 
     /// <summary>
     /// NAV-1 dirty-nav prompt. Returns true when navigation may proceed.

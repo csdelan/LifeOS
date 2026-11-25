@@ -17,6 +17,18 @@ public sealed class SubjectReader(string connectionString)
         return connection;
     }
 
+    /// <summary>
+    /// Today in Chris's home zone, as the database counts it (<c>bsk.home_today()</c>): the day a
+    /// check-off or a new item's date is written on, whatever zone the PC is in (code review R28).
+    /// </summary>
+    public DateOnly GetHomeToday()
+    {
+        using var db = Open();
+        var today = db.ExecuteScalar<string>("SELECT bsk.home_today()::text")
+            ?? throw new InvalidOperationException("bsk.home_today() answered nothing.");
+        return DateOnly.ParseExact(today, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+    }
+
     /// <summary>Subject types with counts — the Browse tree. Archived items are excluded by default (D9).</summary>
     public IReadOnlyList<TypeCount> GetTypeCounts(bool includeArchived = false)
     {
@@ -334,7 +346,7 @@ public sealed class SubjectReader(string connectionString)
     /// <summary>Long-term Goals: target_date more than ~2 years out (GEN-16).</summary>
     public IReadOnlyList<SubjectListItem> GetLongTermGoals(bool includeInactive = false)
     {
-        var horizon = DateOnly.FromDateTime(DateTime.Now).AddYears(2).ToString("yyyy-MM-dd");
+        var horizon = GetHomeToday().AddYears(2).ToString("yyyy-MM-dd");
         var goals = QuerySubjects("Goal", includeArchived: includeInactive);
         return goals
             .Where(g =>

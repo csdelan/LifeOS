@@ -125,7 +125,7 @@ internal sealed class TasksView : UserControl, IPilotView
         {
             LoadAreas();
             var keep = _grid.CurrentRow?.DataBoundItem is TaskRow row ? row.Id : _pendingSelect;
-            var today = Ui.Today;
+            var today = _reader.GetHomeToday();
             var tasks = _reader.GetSubjects(PilotVocab.Task, _archived.Checked);
             IEnumerable<SubjectListItem> filtered = tasks;
 

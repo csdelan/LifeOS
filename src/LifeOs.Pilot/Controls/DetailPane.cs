@@ -417,7 +417,7 @@ internal sealed class DetailPane : UserControl
             return;
         }
 
-        var through = DatePrompt.Show(this, "Materialize occurrences", "Create occurrences through:", Ui.Today.AddMonths(3));
+        var through = DatePrompt.Show(this, "Materialize occurrences", "Create occurrences through:", Ui.PcToday.AddMonths(3));
         if (through is null)
         {
             return;
