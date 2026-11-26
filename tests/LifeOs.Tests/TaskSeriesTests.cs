@@ -13,14 +13,15 @@ namespace LifeOs.Tests;
 /// TASKS-3 / D16 (migration 0042, recurring-tasks plan RT2): repeating Tasks. A series is a
 /// Task carrying a pattern; each repetition is an ordinary Task for one date.
 /// <para>
-/// The database is shared and a settle looks at every series, so the timelines run on a
-/// <see cref="TestClock"/> set weeks ahead of today, each series pays nothing (no ledger entries
-/// dated in the future), and each test leaves its series either stopped or with its latest
-/// repetition open, so a settle elsewhere has nothing to make for it. The tests that pay run
-/// on today's clock, since nothing earned before the wallet opened pays.
+/// The database is shared, so the timelines run on a <see cref="TestClock"/> set weeks ahead of
+/// today and each series pays nothing (no ledger entries dated in the future). The tests that pay
+/// run on today's clock, since nothing earned before the wallet opened pays. The one test that
+/// settles every series takes a database of its own (code review CR208): on the shared one it made
+/// today's repetitions for every other test's series, by the real clock, so what those tests found
+/// depended on the order they ran in.
 /// </para>
 /// </summary>
-public sealed class TaskSeriesTests(ClassDatabase classDb) : IClassFixture<ClassDatabase>
+public sealed class TaskSeriesTests(PostgresFixture postgres, ClassDatabase classDb) : IClassFixture<ClassDatabase>
 {
     private CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -35,11 +36,11 @@ public sealed class TaskSeriesTests(ClassDatabase classDb) : IClassFixture<Class
         RenameService Rename, RelationService Relations, BountyService Bounties, TimerService Timers,
         TaskSeriesService Series, ITaskSeriesRepository Store);
 
-    private Kernel Build(DateOnly? on = null, bool realClock = false)
+    private Kernel Build(DateOnly? on = null, bool realClock = false, DomainTestDatabase? own = null)
     {
         var clock = TestClock.Ticking();
         clock.On(on ?? Monday);
-        var services = classDb.Services();
+        var services = own?.Services() ?? classDb.Services();
         if (!realClock)
         {
             services.AddSingleton<IClock>(clock);
@@ -650,23 +651,26 @@ public sealed class TaskSeriesTests(ClassDatabase classDb) : IClassFixture<Class
     [Fact]
     public async Task Settle_catches_up_every_series_owed_by_today()
     {
+        // A settle looks at every series there is, so this one has a database to itself.
+        await using var own = await DomainTestDatabase.CreateAsync(postgres, Ct, classDb.Zone);
+
         // Today where the kernel counts days, the home zone: in a US evening that's a day behind
         // UTC's date.
-        var now = Build(realClock: true);
+        var now = Build(realClock: true, own: own);
+        await using var nowProvider = now.Provider;
         var today = await now.Provider.GetRequiredService<IHomeCalendar>().DateAtAsync(DateTimeOffset.UtcNow, Ct);
 
         // Set up ten days ago, and nothing has run since.
-        var past = Build(today.AddDays(-10));
+        var past = Build(today.AddDays(-10), own: own);
+        await using var pastProvider = past.Provider;
         var (series, _) = await SeriesAsync(past, "Check mail", Recurrence.Daily(), today.AddDays(-10));
 
         var result = await now.Series.SettleAsync(Ct);
-        Assert.True(result.Series >= 1);
+        Assert.Equal(1, result.Series);
         var mine = await RepetitionsAsync(now, series);
         Assert.Equal(11, mine.Count);
         Assert.Equal(today, mine[^1].Occurrence);
-        Assert.Superset(mine.Skip(1).Select(r => r.Id).ToHashSet(), result.Made.Select(m => m.Id).ToHashSet());
-
-        await now.Status.ChangeStatusAsync(series.Urn, "Cancelled", Ct);
+        Assert.Equal(mine.Skip(1).Select(r => r.Id).ToHashSet(), result.Made.Select(m => m.Id).ToHashSet());
     }
 
     [Fact]
