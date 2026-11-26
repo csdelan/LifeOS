@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { FlameIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DetailSection } from "@/components/primitives/detail-section";
+import { ReadFailed } from "@/components/primitives/read-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -37,7 +38,12 @@ export function StreakGrid({
   const today = useHomeToday();
   const [month, setMonth] = useState(startOfMonth(today));
   const dim = daysInMonth(month);
-  const { data: occurrences } = useOccurrences(habitId, month, addDays(month, dim - 1));
+  const read = useOccurrences(habitId, month, addDays(month, dim - 1));
+  const occurrences = read.data;
+  // A day is recorded over what the month's read says it holds: until that read is in, or when it
+  // failed, every day looked "not due" with no note, and a correction made then wrote the day
+  // without the note it had (code review CR205, R24). So the days only show until it's read.
+  const record = occurrences ? onRecord : undefined;
   const byDate = useMemo(() => {
     const map = new Map<string, HabitOccurrenceRow>();
     for (const o of occurrences ?? []) map.set(o.occurrenceDate, o);
@@ -74,27 +80,30 @@ export function StreakGrid({
         <Legend className={HABIT_STATE_SURFACE.partial} label="Partial" />
         <Legend className={HABIT_STATE_SURFACE.not_followed} label="Not followed" />
       </div>
-      <div className="grid grid-cols-7 gap-1">
-        {WEEK.map((d) => (
-          <div key={d} className="text-center text-[0.625rem] text-muted-foreground">
-            {d}
-          </div>
-        ))}
-        {cells.map((iso, i) =>
-          iso ? (
-            <DayCell
-              key={iso}
-              iso={iso}
-              today={today}
-              row={byDate.get(iso)}
-              allowsPartial={allowsPartial}
-              onRecord={onRecord}
-            />
-          ) : (
-            <div key={`e-${i}`} />
-          ),
-        )}
-      </div>
+      <ReadFailed read={read} what="This month's days" />
+      {read.isError ? null : (
+        <div className="grid grid-cols-7 gap-1">
+          {WEEK.map((d) => (
+            <div key={d} className="text-center text-[0.625rem] text-muted-foreground">
+              {d}
+            </div>
+          ))}
+          {cells.map((iso, i) =>
+            iso ? (
+              <DayCell
+                key={iso}
+                iso={iso}
+                today={today}
+                row={byDate.get(iso)}
+                allowsPartial={allowsPartial}
+                onRecord={record}
+              />
+            ) : (
+              <div key={`e-${i}`} />
+            ),
+          )}
+        </div>
+      )}
     </DetailSection>
   );
 }

@@ -8,17 +8,26 @@
  */
 import { describe, expect, it } from "vitest";
 
-// The detail's own files, and the timer's, whose panel the detail shows (code review CR160).
-const sources = import.meta.glob<string>(["./*.tsx", "!./*.test.tsx", "../timer/*.tsx", "!../timer/*.test.tsx"], {
-  query: "?raw",
-  import: "default",
-  eager: true,
-});
+// The detail's own files, and the timer's and the habits', whose panels the detail shows (code
+// review CR160, CR205: the streak grid showed a failed month as days "not due", and recorded over it).
+const sources = import.meta.glob<string>(
+  [
+    "./*.tsx",
+    "!./*.test.tsx",
+    "../timer/*.tsx",
+    "!../timer/*.test.tsx",
+    "../habits/*.tsx",
+    "!../habits/*.test.tsx",
+  ],
+  { query: "?raw", import: "default", eager: true },
+);
 
 /** Files that read and needn't say a failure, with why. */
 const exempt: Record<string, string> = {
   "../timer/running-timer.tsx":
     "The shell's running-timer chip, shown only while a timer runs; the Task's own timer panel says a failed read.",
+  "../habits/establish-dialog.tsx":
+    "Its read only adds what establishing pays to the question; without it the sentence leaves the amount out.",
 };
 
 /** The read hooks a file imports from `@/lib/queries` (the write seam isn't a read). */
@@ -32,6 +41,8 @@ function readHooks(source: string): string[] {
 describe("the item detail's reads (code review CR131)", () => {
   it("finds the detail's files", () => {
     expect(Object.keys(sources).length).toBeGreaterThan(5);
+    expect(Object.keys(sources)).toContain("../habits/streak-grid.tsx");
+    for (const file of Object.keys(exempt)) expect(sources[file], file).toBeDefined();
   });
 
   it("say when a read failed, never show it as empty", () => {

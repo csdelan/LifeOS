@@ -4,10 +4,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { StreakGrid } from "@/components/habits/streak-grid";
 import type { HabitOccurrenceRow } from "@/lib/production-ui-types";
 
-const read = vi.hoisted(() => ({ rows: undefined as unknown }));
+const read = vi.hoisted(() => ({ rows: undefined as unknown, failed: false, refetch: () => undefined }));
 
 vi.mock("@/lib/queries", () => ({
-  useOccurrences: () => ({ data: read.rows }),
+  useOccurrences: () => ({ data: read.rows, isError: read.failed, refetch: read.refetch }),
 }));
 vi.mock("@/lib/home-day", () => ({ useHomeToday: () => "2026-11-20" }));
 
@@ -26,6 +26,26 @@ const grid = (onRecord: (date: string, state: string, note?: string) => void) =>
 describe("a habit day's note", () => {
   beforeEach(() => {
     read.rows = undefined;
+    read.failed = false;
+  });
+
+  // Code review CR205 (R24): a month whose read failed, or isn't in yet, showed every day as
+  // "not due" with a Followed button, and recording one wrote the day without the note it had.
+  it("can't be dropped by recording a day whose month failed to read", () => {
+    read.failed = true;
+    render(grid(vi.fn()));
+
+    expect(screen.getByRole("alert")).toHaveTextContent("This month's days failed to load.");
+    // Only the month's Prev and Next and the Retry: no day to record, and none shown as "not due".
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Prev", "Next", "Retry"]);
+    expect(screen.queryByRole("img")).toBeNull();
+  });
+
+  it("offers no recording until the month has read", () => {
+    render(grid(vi.fn()));
+
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Prev", "Next"]);
+    expect(screen.getAllByRole("img")).toHaveLength(30);
   });
 
   it("is kept when the day is corrected after its month has read", async () => {
