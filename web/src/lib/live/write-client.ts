@@ -32,11 +32,16 @@ import type {
 import { normalizeCover } from "@/lib/cover";
 import { extensionForMime } from "@/lib/artifacts";
 
-/** A cover set or moved, its cover normalized; a download count that failed is said, not hidden. */
-function coverResult(result: CoverResult): CoverResult {
+/**
+ * A cover set or moved, its cover normalized; a download count that failed is said, not hidden.
+ * The write has landed by the time this runs, so it never throws (code review CR113, CR206): an
+ * answer whose cover can't be shown is passed on as it came, and the reads the write refreshes
+ * decide what the page shows. Thrown here, it read as a failed write, and a retry appended a
+ * second cover event to the log.
+ */
+export function coverResult(result: CoverResult): CoverResult {
   const cover = normalizeCover(result.cover);
-  if (!cover) throw new Error("The server's answer had no cover in it.");
-  return { ...result, cover };
+  return cover ? { ...result, cover } : result;
 }
 
 export function createLiveWriteClient(): LifeOsWriteClient {

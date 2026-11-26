@@ -87,6 +87,21 @@ describe("the live seam (code review CR82)", () => {
     expect(byHand).toEqual([]);
   });
 
+  // Code review CR206: a live write has landed once unwrap answers, so nothing after it throws.
+  // The cover writes threw on an answer whose cover they couldn't show, which read as a failed
+  // write and invited a retry that appended a second event. unwrap's own throw is a refusal or a
+  // failure of the request, before anything landed.
+  it("throws nothing of its own in a live write client: unwrap has the only throw", () => {
+    const clients = Object.entries(sources).filter(
+      ([path]) => path === "/src/lib/live/write-client.ts" || /^\/src\/lib\/features\/[^/]+\/writes\.ts$/.test(path),
+    );
+    expect(clients.length).toBeGreaterThan(3);
+    const thrown = clients.flatMap(([path, text]) =>
+      [...text.matchAll(/\bthrow\b/g)].map((m) => `${path}:${lineOf(text, m.index)}`),
+    );
+    expect(thrown).toEqual([]);
+  });
+
   it("has no TODO(api) note for an endpoint the live seam already calls (CR148)", () => {
     const called = new Set(
       Object.values(sources).flatMap((text) =>

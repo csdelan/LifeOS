@@ -745,3 +745,4 @@ built.
   CR204 (the cast scan follows a JSON value a CTE names to its cast; `v_inbox`, `v_inbox_resolved` and `v_task_timer` are listed with their CHECKs).
 - **2026-11-26** at 28df3d7: 6.6 (+0.1; 6.63 from 6.57). [Review](../agents/quality-reviews/2026-11-26.md).
   Built: CR205 (a habit's streak grid says a failed month read and records no day until the month is read, R24 in part);
+  CR206 (a cover write that landed never throws, and no live write client throws after `unwrap`);
