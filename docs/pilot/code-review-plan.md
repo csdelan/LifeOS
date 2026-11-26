@@ -749,3 +749,5 @@ built.
   CR207 (every `VALUES` list of numbers a view or function copies is found and compared with its C# list; the streak milestones in `v_reward_trigger` are the one);
   CR208 (the test that settles every repeating Task takes a database of its own, R29 in part);
   CR209 (`MachineClockTests` counts a conversion to the machine's zone, `ToLocalTime()` and its kin; `bsk oura`'s and the ledger's stamps are listed);
+  CR210 (the Pilot's timer states and the check-off and timer words its buttons send are compared with the kernel's, R30 in part).
+  The review's "Not fixed tonight" says why each of the rest waits, first of all the Pilot never checking that its reader and its writer name one database.

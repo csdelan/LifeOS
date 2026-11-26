@@ -95,6 +95,45 @@ public sealed class PilotVocabDriftTests
             LifeOs.Pilot.Shell.PilotVocab.CreatableTypes.Distinct(StringComparer.Ordinal).Count());
     }
 
+    /// <summary>
+    /// Code review CR210: the words the Pilot copies outside <c>PilotVocab.cs</c>. Its timer bar
+    /// compares a timer's state with three constants of its own (<c>TimerFormat</c>), and its
+    /// habit and timer buttons pass a result or an action to <c>bsk</c> as a literal. A state the
+    /// kernel renamed would leave the bar showing a running timer as stopped, and a renamed result
+    /// would make every check-off a refusal, with nothing failing here.
+    /// </summary>
+    [Fact]
+    public void Pilot_timer_states_and_the_words_its_buttons_send_are_the_kernels()
+    {
+        var timerFormat = File.ReadAllText(PilotPath("Shell", "TimerFormat.cs"));
+        var states = Regex.Matches(timerFormat, @"public const string (\w+) = ""(\w+)"";")
+            .ToDictionary(m => m.Groups[1].Value, m => m.Groups[2].Value, StringComparer.Ordinal);
+        var kernelStates = typeof(TimerStates).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
+            .Where(f => f.IsLiteral)
+            .ToDictionary(f => f.Name, f => (string)f.GetRawConstantValue()!, StringComparer.Ordinal);
+        Assert.Equal(kernelStates.OrderBy(p => p.Key, StringComparer.Ordinal), states.OrderBy(p => p.Key, StringComparer.Ordinal));
+
+        var results = Sent(@"\bAdhere(?:Button)?\((?:\w+, )?""(\w+)""\)", "Views/DashboardView.cs", "Views/HabitsView.cs");
+        Assert.Equal(6, results.Count);
+        Assert.Equal(AdherenceResults.All.Order(StringComparer.Ordinal), results.Distinct().Order(StringComparer.Ordinal));
+
+        // `complete` is bsk timer's own verb (stop and mark Completed), not a timer action.
+        var actions = Sent(@"\bRun\(""(\w+)""\)", "Controls/TaskTimerBar.cs", "Controls/RunningTimerIndicator.cs");
+        Assert.Equal(7, actions.Count);
+        Assert.Equal(
+            TimerActions.All.Append("complete").Order(StringComparer.Ordinal),
+            actions.Distinct().Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>The literal each call matching <paramref name="call"/> passes, in the Pilot files named.</summary>
+    private static List<string> Sent(string call, params string[] files)
+        => files
+            .SelectMany(f => Regex.Matches(File.ReadAllText(PilotPath(f.Split('/'))), call).Select(m => m.Groups[1].Value))
+            .ToList();
+
+    private static string PilotPath(params string[] parts)
+        => Path.Combine([Path.GetDirectoryName(Path.GetDirectoryName(PilotVocabPath()))!, .. parts]);
+
     private static Dictionary<string, string[]> ParsePilotStatusByType()
     {
         var source = File.ReadAllText(PilotVocabPath());
