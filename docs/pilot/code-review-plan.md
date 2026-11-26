@@ -743,3 +743,4 @@ built.
   CR202 (the web's person kinds, the first day activity pays and the hour Oura's day ends have rule cases);
   CR203 (an unknown URN given to a resolve-or-create is a subject not found, 404, as it is to a resolve);
   CR204 (the cast scan follows a JSON value a CTE names to its cast; `v_inbox`, `v_inbox_resolved` and `v_task_timer` are listed with their CHECKs).
+- **2026-11-26** at 28df3d7: 6.6 (+0.1; 6.63 from 6.57). [Review](../agents/quality-reviews/2026-11-26.md).
