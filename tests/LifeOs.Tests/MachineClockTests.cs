@@ -11,6 +11,9 @@ namespace LifeOs.Tests;
 /// PC's day, or the real clock's, with every test green. This scans every C# file under
 /// <c>src/</c> for the machine's clock and zone. The files that read one are listed with how many
 /// times and why; a new one fails, and so does a listed file that reads it more often or less.
+/// A conversion to the machine's zone (<c>ToLocalTime()</c>, <c>LocalDateTime</c>,
+/// <c>DateTimeKind.Local</c>) counts too (code review CR209): it names no clock, so the scan
+/// missed it, and the same call in the kernel or the API would have dated a day by the server's zone.
 /// </summary>
 public sealed partial class MachineClockTests
 {
@@ -22,6 +25,8 @@ public sealed partial class MachineClockTests
         ["LifeOs.Cli/Commands/DomainsSimulateCommand.cs"] = (2, "the simulator plays made-up days from the PC's today and writes nothing"),
         ["LifeOs.Cli/Commands/FoodCommand.cs"] = (2, "--at refuses a time in the future, and a running fast prints its time so far; the parser is to move to IClock (P3)"),
         ["LifeOs.Cli/Commands/LedgerCommand.cs"] = (5, "bsk ledger reads days in the machine's zone unless --tz says (nightly review 2026-11-24, CLI #9)"),
+        ["LifeOs.Cli/Commands/OuraCommand.cs"] = (1, "bsk oura prints a workout's clock time in the terminal's zone, not the home zone; display only (nightly review 2026-11-26, CLI #8)"),
+        ["LifeOs.Cli/Commands/RewardOutput.cs"] = (1, "a ledger line's stamp prints in the terminal's zone, as bsk ledger's days do; display only (nightly review 2026-11-26, CLI #8)"),
         ["LifeOs.Pilot/Controls/DateField.cs"] = (3, "a date box's starting value on the PC's clock; what it writes is the typed date"),
         ["LifeOs.Pilot/Controls/RunningTimerIndicator.cs"] = (1, "the running timer counts up on screen"),
         ["LifeOs.Pilot/Controls/TaskTimerBar.cs"] = (1, "the running timer counts up on screen"),
@@ -55,7 +60,10 @@ public sealed partial class MachineClockTests
     {
         Assert.Equal(5, MachineClock().Matches(
             "DateTime.Now; DateTime.Today; DateTimeOffset.Now; DateTime.UtcNow; TimeZoneInfo.Local.Id").Count);
-        Assert.Empty(MachineClock().Matches("clock.UtcNow; calendar.TodayAsync(); DateTime.Nowhere"));
+        // Code review CR209: the ways to the machine's zone that name no clock.
+        Assert.Equal(4, MachineClock().Matches(
+            "at.ToLocalTime(); at.LocalDateTime; DateTimeKind.Local; TimeZoneInfo.ConvertTime(at, TimeZoneInfo.Local)").Count);
+        Assert.Empty(MachineClock().Matches("clock.UtcNow; calendar.TodayAsync(); DateTime.Nowhere; x.ToLocalTimeline(); x.LocalDateTimes"));
         Assert.Empty(MachineClock().Matches(Code("// DateTime.Now in a comment\n/// <c>DateTime.Today</c>")));
         Assert.Contains(Sources(), f => f.Path == "LifeOs.Application/Subjects/StatusService.cs");
     }
@@ -80,8 +88,9 @@ public sealed partial class MachineClockTests
         Assert.Equal(prompts, found);
     }
 
-    // The machine's clock: DateTime.Now, Today and UtcNow, DateTimeOffset.Now and UtcNow, and its zone.
-    [GeneratedRegex(@"\b(?:DateTime\.(?:Now|Today|UtcNow)|DateTimeOffset\.(?:Now|UtcNow)|TimeZoneInfo\.Local)\b")]
+    // The machine's clock: DateTime.Now, Today and UtcNow, DateTimeOffset.Now and UtcNow, and its zone,
+    // by name (TimeZoneInfo.Local, DateTimeKind.Local) or by a conversion to it (ToLocalTime, LocalDateTime).
+    [GeneratedRegex(@"\b(?:DateTime\.(?:Now|Today|UtcNow)|DateTimeOffset\.(?:Now|UtcNow)|TimeZoneInfo\.Local|DateTimeKind\.Local)\b|\.(?:ToLocalTime\(|LocalDateTime\b)")]
     private static partial Regex MachineClock();
 
     /// <summary>The source without its comment lines, so a comment can name what it doesn't use.</summary>

@@ -748,3 +748,4 @@ built.
   CR206 (a cover write that landed never throws, and no live write client throws after `unwrap`);
   CR207 (every `VALUES` list of numbers a view or function copies is found and compared with its C# list; the streak milestones in `v_reward_trigger` are the one);
   CR208 (the test that settles every repeating Task takes a database of its own, R29 in part);
+  CR209 (`MachineClockTests` counts a conversion to the machine's zone, `ToLocalTime()` and its kin; `bsk oura`'s and the ledger's stamps are listed);
