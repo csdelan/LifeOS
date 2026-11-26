@@ -746,3 +746,4 @@ built.
 - **2026-11-26** at 28df3d7: 6.6 (+0.1; 6.63 from 6.57). [Review](../agents/quality-reviews/2026-11-26.md).
   Built: CR205 (a habit's streak grid says a failed month read and records no day until the month is read, R24 in part);
   CR206 (a cover write that landed never throws, and no live write client throws after `unwrap`);
+  CR207 (every `VALUES` list of numbers a view or function copies is found and compared with its C# list; the streak milestones in `v_reward_trigger` are the one);

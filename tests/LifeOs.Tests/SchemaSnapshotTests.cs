@@ -132,6 +132,58 @@ public sealed partial class SchemaSnapshotTests(PostgresFixture postgres)
     [GeneratedRegex(@"(?<expr>\(?[a-z_]+(?:\.[a-z_]+)?(?: ->> '[a-z_]+'::text\))?) = ANY \(ARRAY\[(?<values>[^\]]*)\]\)")]
     private static partial Regex ListCopy();
 
+    /// <summary>
+    /// The lists of numbers a view or function copies from C# as a <c>VALUES</c> list (code review
+    /// CR207), which the scan above doesn't read: <c>v_reward_trigger</c> crosses each habit's best
+    /// run with <c>(VALUES (7), (30), (100))</c> to find the streak bounties it has reached. A
+    /// milestone added to <see cref="BountyTriggers.StreakMilestones"/> would be offered as a bounty
+    /// line and never be a trigger, so never paid, and only <c>streak_7</c> is ever earned in a test.
+    /// Every such list in the catalog must be here with the C# list it copies.
+    /// </summary>
+    private static readonly Dictionary<string, IReadOnlyList<int>> NumberCopies = new(StringComparer.Ordinal)
+    {
+        ["bsk.v_reward_trigger"] = BountyTriggers.StreakMilestones,
+    };
+
+    [Fact]
+    public async Task Every_list_of_numbers_the_schema_copies_from_the_kernel_matches_it()
+    {
+        await using var connection = new NpgsqlConnection(postgres.ConnectionString);
+        await connection.OpenAsync(Ct);
+        var definitions = (await connection.QueryAsync<(string Object, string Text)>(new CommandDefinition(
+            """
+            SELECT schemaname || '.' || viewname AS object, pg_get_viewdef((schemaname || '.' || viewname)::regclass, true) AS text
+            FROM pg_views WHERE schemaname LIKE 'bsk%'
+            UNION ALL
+            SELECT n.nspname || '.' || p.proname, pg_get_functiondef(p.oid)
+            FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+            WHERE p.prokind IN ('f', 'p') AND n.nspname LIKE 'bsk%'
+              AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e');
+            """,
+            cancellationToken: Ct))).AsList();
+
+        var found = definitions
+            .SelectMany(d => NumberList().Matches(d.Text).Select(m => (
+                d.Object,
+                Values: Regex.Matches(m.Groups["values"].Value, @"\d+").Select(n => int.Parse(n.Value, System.Globalization.CultureInfo.InvariantCulture)).ToList())))
+            .ToList();
+
+        var unlisted = found.Select(f => f.Object).Distinct().Except(NumberCopies.Keys, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
+        Assert.True(unlisted.Count == 0, "A list of numbers the schema copies isn't compared with the kernel; add it to NumberCopies: " + string.Join("; ", unlisted));
+        var gone = NumberCopies.Keys.Except(found.Select(f => f.Object), StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
+        Assert.True(gone.Count == 0, "No longer copies a list of numbers; take its case out of NumberCopies: " + string.Join("; ", gone));
+        Assert.All(found, f => Assert.Equal(NumberCopies[f.Object], f.Values));
+
+        // The regex reads a list of two numbers or more, however Postgres spaces it, and not one row of several columns.
+        Assert.Equal("(7), (30), (100)", NumberList().Match("CROSS JOIN ( VALUES (7), (30), (100)) n(n)").Groups["values"].Value);
+        Assert.Matches(NumberList(), "(VALUES (7),(30))");
+        Assert.DoesNotMatch(NumberList(), "VALUES (7, 30)");
+        Assert.DoesNotMatch(NumberList(), "VALUES ('a'::text), ('b'::text)");
+    }
+
+    [GeneratedRegex(@"VALUES\s*(?<values>\(\d+\)(?:\s*,\s*\(\d+\))+)")]
+    private static partial Regex NumberList();
+
     // The lists the doors read hold every constant once, so a new type or kind reaches them all
     // (code review CR41).
     [Fact]
