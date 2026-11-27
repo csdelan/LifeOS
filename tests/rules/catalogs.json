@@ -1,5 +1,5 @@
 {
-  "about": "Lists the web keeps a copy of (code review CR73): Currencies.All in C#, CURRENCIES in the web\u0027s lib/rewards.ts, whose symbols and hints are the web\u0027s own; and MetricCatalog.All, which the live app reads from GET /api/measurements/catalog and the mock copies in lib/mock/metric-catalog.ts; PersonRoles.All, which the web copies as PERSON_ROLES in lib/production-ui-types.ts; and AttributeValues.Priorities, a Task\u0027s priorities, which the web\u0027s form offers as PRIORITY_OPTIONS in lib/subject-forms.ts (code review CR195); and PersonKinds.All, which it offers as PERSON_KIND_OPTIONS there (code review CR202).",
+  "about": "Lists the web keeps a copy of (code review CR73): Currencies.All in C#, CURRENCIES in the web\u0027s lib/rewards.ts, whose symbols and hints are the web\u0027s own; and MetricCatalog.All, which the live app reads from GET /api/measurements/catalog and the mock copies in lib/mock/metric-catalog.ts; PersonRoles.All, which the web copies as PERSON_ROLES in lib/production-ui-types.ts; and AttributeValues.Priorities, a Task\u0027s priorities, which the web\u0027s form offers as PRIORITY_OPTIONS in lib/subject-forms.ts (code review CR195); and PersonKinds.All, which it offers as PERSON_KIND_OPTIONS there (code review CR202); and AgentItemWrites.FieldTypes, the fields an agent may set on each type, which names only fields that type\u0027s form has in lib/subject-forms.ts (code review CR217).",
   "cases": [
     {
       "rule": "currencies",
@@ -370,6 +370,310 @@
         "human",
         "ai"
       ]
+    },
+    {
+      "rule": "agentField",
+      "args": [
+        "description",
+        "Goal"
+      ],
+      "out": true
+    },
+    {
+      "rule": "agentField",
+      "args": [
+        "description",
+        "Project"
+      ],
+      "out": true
+    },
+    {
+      "rule": "agentField",
+      "args": [
+        "description",
+        "Task"
+      ],
+      "out": true
+    },
+    {
+      "rule": "agentField",
+      "args": [
+        "description",
+        "Problem"
+      ],
+      "out": true
+    },
+    {
+      "rule": "agentField",
+      "args": [
+        "description",
+        "Decision"
+      ],
+      "out": true
+    },
+    {
+      "rule": "agentField",
+      "args": [
+        "description",
+        "Idea"
+      ],
+      "out": true
+    },
+    {
+      "rule": "agentField",
+      "args": [
+        "description",
+        "Person"
+      ],
+      "out": true
+    },
+    {
+      "rule": "agentField",
+      "args": [
+        "description",
+        "Area"
+      ],
+      "out": true
+    },
+    {
+      "rule": "agentField",
+      "args": [
+        "description",
+        "Commitment"
+      ],
+      "out": true
+    },
+    {
+      "rule": "agentField",
+      "args": [
+        "description",
+        "Constraint"
+      ],
+      "out": true
+    },
+    {
+      "rule": "agentField",
+      "args": [
+        "due",
+        "Task"
+      ],
+      "out": true
+    },
+    {
+      "rule": "agentField",
+      "args": [
+        "due",
+        "Commitment"
+      ],
+      "out": true
+    },
+    {
+      "rule": "agentField",
+      "args": [
+        "scheduled",
+        "Task"
+      ],
+      "out": true
+    },
+    {
+      "rule": "agentField",
+      "args": [
+        "priority",
+        "Task"
+      ],
+      "out": true
+    },
+    {
+      "rule": "agentField",
+      "args": [
+        "estimated_duration",
+        "Task"
+      ],
+      "out": true
+    },
+    {
+      "rule": "agentField",
+      "args": [
+        "target_date",
+        "Goal"
+      ],
+      "out": true
+    },
+    {
+      "rule": "agentField",
+      "args": [
+        "target_date",
+        "Project"
+      ],
+      "out": true
+    },
+    {
+      "rule": "agentField",
+      "args": [
+        "area",
+        "Goal"
+      ],
+      "out": true
+    },
+    {
+      "rule": "agentField",
+      "args": [
+        "area",
+        "Project"
+      ],
+      "out": true
+    },
+    {
+      "rule": "agentField",
+      "args": [
+        "area",
+        "Task"
+      ],
+      "out": true
+    },
+    {
+      "rule": "agentField",
+      "args": [
+        "area",
+        "Value"
+      ],
+      "out": true
+    },
+    {
+      "rule": "agentField",
+      "args": [
+        "area",
+        "Problem"
+      ],
+      "out": true
+    },
+    {
+      "rule": "agentField",
+      "args": [
+        "area",
+        "Decision"
+      ],
+      "out": true
+    },
+    {
+      "rule": "agentField",
+      "args": [
+        "area",
+        "Appointment"
+      ],
+      "out": true
+    },
+    {
+      "rule": "agentField",
+      "args": [
+        "area",
+        "Habit"
+      ],
+      "out": true
+    },
+    {
+      "rule": "agentField",
+      "args": [
+        "area",
+        "Commitment"
+      ],
+      "out": true
+    },
+    {
+      "rule": "agentField",
+      "args": [
+        "area",
+        "Constraint"
+      ],
+      "out": true
+    },
+    {
+      "rule": "agentField",
+      "args": [
+        "date",
+        "Appointment"
+      ],
+      "out": true
+    },
+    {
+      "rule": "agentField",
+      "args": [
+        "start",
+        "Appointment"
+      ],
+      "out": true
+    },
+    {
+      "rule": "agentField",
+      "args": [
+        "end",
+        "Appointment"
+      ],
+      "out": true
+    },
+    {
+      "rule": "agentField",
+      "args": [
+        "all_day",
+        "Appointment"
+      ],
+      "out": true
+    },
+    {
+      "rule": "agentField",
+      "args": [
+        "location",
+        "Appointment"
+      ],
+      "out": true
+    },
+    {
+      "rule": "agentField",
+      "args": [
+        "meeting_link",
+        "Appointment"
+      ],
+      "out": true
+    },
+    {
+      "rule": "agentField",
+      "args": [
+        "notes",
+        "Appointment"
+      ],
+      "out": true
+    },
+    {
+      "rule": "agentField",
+      "args": [
+        "priority",
+        "Goal"
+      ],
+      "out": false
+    },
+    {
+      "rule": "agentField",
+      "args": [
+        "due",
+        "Appointment"
+      ],
+      "out": false
+    },
+    {
+      "rule": "agentField",
+      "args": [
+        "notes",
+        "Task"
+      ],
+      "out": false
+    },
+    {
+      "rule": "agentField",
+      "args": [
+        "location",
+        "Task"
+      ],
+      "out": false
     }
   ]
 }

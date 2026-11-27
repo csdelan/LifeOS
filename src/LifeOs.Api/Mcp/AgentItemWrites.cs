@@ -38,7 +38,9 @@ public sealed class AgentItemWrites(SourceKernels kernels, SubjectReader reader,
     /// <summary>
     /// The fields an agent sets, and the types whose form has each (<c>web/src/lib/subject-forms.ts</c>),
     /// so an agent can't store a key the item's page never shows. Anything else (a repeat pattern,
-    /// a bounty, a Person on a Commitment, ...) is Chris's.
+    /// a bounty, a Person on a Commitment, ...) is Chris's. Each pair has a case in
+    /// <c>tests/rules/catalogs.json</c> that the web answers from the type's form, or is listed in
+    /// <c>RuleParityTests</c> as one no form has (code review CR217).
     /// </summary>
     public static readonly IReadOnlyDictionary<string, IReadOnlySet<string>> FieldTypes =
         new Dictionary<string, IReadOnlySet<string>>(StringComparer.Ordinal)

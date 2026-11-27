@@ -13,7 +13,7 @@ import { ENVIRONMENT, HEALTH, levelFor, totalFor } from "@/lib/mock/domain-fold"
 import { exerciseVerdict } from "@/lib/mock/exercise-rules";
 import { fade, partDrag, partValue, ratingPoints, spaceScore } from "@/lib/home-score";
 import { PERSON_ROLES, STATUS_BY_TYPE, childTypesFor, inferChildRelation, initialStatus, isTerminal } from "@/lib/production-ui-types";
-import { PERSON_KIND_OPTIONS, PRIORITY_OPTIONS } from "@/lib/subject-forms";
+import { PERSON_KIND_OPTIONS, PRIORITY_OPTIONS, formConfig } from "@/lib/subject-forms";
 import type { HomePart, ReviewKind, SubjectType } from "@/lib/production-ui-types";
 import { reviewPeriod } from "@/lib/reviews";
 import { goalRefusal, habitRefusal } from "@/lib/subject-gates";
@@ -130,6 +130,9 @@ const rules: Record<string, Record<string, (...args: unknown[]) => unknown>> = {
     priorities: () => PRIORITY_OPTIONS.map((o) => o.value),
     // The kinds a Person can be, as the form offers them (CR202).
     personKinds: () => PERSON_KIND_OPTIONS.map((o) => o.value),
+    // A field an agent may set on a type is one the type's form has (CR217): the kernel's
+    // AgentItemWrites.FieldTypes names fields by the keys the forms use.
+    agentField: (key, type) => formConfig(s(type) as SubjectType).fields.some((f) => f.key === s(key)),
   },
   // The mock's copy of GET /api/browse (code review CR120).
   browse: {

@@ -61,6 +61,42 @@ public sealed class RuleParityTests
         Assert.True(wrong.Count == 0, $"tests/rules/{file}.json:\n" + string.Join("\n", wrong));
     }
 
+    /// <summary>
+    /// The fields an agent may set that the type's form in the web doesn't have, each with why it
+    /// stands. <c>AgentItemWrites.FieldTypes</c> exists so an agent can't store a key the item's
+    /// page never shows, and these two are that: for Chris to decide whether the forms gain an Area
+    /// field or the agent loses it (code review CR217).
+    /// </summary>
+    private static readonly Dictionary<string, string> AgentFieldsNoFormHas = new(StringComparer.Ordinal)
+    {
+        ["area Idea"] = "An Idea's form has no Area field (subject-forms.ts), though create_item and update_item take one.",
+        ["area Person"] = "A Person's form has no Area field (subject-forms.ts), though update_item takes one.",
+    };
+
+    /// <summary>
+    /// Code review CR217: every field an agent may set on a type has a case in
+    /// <c>tests/rules/catalogs.json</c>, which the web answers from the type's form
+    /// (<c>rule-parity.test.ts</c>), or is listed above. So a field added for agents, or taken off
+    /// a form, fails one of the two until the other follows.
+    /// </summary>
+    [Fact]
+    public async Task Every_field_an_agent_may_set_is_one_the_webs_form_is_asked_about()
+    {
+        var path = Path.Combine(RepoRoot.Path, "tests", "rules", "catalogs.json");
+        var document = JsonNode.Parse(await File.ReadAllTextAsync(path, TestContext.Current.CancellationToken))!;
+        var asked = document["cases"]!.AsArray()
+            .Where(c => c!["rule"]!.GetValue<string>() == "agentField" && c["out"]!.GetValue<bool>())
+            .Select(c => $"{c!["args"]![0]!.GetValue<string>()} {c["args"]![1]!.GetValue<string>()}")
+            .ToHashSet(StringComparer.Ordinal);
+        var allowed = AgentItemWrites.FieldTypes
+            .SelectMany(field => field.Value.Select(type => $"{field.Key} {type}"))
+            .ToList();
+
+        Assert.Equal(
+            allowed.Order(StringComparer.Ordinal),
+            asked.Concat(AgentFieldsNoFormHas.Keys).Order(StringComparer.Ordinal));
+    }
+
     /// <summary>The kernel's answer to one case, as JSON; a rule that refuses answers <c>{"throws": true}</c>.</summary>
     private static JsonNode? Answer(string file, string rule, JsonArray args)
     {
@@ -113,6 +149,7 @@ public sealed class RuleParityTests
         ("catalogs", "personRoles") => PersonRoles.All,
         ("catalogs", "priorities") => AttributeValues.Priorities,
         ("catalogs", "personKinds") => PersonKinds.All,
+        ("catalogs", "agentField") => AgentItemWrites.FieldTypes.TryGetValue(Text(a[0])!, out var types) && types.Contains(Text(a[1])!),
 
         ("browse", "typeOrder") => BrowseRules.TypeOrder,
         ("browse", "page") => BrowsePage(a),
