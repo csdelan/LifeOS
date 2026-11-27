@@ -751,3 +751,4 @@ built.
   CR209 (`MachineClockTests` counts a conversion to the machine's zone, `ToLocalTime()` and its kin; `bsk oura`'s and the ledger's stamps are listed);
   CR210 (the Pilot's timer states and the check-off and timer words its buttons send are compared with the kernel's, R30 in part).
   The review's "Not fixed tonight" says why each of the rest waits, first of all the Pilot never checking that its reader and its writer name one database.
+- **2026-11-27** at 7ad3372: 6.6 (0.0; 6.64 from 6.63). [Review](../agents/quality-reviews/2026-11-27.md).
