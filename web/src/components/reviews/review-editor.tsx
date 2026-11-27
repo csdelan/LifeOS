@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { VoiceCaptureDialog } from "@/components/create/voice-capture-dialog";
+import { ReadFailed } from "@/components/primitives/read-state";
 import { formatDay } from "@/lib/dates";
 import { focusWords } from "@/lib/features/focus/describe";
 import { useDashboard } from "@/lib/queries";
@@ -34,7 +35,11 @@ export function ReviewEditor({
   const saving = useWriteAction({ report: "toast" });
   const busy = saving.pending;
   const [dictating, setDictating] = useState(false);
-  const { data: dash } = useDashboard();
+  // The focus held now and the Active Goals to choose from. Until it has read there's nothing to
+  // choose from, and "No focus" alone would look like a list with no Goals in it: picking it and
+  // saving clears the focus, in the log (code review CR211).
+  const dashboard = useDashboard();
+  const dash = dashboard.data;
 
   // Keep focus off and a Goal (or No focus) picked: Save chooses it, and the kernel turns this
   // review's Keep focus off. Off with nothing picked saves the switch alone, as it always has.
@@ -83,7 +88,11 @@ export function ReviewEditor({
           <div className="flex items-center justify-between gap-4">
             <div>
               <p className="type-scale-section text-attention">Primary focus</p>
-              <p className="font-heading text-xl">{focus?.title ?? "—"}</p>
+              {dash ? (
+                <p className="font-heading text-xl">{focus?.title ?? "—"}</p>
+              ) : (
+                <ReadFailed read={dashboard} what="Your focus and Active Goals" />
+              )}
               {words?.lapsed ? <p className="text-xs text-attention">{words.lapsed}</p> : null}
               <p className="text-xs text-muted-foreground">
                 {words?.source ?? "Keeping it is an explicit choice."}
@@ -99,7 +108,13 @@ export function ReviewEditor({
               Keep focus
             </label>
           </div>
-          {keepFocus ? null : (
+          {keepFocus ? null : !dash ? (
+            <p className="text-sm text-muted-foreground">
+              {dashboard.isError
+                ? "A new focus can be chosen once they've loaded."
+                : "Loading your Active Goals…"}
+            </p>
+          ) : (
             <div className="space-y-1.5">
               <label htmlFor="new-focus" className="text-sm font-medium">
                 New focus
@@ -109,7 +124,7 @@ export function ReviewEditor({
                   <SelectValue placeholder="Choose an Active Goal" />
                 </SelectTrigger>
                 <SelectContent>
-                  {(dash?.activeGoals ?? []).map((g) => (
+                  {dash.activeGoals.map((g) => (
                     <SelectItem key={g.id} value={g.id}>
                       {g.title}
                       {g.targetDate ? ` · by ${formatDay(g.targetDate)}` : ""}

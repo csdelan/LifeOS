@@ -18,6 +18,9 @@ const sources = import.meta.glob<string>(
     "!../timer/*.test.tsx",
     "../habits/*.tsx",
     "!../habits/*.test.tsx",
+    // A review's focus picker showed a failed read as no Active Goals (code review CR211).
+    "../reviews/*.tsx",
+    "!../reviews/*.test.tsx",
   ],
   { query: "?raw", import: "default", eager: true },
 );
