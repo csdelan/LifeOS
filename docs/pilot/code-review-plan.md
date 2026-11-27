@@ -757,3 +757,4 @@ built.
   CR213 (a path listed over its budget in `HotPathBudgetTests` is still held to no read of the whole log; none of the six makes one);
   CR214 (the four reads in `SubjectReader` that nothing called are gone, and a read on the API's readers with no caller fails `UncalledReadsTests`; R23 in part);
   CR215 (a status word the kernel, the API or `bsk` names in code is one `StatusVocabulary` still has, `StatusLiteralTests`);
+  CR216 (the Character Reports' test waits four seconds for its chart, as the item detail's do, so a busy PC or runner doesn't fail it);

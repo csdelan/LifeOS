@@ -29,6 +29,14 @@ function renderReports() {
   );
 }
 
+/**
+ * The rank chart, once the report has read. The mock folds every domain's days for it, which with
+ * the file's first imports can take over the second a find waits by default when the PC is busy
+ * (the nightly baseline of 2026-11-27 failed there, beside a .NET build, and passed alone), so
+ * this waits as the item detail's tests do (code review CR216).
+ */
+const rankChart = () => screen.findByTestId("rank-chart", undefined, { timeout: 4000 });
+
 /** A row of the By domain table, by its domain's name. */
 const tableRow = (name: string) =>
   within(screen.getByRole("table", { name: /Every life domain over the last/ }))
@@ -42,7 +50,7 @@ describe("Character Reports (xp-domains plan §7.4.10)", () => {
   it("plots Health's rank over 30 days, its level since the start, and every domain in the table", async () => {
     renderReports();
 
-    const chart = await screen.findByTestId("rank-chart");
+    const chart = await rankChart();
     expect(chart).toHaveAccessibleName(
       "Rank over the last 30 days. Health: Novice throughout, best Novice. Environment: Novice throughout, best Novice. Use the arrow keys to read a day.",
     );
@@ -83,7 +91,7 @@ describe("Character Reports (xp-domains plan §7.4.10)", () => {
   it("reads the rank by day as a table, newest first", async () => {
     const user = userEvent.setup();
     renderReports();
-    await screen.findByTestId("rank-chart");
+    await rankChart();
 
     await user.click(screen.getByRole("button", { name: "Table" }));
     const table = within(screen.getByRole("region", { name: "Rank over the last 30 days, as a table" }));
@@ -101,7 +109,7 @@ describe("Character Reports (xp-domains plan §7.4.10)", () => {
   it("switches the period and remembers the choice", async () => {
     const user = userEvent.setup();
     renderReports();
-    await screen.findByTestId("rank-chart");
+    await rankChart();
 
     await user.click(screen.getByRole("button", { name: "3 months" }));
     await screen.findByRole("heading", { name: "By domain, last 3 months" });
@@ -127,7 +135,7 @@ describe("Character Reports (xp-domains plan §7.4.10)", () => {
     });
     const user = userEvent.setup();
     renderReports();
-    await screen.findByTestId("rank-chart");
+    await rankChart();
     await user.click(screen.getByRole("button", { name: "7 days" }));
 
     await screen.findByRole("heading", { name: "By domain, last 7 days" });
