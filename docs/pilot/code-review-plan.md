@@ -759,3 +759,4 @@ built.
   CR215 (a status word the kernel, the API or `bsk` names in code is one `StatusVocabulary` still has, `StatusLiteralTests`);
   CR216 (the Character Reports' test waits four seconds for its chart, as the item detail's do, so a busy PC or runner doesn't fail it);
   CR217 (each field an agent may set on a type is held to that type's form in the web by cases in `tests/rules/catalogs.json`; two the forms lack, an Idea's and a Person's Area, are listed for Chris to decide).
+  The review's "Not fixed tonight" says why each of the rest waits, first of all a meal, rating or reading write that reads its answer back after the commit, outside `AfterCommit`.
