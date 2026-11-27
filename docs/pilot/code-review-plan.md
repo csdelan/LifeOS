@@ -753,3 +753,4 @@ built.
   The review's "Not fixed tonight" says why each of the rest waits, first of all the Pilot never checking that its reader and its writer name one database.
 - **2026-11-27** at 7ad3372: 6.6 (0.0; 6.64 from 6.63). [Review](../agents/quality-reviews/2026-11-27.md).
   Built: CR211 (a review's New focus picker says a failed read and offers nothing to pick until the Active Goals are in, R24 in part);
+  CR212 (the photo compare says a failed read, never "No photos of this shot left", and the read-failure scan reads the reviews' and the environment's components, R24 in part);

@@ -1,6 +1,7 @@
 import { useId, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { MealPhoto } from "@/components/food/meal-photo";
+import { ReadFailed } from "@/components/primitives/read-state";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -188,11 +189,15 @@ function CompareBody({
             );
           })}
         </div>
-      ) : (
+      ) : read.isError ? null : (
         <p className="text-sm text-muted-foreground">
           {read.isLoading ? "Loading the photos…" : "No photos of this shot left."}
         </p>
       )}
+
+      {/* A failed read isn't a shot with no photos: the sides above are the room's own Then and
+          Now, and the filmstrip to pick from is missing (code review CR212). */}
+      <ReadFailed read={read} what="This shot's photos" />
 
       {photos.length > 0 ? (
         <div className="space-y-1">

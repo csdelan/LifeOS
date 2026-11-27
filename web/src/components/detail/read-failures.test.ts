@@ -21,6 +21,9 @@ const sources = import.meta.glob<string>(
     // A review's focus picker showed a failed read as no Active Goals (code review CR211).
     "../reviews/*.tsx",
     "!../reviews/*.test.tsx",
+    // The photo compare showed a failed read as a shot with no photos (code review CR212).
+    "../environment/*.tsx",
+    "!../environment/*.test.tsx",
   ],
   { query: "?raw", import: "default", eager: true },
 );
