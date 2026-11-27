@@ -315,9 +315,17 @@ public sealed class HotPathBudgetTests(PostgresFixture postgres)
     }
 }
 
-/// <summary>A path over its budget: what it cost when listed (which it mustn't exceed), and why.</summary>
+/// <summary>
+/// A path over its budget: what it cost when listed (which it mustn't exceed), and why. It is
+/// still held to no read of the whole log beyond <see cref="FullScans"/>, the number it made when
+/// listed: being over on statements or rows is no leave to start scanning the log (code review
+/// CR213). Its time isn't held, since it is over by design and CI's runners vary.
+/// </summary>
 internal sealed record Over(int Statements, long EventRows, long RowsScanned, string Why)
 {
+    /// <summary>The reads of the whole log it made when it was listed.</summary>
+    public int FullScans { get; init; }
+
     public List<string> Misses(QueryMeter.Cost cost)
     {
         var misses = new List<string>();
@@ -334,6 +342,11 @@ internal sealed record Over(int Statements, long EventRows, long RowsScanned, st
         if (cost.RowsScanned > RowsScanned)
         {
             misses.Add($"{cost.RowsScanned} rows scanned, over {RowsScanned}");
+        }
+
+        if (cost.FullScans.Count > FullScans)
+        {
+            misses.Add($"{cost.FullScans.Count} reads of the whole log, over {FullScans}");
         }
 
         return misses;
