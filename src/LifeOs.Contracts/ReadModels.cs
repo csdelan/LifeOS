@@ -3,13 +3,6 @@ using LifeOs.Domain;
 
 namespace LifeOs.Contracts;
 
-/// <summary>A subject type and how many subjects have it — the left-hand tree.</summary>
-public sealed class TypeCount
-{
-    public string Type { get; set; } = "";
-    public long N { get; set; }
-}
-
 /// <summary>One row in a subject list (Map, Browse, Goals, Projects, Tasks, …).</summary>
 public sealed class SubjectListItem
 {
@@ -193,15 +186,6 @@ public sealed class SubjectRelationsResponse
 {
     public IReadOnlyList<RelationEdge> Parents { get; set; } = [];
     public IReadOnlyList<RelationEdge> Children { get; set; } = [];
-}
-
-/// <summary>An event that <c>concerns</c> the selected subject.</summary>
-public sealed class ConcerningEvent
-{
-    public string Kind { get; set; } = "";
-    public DateTime OccurredAt { get; set; }
-    public Guid EventId { get; set; }
-    public string? Content { get; set; }
 }
 
 /// <summary>One recorded <c>state_change</c> in the subject's status history (an agent's <c>get_item</c>).</summary>

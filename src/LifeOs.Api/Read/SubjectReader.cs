@@ -28,19 +28,6 @@ public sealed class SubjectReader(NpgsqlDataSource dataSource, KernelSettings se
     private async Task<NpgsqlConnection> OpenAsync(CancellationToken cancellationToken)
         => await dataSource.OpenConnectionAsync(cancellationToken);
 
-    /// <summary>Subject types with counts — the Browse tree. Archived items are excluded by default (D9).</summary>
-    public async Task<IReadOnlyList<TypeCount>> GetTypeCountsAsync(bool includeArchived = false, CancellationToken cancellationToken = default)
-    {
-        await using var db = await OpenAsync(cancellationToken);
-        var archived = includeArchived ? "" : "WHERE NOT archived";
-        return (await db.QueryAsync<TypeCount>(new CommandDefinition($"""
-            SELECT type, count(*) AS n FROM bsk.v_subject {archived} GROUP BY type ORDER BY type
-            """, cancellationToken: cancellationToken))).AsList();
-    }
-
-    public Task<IReadOnlyList<SubjectListItem>> GetSubjectsAsync(string type, bool includeArchived = false, CancellationToken cancellationToken = default)
-        => QuerySubjectsAsync(type, includeArchived, cancellationToken: cancellationToken);
-
     // A list row's columns. A repetition of a repeating Task (D16) carries its series, its date
     // and its series' pattern, and pays its series' price unless it has its own.
     private const string ListSelect = """
@@ -392,10 +379,10 @@ public sealed class SubjectReader(NpgsqlDataSource dataSource, KernelSettings se
         return await QuerySeriesAsync(db, includeArchived, id: null, cancellationToken);
     }
 
-    /// <summary>A repeating Task and every repetition it has made, latest first; null when it isn't one.</summary>
     /// <summary>
     /// A repeating Task and its repetitions, latest first: the newest <paramref name="limit"/> of
-    /// them when given, cut in SQL, with how many there are in all (code review CR121).
+    /// them when given, cut in SQL, with how many there are in all (code review CR121); null when
+    /// it isn't one.
     /// </summary>
     public async Task<TaskSeriesHistory?> GetTaskSeriesHistoryAsync(
         Guid id, int? limit = null, CancellationToken cancellationToken = default)
@@ -626,19 +613,6 @@ public sealed class SubjectReader(NpgsqlDataSource dataSource, KernelSettings se
             GROUP BY s.type
             """, new { types = types.ToArray(), includeArchived }, cancellationToken: cancellationToken)))
             .ToDictionary(r => r.Type, r => r.N, StringComparer.Ordinal);
-    }
-
-    public async Task<IReadOnlyList<ConcerningEvent>> GetConcerningEventsAsync(Guid id, CancellationToken cancellationToken = default)
-    {
-        await using var db = await OpenAsync(cancellationToken);
-        return (await db.QueryAsync<ConcerningEvent>(new CommandDefinition("""
-            SELECT se.event_kind AS kind, e.occurred_at, se.event_id, a.content
-            FROM bsk.v_subject_event se
-            JOIN bsk.v_event e ON e.id = se.event_id
-            LEFT JOIN bsk.artifact a ON a.id = e.artifact_id
-            WHERE se.subject_id = @id AND se.relation = 'concerns'
-            ORDER BY e.occurred_at DESC
-            """, new { id }, cancellationToken: cancellationToken))).AsList();
     }
 
     /// <summary>
@@ -1206,20 +1180,6 @@ public sealed class SubjectReader(NpgsqlDataSource dataSource, KernelSettings se
         }
 
         return rows;
-    }
-
-    public async Task<IReadOnlyList<AppointmentRow>> GetAppointmentsAsync(bool includeArchived = false, string? onIso = null, CancellationToken cancellationToken = default)
-    {
-        await using var db = await OpenAsync(cancellationToken);
-        return (await db.QueryAsync<AppointmentRow>(new CommandDefinition("""
-            SELECT id, urn, title, date, start_time, end_time, all_day,
-                   location, meeting_link, area, series_urn,
-                   recurrence::text AS recurrence, status, archived, created_at
-            FROM bsk.v_appointment
-            WHERE (@includeArchived OR NOT archived)
-              AND (@onIso IS NULL OR date = @onIso)
-            ORDER BY date NULLS LAST, start_time NULLS LAST, title
-            """, new { includeArchived, onIso }, cancellationToken: cancellationToken))).AsList();
     }
 
     /// <summary>
