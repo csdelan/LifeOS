@@ -106,7 +106,8 @@ LifeOS is Chris's personal life tracker, and his real life data lives in it.
   `npm run test:e2e` and `npm run a11y`, one spec per feature in `web/e2e/golden` and
   `web/e2e/a11y`, helpers in `e2e/support.ts`. They run against a mock-mode build (`dist-e2e`),
   not the dev server; a check waits `expect.timeout`, or longer by a name that says why, and a
-  scan is `expectAccessible` (`src/e2e-setup.test.ts` checks all three). A new page goes in
+  scan is `expectAccessible` (`src/e2e-setup.test.ts` checks all three), after `drawn` when it
+  scans a page it just opened: mock mode is `networkidle` at once. A new page goes in
   `components/shell/pages.ts`, which the nav and the palette list, and in the router;
   `pages.test.ts` checks the two agree and that an a11y spec opens it (`a11y/pages.spec.ts` unless
   its feature's spec does). A page's file stays under 550 lines, which it checks too: its parts go
