@@ -585,19 +585,45 @@ public sealed class McpServerTests(PostgresFixture postgres, ClassDatabase class
         await db.Get<RecurrenceService>().SetAsync(
             series.Urn, Recurrence.Weekly(["mon", "tue", "wed", "thu", "fri", "sat", "sun"]), start: null, Ct);
 
-        async Task<List<string>> AnswersAsync(McpClient client) =>
-        [
-            (await CallAsync(client, "get_item", new() { ["id"] = task.Id.ToString() })).GetRawText(),
-            (await CallAsync(client, "get_item", new() { ["id"] = series.Id.ToString() })).GetRawText(),
-            (await CallAsync(client, "recent_changes", new() { ["since"] = "1h" })).GetRawText(),
-            (await CallAsync(client, "list_items", new() { ["type"] = "Task" })).GetRawText(),
-            (await CallAsync(client, "find_items", new() { ["query"] = ns })).GetRawText(),
-            (await CallAsync(client, "life_snapshot")).GetRawText(),
-            (await CallAsync(client, "calendar")).GetRawText(),
-            (await CallAsync(client, "habits")).GetRawText(),
-            (await CallAsync(client, "inbox")).GetRawText(),
-            (await CallAsync(client, "alignment")).GetRawText(),
-        ];
+        // Every read tool, with what to ask it. Code review CR224: this was ten tools picked by hand,
+        // and each tool hides an off area's keys itself, so a new tool that forgot to was checked
+        // by nothing. A read tool the server lists and this doesn't call now fails here.
+        var calls = new (string Tool, Dictionary<string, object?>? Arguments)[]
+        {
+            ("get_item", new() { ["id"] = task.Id.ToString() }),
+            ("get_item", new() { ["id"] = series.Id.ToString() }),
+            ("recent_changes", new() { ["since"] = "1h" }),
+            ("list_items", new() { ["type"] = "Task" }),
+            ("find_items", new() { ["query"] = ns }),
+            ("life_snapshot", null),
+            ("calendar", null),
+            ("habits", null),
+            ("inbox", null),
+            ("alignment", null),
+            ("people", null),
+            ("diagnostics", null),
+            ("health", null),
+            ("food", null),
+            ("rewards", null),
+            ("home", null),
+        };
+
+        async Task<List<string>> AnswersAsync(McpClient client)
+        {
+            var listed = (await client.ListToolsAsync(cancellationToken: Ct))
+                .Where(t => t.ProtocolTool.Annotations?.ReadOnlyHint == true)
+                .Select(t => t.Name)
+                .ToHashSet(StringComparer.Ordinal);
+            Assert.Empty(listed.Except(calls.Select(c => c.Tool)));
+            var answers = new List<string>();
+            // An area's own tool isn't listed while the area is off.
+            foreach (var (tool, arguments) in calls.Where(c => listed.Contains(c.Tool)))
+            {
+                answers.Add((await CallAsync(client, tool, arguments)).GetRawText());
+            }
+
+            return answers;
+        }
 
         // With every area on, the answers carry each area's attributes, so the check below sees them.
         await using (var open = await StartAsync(db.ConnectionString))

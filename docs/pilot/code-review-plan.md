@@ -767,3 +767,5 @@ built.
   CR221 (the command palette says a failed search, never "Nothing matches.", and a repeating Task's panel says its repetitions didn't load; the read-failure scan reads the shell's and the Tasks' components, R24 in part);
   CR222 (every error paragraph a page or component shows is an alert or a live region; six weren't, and a field's own error in the New and Edit forms is listed, the form's alert by Save saying it; R24 in part);
   CR223 (each page's accessibility scan waits for the page to have drawn, `drawn` in `e2e/support.ts`: its heading up, no skeleton left, not the failed page);
+  CR224 (the test that an area switched off keeps its attribute keys from agents calls every read tool the server lists, and a tool it doesn't call fails it; none leaked).
+  The review's "Not fixed tonight" says why each of the rest waits, first of all a working-tree `bsk` that migrates a remote database after only a notice, and promotion's several commits.
