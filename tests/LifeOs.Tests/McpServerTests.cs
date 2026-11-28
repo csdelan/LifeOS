@@ -430,6 +430,45 @@ public sealed class McpServerTests(PostgresFixture postgres, ClassDatabase class
     }
 
     [Fact]
+    public async Task The_calendar_and_the_snapshot_list_a_repeating_appointments_occurrences_never_the_series()
+    {
+        // Code review CR218: an Appointment made in the web or by an agent has a date, and stays
+        // dated once it repeats. The series' pattern makes its occurrences, so the series itself
+        // is no appointment on that day, as GET /api/appointments?on= already said.
+        await using var db = await DomainTestDatabase.CreateAsync(postgres, Ct);
+        await using var host = await StartAsync(db.ConnectionString);
+        var ns = Guid.NewGuid().ToString("N")[..8];
+        var today = await db.TodayAsync();
+        string Day(int offset) => today.AddDays(offset).ToString("yyyy-MM-dd");
+
+        var series = await PostSubjectAsync(host, new
+        {
+            type = SubjectTypes.Appointment, title = $"Standup {ns}",
+            attrs = new Dictionary<string, string> { ["date"] = Day(1), ["start_date"] = Day(1), ["start"] = "07:00" },
+        });
+        await PostOkAsync(host, "api/recur", new { subject = series.Id.ToString(), recurrence = new { freq = "daily" } });
+        await PostOkAsync(host, $"api/appointments/{series.Id}/materialize", new { through = Day(3) });
+        var oneTime = await PostSubjectAsync(host, new
+        {
+            type = SubjectTypes.Appointment, title = $"Dentist {ns}",
+            attrs = new Dictionary<string, string> { ["date"] = Day(2) },
+        });
+
+        await using var client = await ConnectAsync(host, ApiTestHost.TokenFor(clientId: Agent));
+        var listed = (await CallAsync(client, "calendar", new() { ["from"] = Day(0), ["to"] = Day(6) }))
+            .GetProperty("appointments").EnumerateArray().ToList();
+        Assert.DoesNotContain(listed, a => a.GetProperty("id").GetGuid() == series.Id);
+        Assert.Contains(listed, a => a.GetProperty("id").GetGuid() == oneTime.Id);
+        var occurrences = listed.Where(a => a.GetProperty("id").GetGuid() != oneTime.Id).ToList();
+        Assert.Equal([Day(1), Day(2), Day(3)], occurrences.Select(a => a.GetProperty("date").GetString()));
+        Assert.All(occurrences, a => Assert.Equal(series.Urn, a.GetProperty("series_urn").GetString()));
+
+        var snapshot = (await CallAsync(client, "life_snapshot")).GetRawText();
+        Assert.Contains($"Standup {ns}", snapshot, StringComparison.Ordinal);
+        Assert.DoesNotContain(series.Id.ToString(), snapshot, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task The_inbox_passes_a_long_dictation_whole_and_says_when_it_cuts_one()
     {
         // The vault agent files spoken reflections from the inbox (notes plan N6), so a few minutes

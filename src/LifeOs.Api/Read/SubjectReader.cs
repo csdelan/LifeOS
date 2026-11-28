@@ -1184,7 +1184,9 @@ public sealed class SubjectReader(NpgsqlDataSource dataSource, KernelSettings se
 
     /// <summary>
     /// The unarchived appointments dated from <paramref name="from"/> to <paramref name="to"/>
-    /// (yyyy-MM-dd), a series' occurrences among them, by day and start time.
+    /// (yyyy-MM-dd), a series' occurrences among them, by day and start time. Never the series
+    /// itself, as <see cref="GetAppointmentsOnAsync"/> leaves it out: a series made in the web or
+    /// by an agent keeps its date, and showed beside its occurrence on that day (code review CR218).
     /// </summary>
     public async Task<IReadOnlyList<AppointmentRow>> GetAppointmentsBetweenAsync(
         string from, string to, CancellationToken cancellationToken = default)
@@ -1195,7 +1197,7 @@ public sealed class SubjectReader(NpgsqlDataSource dataSource, KernelSettings se
                    location, meeting_link, area, series_urn,
                    recurrence::text AS recurrence, status, archived, created_at
             FROM bsk.v_appointment
-            WHERE NOT archived AND date COLLATE "C" BETWEEN @from AND @to
+            WHERE NOT archived AND date COLLATE "C" BETWEEN @from AND @to AND recurrence IS NULL
             ORDER BY date NULLS LAST, start_time NULLS LAST, title
             """, new { from, to }, cancellationToken: cancellationToken))).AsList();
     }

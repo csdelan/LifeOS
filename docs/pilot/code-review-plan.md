@@ -761,3 +761,4 @@ built.
   CR217 (each field an agent may set on a type is held to that type's form in the web by cases in `tests/rules/catalogs.json`; two the forms lack, an Idea's and a Person's Area, are listed for Chris to decide).
   The review's "Not fixed tonight" says why each of the rest waits, first of all a meal, rating or reading write that reads its answer back after the commit, outside `AfterCommit`.
 - **2026-11-28** at cd333da: 6.7 (0.0; 6.65 from 6.64). [Review](../agents/quality-reviews/2026-11-28.md).
+  Built: CR218 (the agents' `calendar` and `life_snapshot` list a repeating Appointment's occurrences and never the series, as the day read does);
