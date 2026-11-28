@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { expectAccessible } from "../support";
+import { drawn, expectAccessible } from "../support";
 
 const routes = [
   "/",
@@ -22,6 +22,8 @@ test.describe("accessibility: every page, habits and tasks", () => {
     test(`axe serious/critical: ${route}`, async ({ page }) => {
       await page.goto(route);
       await page.waitForLoadState("networkidle");
+      // The Gallery shows the three skeleton loaders as samples; every other page is done loading.
+      await drawn(page, { skeletons: route === "/gallery" ? 3 : 0 });
       // The Map's graph is scanned on its own, laid out and with its covers, in covers.spec.ts.
       await expectAccessible(page, { exclude: ".react-flow" });
     });

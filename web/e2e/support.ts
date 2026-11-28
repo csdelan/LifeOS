@@ -51,6 +51,18 @@ export async function settled(page: Page) {
 }
 
 /**
+ * Waits until a page has drawn what it's for (code review CR223): its heading is up, no skeleton
+ * is left, and it isn't the failed page. Mock mode has no network, so `networkidle` comes at
+ * once, and a scan made then could pass on a page still showing its skeleton, or on "Something
+ * broke", with every real control unseen. `skeletons` is how many the page shows by design.
+ */
+export async function drawn(page: Page, { skeletons = 0 }: { skeletons?: number } = {}) {
+  await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+  await expect(page.locator('[aria-busy="true"]')).toHaveCount(skeletons);
+  await expect(page.getByRole("heading", { name: /^(Something broke|LifeOS was updated)$/ })).toHaveCount(0);
+}
+
+/**
  * Closes a sheet with something typed in it: Escape, then Discard in the Unsaved edits it asks
  * (code review CR96).
  */
