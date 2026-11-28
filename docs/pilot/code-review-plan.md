@@ -762,3 +762,4 @@ built.
   The review's "Not fixed tonight" says why each of the rest waits, first of all a meal, rating or reading write that reads its answer back after the commit, outside `AfterCommit`.
 - **2026-11-28** at cd333da: 6.7 (0.0; 6.65 from 6.64). [Review](../agents/quality-reviews/2026-11-28.md).
   Built: CR218 (the agents' `calendar` and `life_snapshot` list a repeating Appointment's occurrences and never the series, as the day read does);
+  CR219 (a read in `EventIndexTests` whose plan goes through its index and also scans all of `bsk.event` fails; the one that did, the recap's Inbox history, looks a flagged capture up by the log's primary key);

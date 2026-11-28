@@ -163,7 +163,12 @@ public sealed class ReviewReader(
         ORDER BY e.occurred_at DESC, e.id DESC
         """;
 
-    /// <summary>What came into the Inbox: each item's first flag in the window, whatever became of it, newest first.</summary>
+    /// <summary>
+    /// What came into the Inbox: each item's first flag in the window, whatever became of it, newest
+    /// first. A flagged capture is looked up by its id as a uuid, through the log's primary key:
+    /// compared as text (<c>ce.id::text</c>) no index served, and each capture flagged in the
+    /// window read the whole log (code review CR219).
+    /// </summary>
     public const string RecapInboxSql = $"""
         SELECT attime, atday, title, detail, subjectid
         FROM (
@@ -174,7 +179,8 @@ public sealed class ReviewReader(
                    s.id AS subjectid
             FROM bsk.event e
             LEFT JOIN bsk.subject s ON e.payload->>'item_kind' = 'subject' AND s.id::text = e.payload->>'item_id'
-            LEFT JOIN bsk.event ce ON e.payload->>'item_kind' = 'event' AND ce.id::text = e.payload->>'item_id'
+            LEFT JOIN bsk.event ce ON e.payload->>'item_kind' = 'event'
+                AND ce.id = CASE WHEN bsk.is_uuid_text(e.payload->>'item_id') THEN (e.payload->>'item_id')::uuid END
             LEFT JOIN bsk.artifact ca ON ca.id = ce.artifact_id
             WHERE e.kind = 'triage'
               AND e.payload->>'state' = 'flagged'

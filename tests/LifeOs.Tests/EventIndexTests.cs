@@ -260,6 +260,11 @@ public sealed class EventIndexTests(ClassDatabase classDb) : IClassFixture<Class
         var through = scans.Where(s => read.Indexes.Contains(s.Index)).ToList();
 
         Assert.True(through.Count > 0, $"{name} doesn't read through {string.Join(" or ", read.Indexes)}:\n{plan}");
+        // Code review CR219: with sequential scans off the planner makes one only where no index can
+        // serve, so a read that goes through its index and also reads the whole log elsewhere in
+        // the same plan (a second branch of a view, a join's other side) used to pass.
+        Assert.False(scans.Any(s => s.Index == WholeLog),
+            $"{name} reads through its index and also scans all of bsk.event:\n{plan}");
         if (read.Lookup)
         {
             var whole = through.FirstOrDefault(s => s.Cond is null || !s.Cond.Contains(read.By, StringComparison.Ordinal));
@@ -274,8 +279,14 @@ public sealed class EventIndexTests(ClassDatabase classDb) : IClassFixture<Class
         Assert.True(scans.Count(s => s.Index == "event_meal_idx") == 1, plan);
     }
 
-    /// <summary>A scan of an index, and the condition it looks up by (null when it reads the whole index).</summary>
+    /// <summary>
+    /// A scan of an index, and the condition it looks up by (null when it reads the whole index).
+    /// A sequential scan of <c>bsk.event</c> is kept too, as a scan of <see cref="WholeLog"/>.
+    /// </summary>
     private sealed record Scan(string Index, string? Cond);
+
+    /// <summary>What a sequential scan of the event log is kept as: no index has this name.</summary>
+    private const string WholeLog = "(a sequential scan of bsk.event)";
 
     /// <summary>Every index scan in the query's plan, and the plan as text for a failure to show.</summary>
     private async Task<(IReadOnlyList<Scan> Scans, string Plan)> PlanAsync(string query)
@@ -294,6 +305,11 @@ public sealed class EventIndexTests(ClassDatabase classDb) : IClassFixture<Class
         if (node.TryGetProperty("Index Name", out var index))
         {
             scans.Add(new Scan(index.GetString()!, node.TryGetProperty("Index Cond", out var cond) ? cond.GetString() : null));
+        }
+        else if (node.TryGetProperty("Node Type", out var type) && type.GetString() == "Seq Scan"
+                 && node.TryGetProperty("Relation Name", out var relation) && relation.GetString() == "event")
+        {
+            scans.Add(new Scan(WholeLog, null));
         }
         if (node.TryGetProperty("Plans", out var children))
         {
