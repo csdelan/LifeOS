@@ -16,6 +16,7 @@ import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { typeLabel } from "@/lib/production-ui-types";
 import { BROWSE_TYPE_ORDER, openTarget, type SubjectSearch } from "@/lib/browse";
 import { PAGES } from "@/components/shell/pages";
+import { ReadFailed } from "@/components/primitives/read-state";
 import {
   MicIcon,
   MoonIcon,
@@ -58,7 +59,10 @@ export function CommandPalette({
   const [query, setQuery] = useState("");
   const searched = useDebouncedValue(query, 150);
   const search = useSubjectSearch(searched, BROWSE_TYPE_ORDER, open);
-  const found = query.trim() && searched.trim() ? (search.data ?? NOTHING_FOUND) : NOTHING_FOUND;
+  const searching = Boolean(query.trim() && searched.trim());
+  const found = searching ? (search.data ?? NOTHING_FOUND) : NOTHING_FOUND;
+  // A search that failed says so: "Nothing matches." would read as no such item (code review CR221).
+  const searchFailed = searching && search.isError;
   // Each opening starts with an empty search.
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
@@ -84,7 +88,11 @@ export function CommandPalette({
         onValueChange={setQuery}
       />
       <CommandList>
-        <CommandEmpty>Nothing matches.</CommandEmpty>
+        {searchFailed ? (
+          <ReadFailed read={search} what="The search" className="px-3 py-2" />
+        ) : (
+          <CommandEmpty>Nothing matches.</CommandEmpty>
+        )}
         <CommandGroup heading="Navigate">
           {PAGES.map((page) => {
             const Icon = page.icon;

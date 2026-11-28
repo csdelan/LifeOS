@@ -24,6 +24,12 @@ const sources = import.meta.glob<string>(
     // The photo compare showed a failed read as a shot with no photos (code review CR212).
     "../environment/*.tsx",
     "!../environment/*.test.tsx",
+    // The palette said "Nothing matches." for a search that failed, and a repeating Task's
+    // panel dropped its repetitions without a word (code review CR221).
+    "../shell/*.tsx",
+    "!../shell/*.test.tsx",
+    "../tasks/*.tsx",
+    "!../tasks/*.test.tsx",
   ],
   { query: "?raw", import: "default", eager: true },
 );
@@ -34,6 +40,8 @@ const exempt: Record<string, string> = {
     "The shell's running-timer chip, shown only while a timer runs; the Task's own timer panel says a failed read.",
   "../habits/establish-dialog.tsx":
     "Its read only adds what establishing pays to the question; without it the sentence leaves the amount out.",
+  "../shell/app-shell.tsx":
+    "Its reads are the Inbox's badge and the signed-in name in the nav: a failed one leaves the badge or the name out, and the Inbox page says its own failure.",
 };
 
 /** The read hooks a file imports from `@/lib/queries` (the write seam isn't a read). */

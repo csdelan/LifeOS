@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { RepeatIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DetailSection, PropertyList, PropertyRow } from "@/components/primitives/detail-section";
+import { ReadFailed } from "@/components/primitives/read-state";
 import { StatusPill } from "@/components/primitives/status-pill";
 import { LIST_PAGE, MAX_READ } from "@/components/primitives/use-paged";
 import { formatDay, formatDayFull } from "@/lib/dates";
@@ -42,7 +43,8 @@ export function RepeatPanel({
   // The newest few repetitions, then a page more each Show more, read on the server: a daily
   // Task's years of them don't all load to show six (code review CR121).
   const [limit, setLimit] = useState(FIRST_ROWS);
-  const { data: history } = useTaskSeriesHistory(repeating.seriesId, limit);
+  const historyRead = useTaskSeriesHistory(repeating.seriesId, limit);
+  const history = historyRead.data;
   // A repetition's own row, to offer Mark missed: it may be older than the rows read.
   const { data: own } = useListItem(repeating.isSeries ? undefined : subjectId);
   const changing = useWriteAction({ report: "toast", fallback: "Couldn't change it." });
@@ -147,6 +149,8 @@ export function RepeatPanel({
         </p>
       )}
 
+      {/* A failed read says so: the tally above is then the item's own, and no repetitions is not "none yet" (code review CR221). */}
+      <ReadFailed read={historyRead} what="The repetitions" />
       {rows.length > 0 ? (
         <div className="space-y-1">
           <p className="text-[0.8125rem] text-muted-foreground">Repetitions</p>

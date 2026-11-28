@@ -85,6 +85,21 @@ describe("Command palette: finding subjects", () => {
     expect(screen.queryByRole("group", { name: "Subjects" })).not.toBeInTheDocument();
   });
 
+  it("says a search that failed, never that nothing matches (code review CR221)", async () => {
+    const search = vi.spyOn(mockReads, "searchSubjects").mockRejectedValue(new Error("API 502"));
+    try {
+      const user = userEvent.setup();
+      renderPalette();
+      // Nothing in Navigate or Actions matches this, so only the search could answer.
+      await user.type(screen.getByRole("combobox"), "qzxv");
+      expect(await screen.findByRole("alert")).toHaveTextContent("The search failed to load.");
+      expect(screen.queryByText("Nothing matches.")).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+    } finally {
+      search.mockRestore();
+    }
+  });
+
   it("still opens a Goal on the Map", async () => {
     const user = userEvent.setup();
     renderPalette();

@@ -764,3 +764,4 @@ built.
   Built: CR218 (the agents' `calendar` and `life_snapshot` list a repeating Appointment's occurrences and never the series, as the day read does);
   CR219 (a read in `EventIndexTests` whose plan goes through its index and also scans all of `bsk.event` fails; the one that did, the recap's Inbox history, looks a flagged capture up by the log's primary key);
   CR220 (a status word a view or a function compares against, or defaults to, is one `StatusVocabulary` still has: `StatusLiteralTests` reads `db/schema/current.sql` too);
+  CR221 (the command palette says a failed search, never "Nothing matches.", and a repeating Task's panel says its repetitions didn't load; the read-failure scan reads the shell's and the Tasks' components, R24 in part);
