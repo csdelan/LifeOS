@@ -391,7 +391,7 @@ export function VoiceCaptureDialog({
               : (error ?? "")}
       </div>
 
-      {phase === "error" ? <p className="text-sm text-destructive">{error}</p> : null}
+      {phase === "error" ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
 
       {recording ? (
         <div className="space-y-3">
@@ -481,7 +481,7 @@ export function VoiceCaptureDialog({
               </Label>
             </div>
           ) : null}
-          {error ? <p className="text-xs text-destructive">{error}</p> : null}
+          {error ? <p role="alert" className="text-xs text-destructive">{error}</p> : null}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={discardAndClose}>
               Discard

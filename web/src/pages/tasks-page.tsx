@@ -369,7 +369,7 @@ function QuickTaskEntry() {
           More…
         </Button>
       </form>
-      {entryError ? <p className="mt-1 text-xs text-destructive">{entryError}</p> : null}
+      {entryError ? <p role="alert" className="mt-1 text-xs text-destructive">{entryError}</p> : null}
     </>
   );
 }

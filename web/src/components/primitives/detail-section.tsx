@@ -86,7 +86,7 @@ export function PropertyRow({
       <div className="min-w-0 space-y-1 text-sm leading-5">
         {children}
         {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
-        {error ? <p className="text-xs text-destructive">{error}</p> : null}
+        {error ? <p role="alert" className="text-xs text-destructive">{error}</p> : null}
       </div>
     </div>
   );

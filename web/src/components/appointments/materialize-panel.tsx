@@ -55,7 +55,7 @@ export function MaterializePanel({ seriesId, className }: { seriesId: string; cl
           <CalendarPlusIcon /> {pending ? "Making…" : "Make occurrences"}
         </Button>
       </div>
-      {error ? <p className="mt-2 text-xs text-destructive">{error}</p> : null}
+      {error ? <p role="alert" className="mt-2 text-xs text-destructive">{error}</p> : null}
     </div>
   );
 }
