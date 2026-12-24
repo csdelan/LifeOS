@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DashboardRead } from "@/lib/reads";
 import type { HabitDay } from "@/lib/habit-days";
 import type { AppointmentRow, CoverRead, SubjectListItem } from "@/lib/production-ui-types";
@@ -169,7 +169,13 @@ describe("FocusPage's Primary focus (TODAY-1, D6, focus plan G1)", () => {
 
 describe("FocusPage's milestones (focus plan G2)", () => {
   beforeEach(() => {
+    // Before the milestones' dates: a date chip words one that has passed as days overdue.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 10, 17, 12, 0, 0));
     dashboard = base;
+  });
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("lists the focus Goal's sub-goals with their target dates, above its projects", () => {

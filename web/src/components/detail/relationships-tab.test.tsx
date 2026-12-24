@@ -1,5 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RelationshipsTab } from "@/components/detail/relationships-tab";
 import type { RelationEdge } from "@/lib/production-ui-types";
 
@@ -21,6 +21,15 @@ vi.mock("@/lib/queries", () => ({
 }));
 
 describe("RelationshipsTab", () => {
+  beforeEach(() => {
+    // Before the open Goal's target date: a date chip words one that has passed as days overdue.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 10, 17, 12, 0, 0));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("names a Goal's Goals its sub-goals, each with its status and target date (focus plan G2)", () => {
     relations = {
       parents: [edge("Value", "Steward of my health")],
