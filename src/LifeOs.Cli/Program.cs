@@ -3,6 +3,13 @@ using LifeOs.Infrastructure;
 
 var bsk = BskRoot.Create();
 var parsed = bsk.Parse(args);
+// A command line that doesn't parse gets its errors, before anything reads an option: reading one
+// whose value is missing (`bsk check -c`) throws.
+if (parsed.Errors.Count > 0)
+{
+    return await parsed.InvokeAsync();
+}
+
 // A connection string left in the environment says where it points before anything runs (code review CR59).
 if (KernelConnectionString.AmbientRemoteNotice(
         parsed.GetValue(bsk.Connection),

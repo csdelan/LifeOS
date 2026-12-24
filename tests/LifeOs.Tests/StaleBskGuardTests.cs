@@ -1,5 +1,4 @@
 using System.CommandLine;
-using System.Diagnostics;
 using Dapper;
 using LifeOs.Cli;
 using LifeOs.Cli.Commands;
@@ -29,18 +28,6 @@ public sealed class StaleBskGuardTests(PostgresFixture postgres)
         root.Subcommands.Add(NewCommand.Create(Connection, json));
         root.Subcommands.Add(JournalCommand.Create(Connection, json));
         return root.Parse([.. args, "--connection", connectionString]);
-    }
-
-    /// <summary>
-    /// bsk.dll in its own build output, built alongside these tests (same configuration and
-    /// framework): the copy beside the test binaries runs with the tests' dependencies, not its own.
-    /// </summary>
-    private static string BskBuild()
-    {
-        var framework = new DirectoryInfo(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
-        var path = Path.Combine(RepoRoot.Path, "src", "LifeOs.Cli", "bin", framework.Parent!.Name, framework.Name, "bsk.dll");
-        Assert.True(File.Exists(path), $"No bsk build at {path}.");
-        return path;
     }
 
     private static async Task FromTheFutureAsync(string connectionString)
@@ -99,24 +86,9 @@ public sealed class StaleBskGuardTests(PostgresFixture postgres)
         await FromTheFutureAsync(db.ConnectionString);
         var title = $"Fix the gate {Guid.NewGuid():N}";
 
-        var start = new ProcessStartInfo("dotnet")
-        {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-        };
-        foreach (var arg in new[] { BskBuild(), "new", "Task", title, "--connection", db.ConnectionString })
-        {
-            start.ArgumentList.Add(arg);
-        }
+        var (exit, _, stderr) = await BskProcess.RunAsync(["new", "Task", title, "--connection", db.ConnectionString], Ct);
 
-        start.Environment.Remove("BSK_CONNECTION_STRING");
-        using var process = Process.Start(start)!;
-        var stderr = await process.StandardError.ReadToEndAsync(Ct);
-        await process.StandardOutput.ReadToEndAsync(Ct);
-        await process.WaitForExitAsync(Ct);
-
-        Assert.Equal(1, process.ExitCode);
+        Assert.Equal(1, exit);
         Assert.Contains("older than the database", stderr, StringComparison.Ordinal);
         await using var check = new NpgsqlConnection(db.ConnectionString);
         Assert.False(await check.ExecuteScalarAsync<bool>(new CommandDefinition(
