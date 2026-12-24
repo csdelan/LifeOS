@@ -225,6 +225,8 @@ public sealed class RewardHabitTests(ClassDatabase classDb) : IClassFixture<Clas
         var kernel = Build();
         var habit = await HabitAsync(kernel, startOffset: 7);
         var milestoneKey = AwardKeys.Streak(7, habit.Id, Today.AddDays(-6));
+        // A day recorded before the wallet opened never pays, and this test may be the first to open it.
+        await kernel.Rewards.OpenAsync(cancellationToken: Ct);
         await RecordRawAsync(habit, AdherenceResults.Followed, [6, 5, 4, 3, 2, 1]);
         Assert.Contains(
             (await RecordAsync(kernel, habit, AdherenceResults.Followed)).Awards,

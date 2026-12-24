@@ -95,7 +95,8 @@ LifeOS is Chris's personal life tracker, and his real life data lives in it.
   its class takes `IClassFixture<ClassDatabase>`, one copy its tests share. A kernel on either
   comes from its `Kernel` or `Services()`, in the database's zone. A test that reads a total over
   every row (the wallet, a day's ledger or domain credit) takes its own; on a shared one, the
-  wallet may have opened in an earlier test, so read when from `OpenAsync`. There's no serial
+  wallet may or may not have opened in an earlier test, so call `OpenAsync`, which says when it did,
+  before recording a day that should pay. There's no serial
   collection: every class runs alongside the others. Fake time with `TestClock`.
 - What a read or write costs on three years of made-up use: `DomainTestDatabase.CreateSeededAsync`
   copies the seeded template (`tests/LifeOs.Tests/Scale/seed.sql`, made once a run), and
@@ -119,7 +120,9 @@ LifeOS is Chris's personal life tracker, and his real life data lives in it.
 - CI (`.github/workflows/ci.yml`) runs all of this on Linux: the .NET and unit tests in **UTC**,
   Playwright in Pacific (`web/playwright.config.ts` sets the browser's `timezoneId` and the test
   runner's `TZ`). A test that depends on the local clock or time zone can pass on Chris's PC and
-  fail in CI, which also skips the staging deploy. Run it with `TZ=UTC` to see what CI sees.
+  fail in CI, which also skips the staging deploy. To see what CI sees, run the .NET tests with
+  `./test.ps1 -Utc` (then any filter), which runs them on Linux in a container: .NET on Windows
+  ignores `TZ`. The web's unit tests do follow `TZ=UTC`.
 - Before committing, run the .NET tests if you touched C# or SQL, and the web lint, typecheck and
   tests if you touched `web/`.
 
