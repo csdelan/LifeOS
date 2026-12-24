@@ -20,6 +20,9 @@
     <!-- Web API -->
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.15" />
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />
+    <!-- Not used directly: JwtBearer's token library brings 10.0.2, which CVE-2026-128145 covers.
+         Drop this line once the library asks for 10.0.16 or later itself. -->
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageVersion Include="Swashbuckle.AspNetCore.SwaggerUI" Version="11.0.1" />
 
     <!-- MCP server for outside agents (agent-access plan §4), the official C# SDK -->
