@@ -109,28 +109,28 @@ export const subjectFormSchema = z
     person: z.string(),
     alsoInvolved: z.array(z.string()),
     tags: z.string(),
-    attrs: z.record(z.string()),
+    attrs: z.record(z.string(), z.string()),
     shown: z.object({ status: z.string(), targetDate: z.boolean(), parents: z.number() }).optional(),
   })
   .superRefine((val, ctx) => {
     const type = val.type as SubjectType;
     if (!val.title.trim()) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["title"],
         message: `${titleLabelFor(type)} is required`,
       });
     }
     if (type === "Person" && !val.attrs.person_kind) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["attrs", "person_kind"],
         message: "Human or AI is required",
       });
     }
     if (type === "Value" && val.mode === "create" && !val.attrs.statement?.trim()) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["attrs", "statement"],
         message: "An Identity Statement needs its statement.",
       });
@@ -141,11 +141,11 @@ export const subjectFormSchema = z
         ? goalRefusal(val.shown?.status ?? null, val.shown?.targetDate ?? false, val.status, !!val.attrs.target_date?.trim())
         : null;
     if (activation) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["attrs", "target_date"], message: activation });
+      ctx.addIssue({ code: "custom", path: ["attrs", "target_date"], message: activation });
     }
     if (type === "Goal" && !val.parent) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["parent"],
         message: "Connect this Goal to an Identity Statement, or put it under a Goal.",
       });
@@ -155,7 +155,7 @@ export const subjectFormSchema = z
         ? habitRefusal(val.shown ? val.shown.parents : null, selectedParentIds(val as SubjectFormValues).length)
         : null;
     if (parentless) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["parents"], message: parentless });
+      ctx.addIssue({ code: "custom", path: ["parents"], message: parentless });
     }
   });
 

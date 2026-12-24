@@ -46,3 +46,6 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "Microsoft.AspNetCore.*"
         update-types: ["version-update:semver-major"]
+      # Npgsql's majors come out with .NET's; 11 waits for the same move (#49).
+      - dependency-name: "Npgsql"
+        update-types: ["version-update:semver-major"]
