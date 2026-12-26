@@ -1,4 +1,5 @@
 using Dapper;
+using LifeOs.Application.Abstractions;
 using LifeOs.Application.Subjects;
 using LifeOs.Domain;
 using Microsoft.Extensions.DependencyInjection;
@@ -97,5 +98,37 @@ public sealed class DecisionServiceTests(ClassDatabase classDb) : IClassFixture<
             "SELECT relation FROM bsk.subject_relation WHERE from_subject = @from AND to_subject = @to;",
             new { from = reversal.Decision.Id, to = prior.Decision.Id }, cancellationToken: Ct));
         Assert.Equal(SubjectRelations.Supersedes, relation);
+    }
+
+    /// <summary>
+    /// Code review CR226: a title that names nothing, or two items, is refused before the Decision
+    /// is made. It was made first, so correcting the title and trying again made a second.
+    /// </summary>
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    public async Task A_decision_refused_for_what_it_links_to_is_not_stored(bool resultsIn, bool ambiguous)
+    {
+        var provider = Provider();
+        var ns = Guid.NewGuid().ToString("N");
+        var named = $"no such plan {ns}";
+        if (ambiguous)
+        {
+            var subjects = provider.GetRequiredService<SubjectService>();
+            await subjects.CreateAsync(SubjectTypes.Project, $"{named} one", cancellationToken: Ct);
+            await subjects.CreateAsync(SubjectTypes.Project, $"{named} two", cancellationToken: Ct);
+        }
+
+        var title = $"decide {ns}";
+        var input = resultsIn ? new DecisionInput(title, ResultsIn: named) : new DecisionInput(title, Supersedes: named);
+        var refused = await Assert.ThrowsAnyAsync<KernelRefusalException>(
+            () => provider.GetRequiredService<DecisionService>().DecideAsync(input, Ct));
+        Assert.True(ambiguous ? refused is AmbiguousSubjectException : refused is SubjectNotFoundException);
+
+        await using var connection = new NpgsqlConnection(classDb.ConnectionString);
+        Assert.Equal(0, await connection.ExecuteScalarAsync<long>(new CommandDefinition(
+            "SELECT count(*) FROM bsk.subject WHERE title = @title;", new { title }, cancellationToken: Ct)));
     }
 }

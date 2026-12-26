@@ -16,6 +16,15 @@ public sealed class DecisionService(SubjectService subjects, RelationService rel
     public async Task<DecisionResult> DecideAsync(
         DecisionInput input, CancellationToken cancellationToken = default)
     {
+        // What it links to is found before the Decision is made (code review CR226): a title that
+        // named nothing was refused with the Decision already stored, and the retry made a second.
+        var target = string.IsNullOrWhiteSpace(input.ResultsIn)
+            ? null
+            : await subjects.ResolveAsync(input.ResultsIn, cancellationToken);
+        var prior = string.IsNullOrWhiteSpace(input.Supersedes)
+            ? null
+            : await subjects.ResolveAsync(input.Supersedes, cancellationToken);
+
         var attributes = new JsonObject();
         if (input.Alternatives is { Count: > 0 } alternatives)
         {
@@ -32,24 +41,18 @@ public sealed class DecisionService(SubjectService subjects, RelationService rel
             SubjectTypes.Decision, input.Title, attributes.ToJsonString(), cancellationToken: cancellationToken);
 
         // A Decision may result in a subject, or in nothing at all.
-        Guid? resultsIn = null;
-        if (!string.IsNullOrWhiteSpace(input.ResultsIn))
+        if (target is not null)
         {
-            var target = await subjects.ResolveAsync(input.ResultsIn, cancellationToken);
             await relations.LinkResolvedAsync(decision, SubjectRelations.ResultsIn, target, cancellationToken);
-            resultsIn = target.Id;
         }
 
         // A Decision may supersede a prior Decision (reversal trail).
-        Guid? supersedes = null;
-        if (!string.IsNullOrWhiteSpace(input.Supersedes))
+        if (prior is not null)
         {
-            var prior = await subjects.ResolveAsync(input.Supersedes, cancellationToken);
             await relations.LinkResolvedAsync(decision, SubjectRelations.Supersedes, prior, cancellationToken);
-            supersedes = prior.Id;
         }
 
-        return new DecisionResult(decision, resultsIn, supersedes);
+        return new DecisionResult(decision, target?.Id, prior?.Id);
     }
 
     private static void AddIfPresent(JsonObject target, string key, string? value)
