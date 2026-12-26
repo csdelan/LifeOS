@@ -104,7 +104,8 @@ public sealed class RewardsTools(RewardReader rewards, McpReads reads)
         var stamp = await reads.NowAsync(cancellationToken);
         var span = Math.Clamp(days ?? 7, 1, AreaRange.MaxDays);
         var wallet = await rewards.GetWalletAsync(cancellationToken);
-        var daily = await rewards.GetDailyAsync(stamp.Today.AddDays(1 - span), stamp.Today, reads.HomeTimeZone, cancellationToken);
+        // The read leaves its end out, so today is in only when the end is tomorrow (code review CR225).
+        var daily = await rewards.GetDailyAsync(stamp.Today.AddDays(1 - span), stamp.Today.AddDays(1), reads.HomeTimeZone, cancellationToken);
         var catalog = await rewards.GetRewardsAsync(false, cancellationToken);
         var domains = await rewards.GetDomainsAsync(cancellationToken);
         var report = await rewards.GetDomainReportAsync(span, cancellationToken);

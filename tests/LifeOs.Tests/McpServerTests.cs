@@ -468,6 +468,29 @@ public sealed class McpServerTests(PostgresFixture postgres, ClassDatabase class
         Assert.DoesNotContain(series.Id.ToString(), snapshot, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// Code review CR225: the tool gave the ledger today as its end, which the read leaves out, so
+    /// what Chris earned today was never there and one day was refused.
+    /// </summary>
+    [Fact]
+    public async Task The_rewards_tools_daily_ledger_covers_the_days_asked_for_with_today()
+    {
+        await using var db = await DomainTestDatabase.CreateAsync(postgres, Ct);
+        await using var host = await StartAsync(db.ConnectionString);
+        var task = await PostSubjectAsync(host, new { type = SubjectTypes.Task, title = "Sweep the porch" });
+        await db.Get<BountyService>().SetAsync(task.Urn, trigger: null, new Dictionary<string, long> { [Currencies.Coins] = 5 }, cancellationToken: Ct);
+        await db.Get<StatusService>().ChangeStatusAsync(task.Urn, "Completed", Ct);
+        var today = (await db.TodayAsync()).ToString("yyyy-MM-dd");
+
+        await using var client = await ConnectAsync(host, ApiTestHost.TokenFor(clientId: Agent));
+        foreach (var days in new[] { 1, 7, 92 })
+        {
+            var daily = (await CallAsync(client, "rewards", new() { ["days"] = days })).GetProperty("daily");
+            var earned = Assert.Single(daily.EnumerateArray(), d => d.GetProperty("date").GetString() == today);
+            Assert.Equal(5, earned.GetProperty("earned").GetProperty(Currencies.Coins).GetInt64());
+        }
+    }
+
     [Fact]
     public async Task The_inbox_passes_a_long_dictation_whole_and_says_when_it_cuts_one()
     {
