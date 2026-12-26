@@ -117,6 +117,10 @@ public sealed class CastGuardTests(PostgresFixture postgres, ClassDatabase class
     [InlineData("""{"freq":"monthly","day":"first"}""", 0)]
     [InlineData("""{"freq":"weekly","on":"mon"}""", 0)]
     [InlineData("""{"freq":"interval","every":2,"unit":"days"}""", 5)]
+    // A step past what a date can hold (code review CR229) is the first day alone, not an error.
+    [InlineData("""{"freq":"interval","every":200000000,"unit":"days"}""", 1)]
+    [InlineData("""{"freq":"interval","every":999999999,"unit":"weeks"}""", 1)]
+    [InlineData("""{"freq":"interval","every":999999999,"unit":"months"}""", 1)]
     [InlineData("""{"freq":"interval","every":"2","unit":"days"}""", 5)]
     public async Task A_repeat_pattern_reads_a_number_it_cant_use_as_no_dates(string pattern, int dates)
     {

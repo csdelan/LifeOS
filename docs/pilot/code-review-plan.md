@@ -773,4 +773,5 @@ built.
   Built: CR225 (the agents' `rewards` tool covers the days asked for with today, and one day answers);
   CR226 (`bsk decide` finds what a Decision links to before it makes it, so a mistyped title stores nothing);
   CR227 (a typed attribute's key is stored in its one spelling, at every door; `Due` was checked as `due` and read by nothing);
-  CR228 (`bsk lab set` refuses a test given twice, or both dropped and given; the merge is `LabVisitChanges`).
+  CR228 (`bsk lab set` refuses a test given twice, or both dropped and given; the merge is `LabVisitChanges`);
+  CR229 (migration 0079: a repeat whose step passes what a date can hold falls on its first day, not an error).

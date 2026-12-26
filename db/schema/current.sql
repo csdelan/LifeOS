@@ -1,4 +1,4 @@
--- The LifeOS schema as migrations 0001 to 0078 leave it. GENERATED: don't edit it.
+-- The LifeOS schema as migrations 0001 to 0079 leave it. GENERATED: don't edit it.
 -- Change the schema with a new migration in db/migrations, then run
 -- ./scripts/update-schema.ps1 to regenerate this file. CI fails while it is stale.
 --
@@ -2153,7 +2153,7 @@ AS $function$
 DECLARE
     freq  text := recur->>'freq';
     every int;
-    step  interval;
+    step  bigint;
     day_n int;
 BEGIN
     IF recur IS NULL OR freq IS NULL OR win_start > win_end THEN
@@ -2201,19 +2201,17 @@ BEGIN
                  LATERAL (SELECT (anchor + make_interval(months => every * k))::date) AS x(occ)
             WHERE occ BETWEEN win_start AND win_end;
         ELSE
-            step := CASE recur->>'unit'
-                        WHEN 'days'  THEN make_interval(days  => every)
-                        WHEN 'weeks' THEN make_interval(weeks => every)
-                        ELSE NULL
-                    END;
+            -- Counted in whole days from the anchor, as far as the window's end, so a step past what
+            -- a date can hold (CR229) is the anchor alone.
+            step := every::bigint * CASE recur->>'unit' WHEN 'days' THEN 1 WHEN 'weeks' THEN 7 END;
             IF step IS NULL THEN
                 RETURN;
             END IF;
-            -- Phased from the anchor; keep only those inside the window.
             RETURN QUERY
-            SELECT d::date
-            FROM generate_series(anchor::timestamp, win_end::timestamp, step) d
-            WHERE d::date >= win_start;
+            SELECT occ
+            FROM generate_series(greatest(0, (win_start - anchor) / step), (win_end - anchor) / step) k,
+                 LATERAL (SELECT anchor + (k * step)::int) AS x(occ)
+            WHERE occ BETWEEN win_start AND win_end;
         END IF;
 
     ELSIF freq = 'monthly' THEN
