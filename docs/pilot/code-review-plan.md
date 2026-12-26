@@ -777,4 +777,5 @@ built.
   CR229 (migration 0079: a repeat whose step passes what a date can hold falls on its first day, not an error);
   CR230 (the Pilot's Vision buttons move the item picked last);
   CR231 (every time the Pilot shows is the home zone's, R28 in part);
-  CR232 (a habit's status, dates or pattern refresh its days on the web, and every write that refreshes the habits is held to it).
+  CR232 (a habit's status, dates or pattern refresh its days on the web, and every write that refreshes the habits is held to it);
+  CR233 (the item detail says beside Save why the form was refused, whichever tab is open).

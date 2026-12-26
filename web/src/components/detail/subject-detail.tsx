@@ -63,6 +63,7 @@ import { TagsTab } from "./tags-tab";
 import { HistoryTab } from "./history-tab";
 import { OverviewTab } from "./overview-tab";
 import { useWriteAction } from "@/lib/write-action";
+import { formRefusal } from "@/lib/form-refusal";
 import { normalizeTitle } from "@/lib/titles";
 import { ReadFailed } from "@/components/primitives/read-state";
 import { useDirty } from "@/components/shell/unsaved-edits";
@@ -378,7 +379,7 @@ function ItemDetail({
                 </Button>
                 <Button
                   size="sm"
-                  onClick={() => void form.handleSubmit(save)()}
+                  onClick={() => void form.handleSubmit(save, (errors) => setSaveError(formRefusal(errors)))()}
                   disabled={!dirty || saving.pending}
                 >
                   Save

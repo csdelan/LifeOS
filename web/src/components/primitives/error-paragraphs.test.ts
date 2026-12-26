@@ -38,6 +38,22 @@ describe("error paragraphs (code review CR222)", () => {
     expect(found.map((p) => p.where.split(":")[0])).toContain("/src/pages/tasks-page.tsx");
   });
 
+  // The exemptions above hold only while the form's alert does say it: the detail's Save gave
+  // handleSubmit no handler for a refused form, so nothing did (code review CR233).
+  it("in the forms exempted are said by an alert when the form is refused", () => {
+    const calls = Object.entries(sources).flatMap(([file, source]) =>
+      // The one argument is a name, so what follows it says whether a second is there.
+      [...source.matchAll(/\.handleSubmit\(\s*\w+\s*(,?)/g)].map((m) => ({ file, handled: m[1] === "," })),
+    );
+    expect(calls.map((c) => c.file)).toEqual(
+      expect.arrayContaining([
+        "/src/components/create/new-subject-dialog.tsx",
+        "/src/components/detail/subject-detail.tsx",
+      ]),
+    );
+    expect(calls.filter((c) => !c.handled).map((c) => c.file)).toEqual([]);
+  });
+
   it("are announced, not only red", () => {
     const silent = found
       .filter((p) => !/role="(alert|status)"|aria-live=/.test(p.tag))

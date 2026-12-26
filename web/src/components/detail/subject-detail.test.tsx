@@ -73,6 +73,30 @@ describe("SubjectDetail edit session", () => {
   });
 });
 
+// Save on a form its schema refuses wrote nothing and said nothing beside Save: the field's own error
+// is on the Overview tab, so on any other the button looked dead (code review CR233).
+describe("SubjectDetail Save says why the form was refused", () => {
+  beforeEach(() => {
+    resetStore();
+  });
+
+  it("beside Save, whichever tab is open, and only until the save goes through", async () => {
+    const user = userEvent.setup();
+    renderDetail("goal-lifeos");
+    await screen.findByRole("heading", { name: /Ship LifeOS production UI/i }, { timeout: 4000 });
+    await user.click(screen.getByRole("button", { name: "Edit" }));
+    const target = screen.getByLabelText(/Target date/i);
+    const before = (target as HTMLInputElement).value;
+    expect(before).not.toBe("");
+    await user.clear(target);
+
+    await user.click(screen.getByRole("tab", { name: /History/ }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/target date/i);
+    expect(getState().details["goal-lifeos"]?.targetDate).toBe(before);
+  });
+});
+
 // Edit started from the subject alone, and a save writes every attribute and only adds parents, so a
 // form opened before its other reads wrote blanks or a second parent (code review CR149).
 describe("SubjectDetail Edit waits for the reads its form starts from", () => {

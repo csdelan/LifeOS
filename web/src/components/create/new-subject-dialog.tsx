@@ -56,6 +56,7 @@ import {
   subjectFormSchema,
   type SubjectFormValues,
 } from "@/lib/subject-forms";
+import { formRefusal } from "@/lib/form-refusal";
 import { errorText, useWriteAction } from "@/lib/write-action";
 
 export type CreateParent = { id: string; title: string; type: SubjectType };
@@ -120,8 +121,7 @@ export function NewSubjectDialog({
 
   // The dialog scrolls, so a field error can sit out of view; repeat it by Save.
   function onInvalid(errors: FieldErrors<SubjectFormValues>) {
-    const messages = collectMessages(errors);
-    setSubmitError(messages.length ? messages.join(" ") : "Check the highlighted fields.");
+    setSubmitError(formRefusal(errors));
   }
 
   async function onSubmit(values: SubjectFormValues) {
@@ -372,19 +372,6 @@ function PendingLinkNote({ link, type }: { link: PendingLink; type: SubjectType 
       </p>
     </div>
   );
-}
-
-function collectMessages(errors: unknown): string[] {
-  if (!errors || typeof errors !== "object") return [];
-  const out: string[] = [];
-  for (const [key, value] of Object.entries(errors as Record<string, unknown>)) {
-    // `ref` is the field's DOM node; walking it would recurse through React internals.
-    if (key === "ref" || !value || typeof value !== "object") continue;
-    const message = (value as { message?: unknown }).message;
-    if (typeof message === "string" && message) out.push(message);
-    else out.push(...collectMessages(value));
-  }
-  return [...new Set(out)];
 }
 
 function seedValues(
