@@ -769,3 +769,4 @@ built.
   CR223 (each page's accessibility scan waits for the page to have drawn, `drawn` in `e2e/support.ts`: its heading up, no skeleton left, not the failed page);
   CR224 (the test that an area switched off keeps its attribute keys from agents calls every read tool the server lists, and a tool it doesn't call fails it; none leaked).
   The review's "Not fixed tonight" says why each of the rest waits, first of all a working-tree `bsk` that migrates a remote database after only a notice, and promotion's several commits.
+- **2026-12-26** at 5353820: 6.8 (+0.2; 6.82 from 6.65). [Review](../agents/quality-reviews/2026-12-26.md).
