@@ -135,6 +135,37 @@ public sealed class AttributeValuesTests(ClassDatabase classDb) : IClassFixture<
         Assert.Equal("true", await ReadAttributeAsync(id, "all_day"));
     }
 
+    /// <summary>
+    /// Code review CR227: a typed key in another case was checked as the key it meant and stored as
+    /// typed, so <c>bsk set due</c> spelled <c>Due</c> said it had set the day and no view read it.
+    /// Every typed key, on every type, is stored in its one spelling by an edit and by a create.
+    /// </summary>
+    [Fact]
+    public async Task A_typed_key_in_another_case_is_stored_in_its_one_spelling()
+    {
+        await using var kernel = classDb.Kernel();
+        var edits = kernel.GetRequiredService<AttributeService>();
+        var task = await kernel.GetRequiredService<SubjectService>()
+            .CreateAsync(SubjectTypes.Task, $"Mend the gate {Guid.NewGuid():N}", "{}", cancellationToken: Ct);
+
+        var set = await edits.SetAsync(task.Urn, [new AttributeAssignment("Due", "2026-12-01")], Ct);
+        Assert.Equal(["due"], set.SetKeys);
+        Assert.Equal("2026-12-01", await ReadAttributeAsync(task.Id, "due"));
+        Assert.Null(await ReadAttributeAsync(task.Id, "Due"));
+
+        // Cleared by either spelling, and so is one stored before under the wrong one.
+        await edits.SetAsync(task.Urn, [new AttributeAssignment("DUE", null)], Ct);
+        Assert.Null(await ReadAttributeAsync(task.Id, "due"));
+
+        var (exit, output, error) = await BskAsync(
+            ["new", "Task", $"Oil the gate {Guid.NewGuid():N}", "--attr", "Due=2026-12-02", "PRIORITY=high", "--json"]);
+        Assert.True(exit == 0, error);
+        var made = JsonDocument.Parse(output).RootElement.GetProperty("id").GetGuid();
+        Assert.Equal("2026-12-02", await ReadAttributeAsync(made, "due"));
+        Assert.Equal("High", await ReadAttributeAsync(made, "priority"));
+        Assert.Null(await ReadAttributeAsync(made, "Due"));
+    }
+
     private async Task<(int Exit, string Out, string Error)> BskAsync(string[] args)
         => await ConsoleCapture.RunAsync(() => BskRoot.Create().Command
             .Parse([.. args, "--connection", classDb.ConnectionString])

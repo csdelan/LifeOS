@@ -47,6 +47,15 @@ public sealed class AttributeService(
             throw new ArgumentException("An attribute key must not be blank.");
         }
 
+        // A typed key is the one its views read, whatever case it came in (code review CR227). Clearing
+        // one clears the spelling given as well, so a value stored under it before can be taken off.
+        var given = assignments;
+        assignments = given
+            .Select(a => a with { Key = AttributeValues.CanonicalKey(subject.Type, a.Key) })
+            .Concat(given.Where(a => string.IsNullOrWhiteSpace(a.Value)
+                && AttributeValues.CanonicalKey(subject.Type, a.Key) != a.Key.Trim()))
+            .ToList();
+
         // A key with a verb of its own is refused before anything is written (code review CR49).
         ReservedAttributes.Check(subject.Type, assignments.Select(a => a.Key));
 

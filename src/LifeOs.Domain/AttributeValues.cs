@@ -11,7 +11,8 @@ namespace LifeOs.Domain;
 /// list that compares days as text then misread the item. The services every door shares
 /// (<c>AttributeService</c>, <c>SubjectCreationService</c>) refuse from this one table, in these
 /// words, and store the canonical form (<c>High</c> for <c>high</c>, <c>true</c> for <c>True</c>).
-/// A key not listed here is free text. A blank value clears a key and isn't checked.
+/// A key not listed here is free text. A blank value clears a key and isn't checked. The key is
+/// stored in its one spelling too (<see cref="CanonicalKey"/>, code review CR227).
 /// </summary>
 public static class AttributeValues
 {
@@ -65,6 +66,26 @@ public static class AttributeValues
     /// <summary>The keys checked on a <paramref name="type"/>, for a door that lists them.</summary>
     public static IReadOnlyList<string> KeysFor(string type)
         => Table.Where(r => string.Equals(r.Type, type, StringComparison.Ordinal)).Select(r => r.Key).ToList();
+
+    /// <summary>
+    /// The one spelling of a typed key on a <paramref name="type"/>: <c>due</c> for <c>Due</c>, which
+    /// was checked as the day it meant and then stored where no view reads it (code review CR227).
+    /// A <c>recurrence</c> and a Value's <c>statement</c> count too, though their own services check
+    /// them. Any other key is Chris's own and comes back as it was typed.
+    /// </summary>
+    public static string CanonicalKey(string type, string key)
+    {
+        var typed = key.Trim();
+        bool Is(string known) => string.Equals(known, typed, StringComparison.OrdinalIgnoreCase);
+        if (Is(Recurrence.AttributeKey))
+        {
+            return Recurrence.AttributeKey;
+        }
+
+        return type == SubjectTypes.Value && Is(ValueStatements.AttributeKey)
+            ? ValueStatements.AttributeKey
+            : Table.FirstOrDefault(r => string.Equals(r.Type, type, StringComparison.Ordinal) && Is(r.Key))?.Key ?? typed;
+    }
 
     /// <summary>
     /// <paramref name="value"/> as it's stored on a <paramref name="type"/>'s <paramref name="key"/>,
@@ -163,14 +184,27 @@ public static class AttributeValues
 
     /// <summary>
     /// Checks every string value in <paramref name="attributes"/> for a new <paramref name="type"/>,
-    /// writing each canonical form back, and answers whether any changed. A value that isn't text
-    /// (a recurrence object, a flag written as JSON true) is left to its own check.
+    /// writing each canonical form back under its one spelling, and answers whether any changed. A
+    /// value that isn't text (a recurrence object, a flag written as JSON true) is left to its own
+    /// check, and a key given in two spellings is refused.
     /// </summary>
     public static bool Canonicalize(string type, JsonObject attributes)
     {
         var changed = false;
-        foreach (var (key, node) in attributes.ToList())
+        foreach (var (typed, node) in attributes.ToList())
         {
+            var key = CanonicalKey(type, typed);
+            if (!string.Equals(key, typed, StringComparison.Ordinal))
+            {
+                attributes.Remove(typed);
+                if (!attributes.TryAdd(key, node))
+                {
+                    throw new ArgumentException($"{key} is given twice.");
+                }
+
+                changed = true;
+            }
+
             if (node is not JsonValue value || !value.TryGetValue<string>(out var text))
             {
                 continue;
