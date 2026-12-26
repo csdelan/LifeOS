@@ -171,32 +171,7 @@ internal static class LabCommand
                     parseResult.GetValue(atOption), provider.GetRequiredService<MetricReadingService>(), cancellationToken);
                 var units = ParseUnits(parseResult.GetValue(unitOption) ?? []);
                 var changes = (parseResult.GetValue(resultsArgument) ?? []).Select(text => ParseResult(text, units)).ToList();
-                var drops = parseResult.GetValue(dropOption) ?? [];
-                foreach (var drop in drops)
-                {
-                    if (!current.Results.Any(r => Same(r.Metric.Name, drop)))
-                    {
-                        throw new ArgumentException($"This visit has no {drop.Trim()} result to drop.");
-                    }
-                }
-
-                var results = new List<LabResultEntry>();
-                foreach (var kept in current.Results.Where(r => !drops.Any(d => Same(r.Metric.Name, d))))
-                {
-                    var change = changes.FirstOrDefault(c => Same(c.Test, kept.Metric.Name));
-                    var reading = kept.Reading;
-                    results.Add(change is null
-                        ? new LabResultEntry(kept.Metric.Name, reading.Value, reading.Low, reading.High, reading.Note, Reading: reading.Id.ToString())
-                        : change with
-                        {
-                            Low = change.Low ?? (change.High is null ? reading.Low : null),
-                            High = change.High ?? (change.Low is null ? reading.High : null),
-                            Note = change.Note ?? reading.Note,
-                            Reading = reading.Id.ToString()
-                        });
-                }
-
-                results.AddRange(changes.Where(c => !current.Results.Any(r => Same(r.Metric.Name, c.Test))));
+                var results = LabVisitChanges.Apply(current, changes, parseResult.GetValue(dropOption) ?? []);
                 var read = await service.SaveAsync(
                     current.Visit.Id.ToString(),
                     new LabVisitEntry(at, parseResult.GetValue(labOption), parseResult.GetValue(noteOption), results),
@@ -400,8 +375,6 @@ internal static class LabCommand
         => decimal.TryParse(text.Trim(), NumberStyles.Number, CultureInfo.InvariantCulture, out var value)
             ? value
             : throw new ArgumentException($"'{text.Trim()}' isn't a number: give {test}'s result as e.g. 104 or 1.02.");
-
-    private static bool Same(string a, string b) => string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
 
     private static string Short(Guid id) => id.ToString("N")[..8];
 

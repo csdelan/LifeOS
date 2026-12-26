@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using LifeOs.Application.Measurements;
+using LifeOs.Cli;
 using LifeOs.Cli.Commands;
 using LifeOs.Domain;
 
@@ -222,6 +223,37 @@ public sealed class LabVisitTests(PostgresFixture postgres)
         Assert.Contains("low..high", Assert.Throws<ArgumentException>(() => LabCommand.ParseResult("Glucose=104@70-100", units)).Message);
         Assert.Contains("isn't a number", Assert.Throws<ArgumentException>(() => LabCommand.ParseResult("Glucose=high", units)).Message);
         Assert.Contains("--unit takes test=unit", Assert.Throws<ArgumentException>(() => LabCommand.ParseUnits(["TSH"])).Message);
+    }
+
+    /// <summary>
+    /// Code review CR228: <c>bsk lab set</c> put its changes over the visit's results itself, and
+    /// dropped what clashed without a word: a test given twice kept the first value, and a test
+    /// both dropped and given lost its new one.
+    /// </summary>
+    [Fact]
+    public async Task Bsk_lab_set_refuses_a_test_given_twice_or_both_dropped_and_given()
+    {
+        await using var db = await DomainTestDatabase.CreateAsync(postgres, Ct);
+        var visits = db.Get<LabVisitService>();
+        var id = (await visits.LogAsync(new LabVisitEntry(DateTimeOffset.UtcNow.AddDays(-1), "Quest", null,
+            [new("LDL", 120m, null, 99m), new("Glucose", 90m)]), Ct)).Visit.Id.ToString();
+        Task<(int Exit, string Out, string Error)> Set(params string[] args) => ConsoleCapture.RunAsync(() => BskRoot.Create().Command
+            .Parse(["lab", "set", id, .. args, "--connection", db.ConnectionString]).InvokeAsync(cancellationToken: Ct));
+
+        var twice = await Set("LDL=131", "ldl=113");
+        Assert.Equal(1, twice.Exit);
+        Assert.Contains("ldl is given twice", twice.Error, StringComparison.Ordinal);
+        var both = await Set("Glucose=104", "--drop", "glucose");
+        Assert.Equal(1, both.Exit);
+        Assert.Contains("glucose is both dropped and given", both.Error, StringComparison.Ordinal);
+        Assert.Equal([("LDL", 120m), ("Glucose", 90m)],
+            (await visits.GetAsync(id, Ct)).Results.Select(r => (r.Metric.Name, r.Reading.Value)).OrderByDescending(r => r.Value));
+
+        // One change, with the range kept, and one drop still go together.
+        var good = await Set("ldl=113", "--drop", "Glucose");
+        Assert.True(good.Exit == 0, good.Error);
+        var left = Assert.Single((await visits.GetAsync(id, Ct)).Results);
+        Assert.Equal(("LDL", 113m, 99m), (left.Metric.Name, left.Reading.Value, left.Reading.High));
     }
 
     [Fact]

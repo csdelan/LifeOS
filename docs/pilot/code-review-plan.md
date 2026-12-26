@@ -772,4 +772,5 @@ built.
 - **2026-12-26** at 5353820: 6.8 (+0.2; 6.82 from 6.65). [Review](../agents/quality-reviews/2026-12-26.md).
   Built: CR225 (the agents' `rewards` tool covers the days asked for with today, and one day answers);
   CR226 (`bsk decide` finds what a Decision links to before it makes it, so a mistyped title stores nothing);
-  CR227 (a typed attribute's key is stored in its one spelling, at every door; `Due` was checked as `due` and read by nothing).
+  CR227 (a typed attribute's key is stored in its one spelling, at every door; `Due` was checked as `due` and read by nothing);
+  CR228 (`bsk lab set` refuses a test given twice, or both dropped and given; the merge is `LabVisitChanges`).
