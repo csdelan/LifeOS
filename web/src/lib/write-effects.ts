@@ -83,6 +83,11 @@ export const moves = {
    * and a review's recap of what was done (code review CR143).
    */
   subjectLists: [qk.subjects, qk.dashboard, qk.recap] as QueryKeys,
+  /**
+   * The habits and their days: a habit's status, dates and pattern say which days it's due, so what
+   * changes one changes the other (code review CR232).
+   */
+  habitDays: [qk.habits, qk.occurrences] as QueryKeys,
   /** What an earn or a give-back moves (REWARD-1): the wallet, the ledger and the life domains. */
   earnings: [qk.wallet, qk.ledger, qk.domains] as QueryKeys,
   /**
@@ -154,7 +159,7 @@ export const writeEffects: { [K in Name]: Effect<K> } = {
           : req.type === "Person"
             ? [qk.people]
             : req.type === "Habit"
-              ? [qk.habits]
+              ? moves.habitDays
               : []),
       ...(req.parent ? [qk.relations(req.parent)] : []),
     ],
@@ -162,7 +167,7 @@ export const writeEffects: { [K in Name]: Effect<K> } = {
   promote: { says: (_, [, type]) => `Promoted to ${type}`, refreshes: () => [qk.inbox, ...moves.subjectLists] },
   setAttributes: {
     says: () => "Saved",
-    refreshes: ([subject]) => [...moves.subject(subject), ...moves.subjectLists, qk.habits, qk.areas, qk.people, qk.rewards],
+    refreshes: ([subject]) => [...moves.subject(subject), ...moves.subjectLists, ...moves.habitDays, qk.areas, qk.people, qk.rewards],
   },
   rename: {
     says: (renamed) => (renamed.changed ? renamedMessage(renamed) : null),
@@ -180,7 +185,7 @@ export const writeEffects: { [K in Name]: Effect<K> } = {
       ...moves.earnings,
       qk.timers,
       qk.inbox,
-      qk.habits,
+      ...moves.habitDays,
       qk.taskSeries,
     ],
   },
@@ -271,7 +276,7 @@ export const writeEffects: { [K in Name]: Effect<K> } = {
   renameShot: { says: () => "Shot renamed", refreshes: photoMoves },
   removeShot: { says: () => "Shot removed", refreshes: photoMoves },
   // On a Task it makes (or re-dates) a repetition, which shows in the lists (TASKS-3).
-  recur: { refreshes: ([subject]) => [...moves.subject(subject), ...moves.subjectLists, qk.habits, qk.taskSeries] },
+  recur: { refreshes: ([subject]) => [...moves.subject(subject), ...moves.subjectLists, ...moves.habitDays, qk.taskSeries] },
   materialize: { says: (result, [, through]) => materializedMessage(result, through), refreshes: () => moves.subjectLists },
   settleTasks: { refreshes: (_, result) => (result && result.made.length > 0 ? [...moves.subjectLists, qk.taskSeries] : []) },
   timer: {

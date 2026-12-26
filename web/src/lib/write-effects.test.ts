@@ -104,6 +104,33 @@ describe("the write effects", () => {
     expect(missing).toEqual([]);
   });
 
+  // Code review CR232: a habit's days come from its status, its dates and its pattern, and the three
+  // writes that change those refreshed the habits but not the days, so a habit just started read
+  // "Not due today". A write that moves the habits moves their days, or is listed here with why.
+  it("refresh a habit's days with the habits, but for the writes that can't move a day", () => {
+    const movesNoDay: Record<string, string> = {
+      setHabitTarget: "a target says when a habit is ready to establish, not which days it's due",
+    };
+    const has = (keys: readonly unknown[], key: unknown) => keys.some((k) => JSON.stringify(k) === JSON.stringify(key));
+    const habitArgs: Partial<Record<Name, unknown[]>> = { newSubject: [{ type: "Habit", title: "Stretch" }] };
+    const moving: string[] = [];
+    const behind: string[] = [];
+    for (const name of names) {
+      const effect = writeEffects[name] as { refreshes?: (args: unknown[], answer?: unknown) => unknown };
+      let keys: unknown;
+      try {
+        keys = effect.refreshes?.(habitArgs[name] ?? ["s1", "s2", "s3"], undefined);
+      } catch {
+        continue;
+      }
+      if (!Array.isArray(keys) || !has(keys, qk.habits)) continue;
+      moving.push(name);
+      if (!has(keys, qk.occurrences)) behind.push(name);
+    }
+    expect(moving).toEqual(expect.arrayContaining(["newSubject", "setAttributes", "setStatus", "recur", "archive", "adhere"]));
+    expect(behind.sort()).toEqual(Object.keys(movesNoDay).sort());
+  });
+
   it("refresh the review recap when a status changes", () => {
     const keys = writeEffects.setStatus.refreshes?.(["s1", "Completed"] as never, undefined as never);
     expect(keys).toContainEqual(qk.recap);
