@@ -68,6 +68,8 @@ public sealed class ChangeReader(NpgsqlDataSource dataSource)
                    m.subject_id, m.subject_urn, m.subject_type, m.subject_title,
                    m.status,
                    left(a.content, @maxText) AS text,
+                   length(a.content) > @maxText AS text_cut,
+                   length(m.payload::text) > @maxPayload AS payload_left_out,
                    CASE WHEN length(m.payload::text) <= @maxPayload THEN m.payload::text END AS payload,
                    CASE WHEN m.record IS NULL THEN 1
                         ELSE (SELECT count(*) FROM bsk.event v
@@ -169,8 +171,14 @@ public sealed class ChangeRow
     /// <summary>The event's text (a journal entry, a note, a capture), cut to 500 characters.</summary>
     public string? Text { get; set; }
 
+    /// <summary>The text is longer than what's here (code review CR234).</summary>
+    public bool TextCut { get; set; }
+
     /// <summary>The event's payload as JSON text, when it's at most 1 KB.</summary>
     public string? Payload { get; set; }
+
+    /// <summary>There is a payload, too long to pass on.</summary>
+    public bool PayloadLeftOut { get; set; }
 
     /// <summary>
     /// How many versions of this record there are: above 1 for an Oura record Oura re-sent as it

@@ -491,6 +491,39 @@ public sealed class McpServerTests(PostgresFixture postgres, ClassDatabase class
         }
     }
 
+    /// <summary>
+    /// Code review CR234: the change feed shortened a long text and left out a long payload without a
+    /// word, so an agent reviewing the week took half a journal entry for all of it.
+    /// </summary>
+    [Fact]
+    public async Task Recent_changes_says_when_it_shortened_a_text_or_left_out_a_payload()
+    {
+        await using var db = await DomainTestDatabase.CreateAsync(postgres, Ct);
+        await using var host = await StartAsync(db.ConnectionString);
+        var task = await PostSubjectAsync(host, new { type = SubjectTypes.Task, title = "Sweep the porch" });
+        var whole = new string('a', ChangeReader.MaxTextLength);
+        await PostOkAsync(host, "api/journal", new { subject = task.Id.ToString(), text = whole });
+        await PostOkAsync(host, "api/journal", new { subject = task.Id.ToString(), text = whole + "b" });
+        await PostOkAsync(host, "api/attributes", new
+        {
+            subject = task.Id.ToString(),
+            attrs = new Dictionary<string, string> { ["description"] = new string('c', ChangeReader.MaxPayloadLength) },
+        });
+
+        await using var client = await ConnectAsync(host, ApiTestHost.TokenFor(clientId: Agent));
+        var events = (await CallAsync(client, "recent_changes", new() { ["since"] = "1h" })).GetProperty("events").EnumerateArray().ToList();
+
+        var journal = events.Where(e => e.GetProperty("kind").GetString() == "journal").ToList();
+        Assert.Equal(2, journal.Count);
+        Assert.All(journal, e => Assert.Equal(whole, e.GetProperty("text").GetString()));
+        Assert.Single(journal, e => e.TryGetProperty("cut", out var cut) && cut.GetBoolean());
+
+        var edit = Assert.Single(events, e => e.GetProperty("kind").GetString() == "attribute_change");
+        Assert.False(edit.TryGetProperty("payload", out _));
+        Assert.True(edit.GetProperty("payload_left_out").GetBoolean());
+        Assert.All(journal, e => Assert.False(e.TryGetProperty("payload_left_out", out _)));
+    }
+
     [Fact]
     public async Task The_inbox_passes_a_long_dictation_whole_and_says_when_it_cuts_one()
     {

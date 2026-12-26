@@ -34,7 +34,9 @@ public sealed partial class RecordTools(McpReads reads, McpOptions options)
         reversals) are left out unless types includes ledger; for coins and XP per day use the
         rewards tool's daily net instead. When there are more events than the limit, the answer
         is cut and gives 'next': call again with cursor set to it, and the same since, types and
-        by, for the older ones.
+        by, for the older ones. A text over 500 characters is shortened and marked 'cut': get_item
+        gives more of an item's journal. A payload over 1 KB is left out and marked
+        'payload_left_out'.
         """)]
     public async Task<CallToolResult> RecentChanges(
         [Description("Since when: an ISO instant (2026-10-27T18:00:00Z), a day (2026-10-27, from its start in Chris's time zone), or a span back from now (24h, 3d, 2w, or ISO P3D). Default 7d.")] string? since = null,
@@ -70,7 +72,9 @@ public sealed partial class RecordTools(McpReads reads, McpOptions options)
             RecordedAt = Utc(e.RecordedAt),
             Item = e.SubjectId is { } id ? new { Id = id, Urn = e.SubjectUrn, Type = e.SubjectType, Title = e.SubjectTitle } : null,
             e.Status, e.Text,
+            Cut = e.TextCut ? true : (bool?)null,
             Payload = McpResults.ParseJson(e.Payload),
+            PayloadLeftOut = e.PayloadLeftOut ? true : (bool?)null,
             Versions = e.Versions > 1 ? e.Versions : (long?)null,
         }).ToList();
         var verb = byOccurred ? "that happened" : "recorded";
