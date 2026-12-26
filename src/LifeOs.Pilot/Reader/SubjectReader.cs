@@ -60,7 +60,7 @@ public sealed class SubjectReader(string connectionString)
                     FROM bsk.v_item_tag t
                     WHERE t.item_kind = 'subject' AND t.item_id = s.id) AS tags,
                    s.archived,
-                   s.created_at,
+                   s.created_at AT TIME ZONE bsk.home_zone() AS created_at,
                    s.expected_cadence,
                    s.next_review_at,
                    s.attributes->>'person_kind' AS person_kind,
@@ -85,7 +85,8 @@ public sealed class SubjectReader(string connectionString)
             SELECT s.id, s.urn, s.type, s.title,
                    c.status,
                    s.attributes->>'due' AS due,
-                   s.expected_cadence, s.next_review_at, s.scope, s.statement, s.created_at,
+                   s.expected_cadence, s.next_review_at, s.scope, s.statement,
+                   s.created_at AT TIME ZONE bsk.home_zone() AS created_at,
                    s.archived, s.area, a.name AS area_name,
                    s.attributes::text AS attributes
             FROM bsk.v_subject s
@@ -104,7 +105,8 @@ public sealed class SubjectReader(string connectionString)
             SELECT s.id, s.urn, s.type, s.title,
                    c.status,
                    s.attributes->>'due' AS due,
-                   s.expected_cadence, s.next_review_at, s.scope, s.statement, s.created_at,
+                   s.expected_cadence, s.next_review_at, s.scope, s.statement,
+                   s.created_at AT TIME ZONE bsk.home_zone() AS created_at,
                    s.archived, s.area, a.name AS area_name,
                    s.attributes::text AS attributes
             FROM bsk.v_subject s
@@ -151,7 +153,7 @@ public sealed class SubjectReader(string connectionString)
         using var db = Open();
         return db.Query<ConcerningEvent>(
             """
-            SELECT se.event_kind AS kind, e.occurred_at, se.event_id, a.content
+            SELECT se.event_kind AS kind, e.occurred_at AT TIME ZONE bsk.home_zone() AS occurred_at, se.event_id, a.content
             FROM bsk.v_subject_event se
             JOIN bsk.v_event e ON e.id = se.event_id
             LEFT JOIN bsk.artifact a ON a.id = e.artifact_id
@@ -166,7 +168,7 @@ public sealed class SubjectReader(string connectionString)
         using var db = Open();
         return db.Query<JournalEntry>(
             """
-            SELECT se.event_id, e.occurred_at, coalesce(a.content, '') AS content
+            SELECT se.event_id, e.occurred_at AT TIME ZONE bsk.home_zone() AS occurred_at, coalesce(a.content, '') AS content
             FROM bsk.v_subject_event se
             JOIN bsk.v_event e ON e.id = se.event_id
             LEFT JOIN bsk.artifact a ON a.id = e.artifact_id
@@ -185,11 +187,11 @@ public sealed class SubjectReader(string connectionString)
         using var db = Open();
         return db.Query<InboxItem>(
             """
-            SELECT item_id, item_kind, triaged_at,
+            SELECT item_id, item_kind, triaged_at AT TIME ZONE bsk.home_zone() AS triaged_at,
                    subject_urn, subject_type, subject_title,
                    event_kind, event_content
-            FROM bsk.v_inbox
-            ORDER BY triaged_at DESC
+            FROM bsk.v_inbox i
+            ORDER BY i.triaged_at DESC
             """).AsList();
     }
 
@@ -205,10 +207,10 @@ public sealed class SubjectReader(string connectionString)
         using var db = Open();
         return db.Query<StatusHistoryEntry>(
             """
-            SELECT status, occurred_at, id
-            FROM bsk.v_event
+            SELECT status, occurred_at AT TIME ZONE bsk.home_zone() AS occurred_at, id
+            FROM bsk.v_event e
             WHERE kind = 'state_change' AND subject_id = @id
-            ORDER BY occurred_at DESC
+            ORDER BY e.occurred_at DESC
             """,
             new { id = id.ToString() }).AsList();
     }
@@ -236,7 +238,7 @@ public sealed class SubjectReader(string connectionString)
     {
         using var db = Open();
         return db.Query<AreaRow>(
-            "SELECT id, urn, name, description, notes, created_at FROM bsk.v_area ORDER BY name").AsList();
+            "SELECT id, urn, name, description, notes, created_at AT TIME ZONE bsk.home_zone() AS created_at FROM bsk.v_area ORDER BY name").AsList();
     }
 
     public IReadOnlyList<HabitRow> GetHabits(bool includeArchived = false)
@@ -246,7 +248,7 @@ public sealed class SubjectReader(string connectionString)
             """
             SELECT h.id, h.urn, h.name, h.cue, h.routine, h.reward,
                    h.start_date, h.end_date, h.allows_partial,
-                   h.recurrence::text AS recurrence, h.archived, h.created_at,
+                   h.recurrence::text AS recurrence, h.archived, h.created_at AT TIME ZONE bsk.home_zone() AS created_at,
                    coalesce(st.current_streak, 0) AS current_streak,
                    st.last_state
             FROM bsk.v_habit h
@@ -281,7 +283,7 @@ public sealed class SubjectReader(string connectionString)
             """
             SELECT id, urn, title, date, start_time, end_time, all_day,
                    location, meeting_link, area, series_urn,
-                   recurrence::text AS recurrence, status, archived, created_at
+                   recurrence::text AS recurrence, status, archived, created_at AT TIME ZONE bsk.home_zone() AS created_at
             FROM bsk.v_appointment
             WHERE (@includeArchived OR NOT archived)
               AND (@onIso IS NULL OR date = @onIso)

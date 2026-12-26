@@ -1,4 +1,5 @@
 using LifeOs.Application.Abstractions;
+using LifeOs.Application.Capture;
 using LifeOs.Application.Subjects;
 using LifeOs.Domain;
 using LifeOs.Infrastructure;
@@ -81,5 +82,51 @@ public sealed class PilotReaderTests(PostgresFixture postgres, ClassDatabase cla
         var after = await db.TodayAsync();
 
         Assert.True(today == before || today == after, $"the Pilot read {today}; the home day is {before}");
+    }
+
+    /// <summary>
+    /// Code review CR231 (R28): the Pilot's times are the home zone's. It showed the UTC ones it was
+    /// given, so a status set in the evening showed on the next day and a journal entry hours off.
+    /// </summary>
+    [Fact]
+    public async Task The_Pilot_reads_its_times_in_the_home_zone()
+    {
+        DapperConventions.Apply();
+        await using var db = await DomainTestDatabase.CreateAsync(postgres, Ct, zone: "America/Los_Angeles");
+        // 6:30 PM on the 9th in Los Angeles, already the 10th in UTC.
+        var evening = new DateTime(2026, 1, 9, 18, 30, 0);
+        await using var provider = db.Services()
+            .AddSingleton<IClock>(new TestClock(new DateTimeOffset(evening, TimeSpan.FromHours(-8))))
+            .BuildServiceProvider();
+        var task = await provider.GetRequiredService<SubjectService>().CreateAsync(SubjectTypes.Task, "Fix the gate", cancellationToken: Ct);
+        await provider.GetRequiredService<StatusService>().ChangeStatusAsync(task.Urn, "In progress", Ct);
+        await provider.GetRequiredService<JournalService>().AppendAsync(task.Urn, "Hinge is bent.", cancellationToken: Ct);
+        var pilot = new PilotSubjectReader(BskReader.ConnectionStringFrom(db.ConnectionString));
+
+        Assert.All(pilot.GetStatusHistory(task.Id), h => Assert.Equal(evening, h.OccurredAt));
+        Assert.Equal(evening, Assert.Single(pilot.GetJournal(task.Id)).OccurredAt);
+        Assert.Contains(pilot.GetConcerningEvents(task.Id), e => e.Kind == "journal" && e.OccurredAt == evening);
+    }
+
+    /// <summary>
+    /// The class (code review CR231): every time the Pilot's reader selects is turned into the home
+    /// zone's, but the ones listed here.
+    /// </summary>
+    [Fact]
+    public void Every_time_the_Pilot_selects_is_the_home_zones()
+    {
+        var instants = new Dictionary<string, string>
+        {
+            ["running_since"] = "counted from DateTime.UtcNow, never shown",
+            ["last_changed_at"] = "only sorts the timers",
+            ["next_review_at"] = "no view shows it",
+        };
+        var source = File.ReadAllText(Path.Combine(RepoRoot.Path, "src", "LifeOs.Pilot", "Reader", "SubjectReader.cs"));
+        var bare = System.Text.RegularExpressions.Regex.Matches(source, @"SELECT(?<list>.*?)\bFROM\b", System.Text.RegularExpressions.RegexOptions.Singleline)
+            .SelectMany(m => System.Text.RegularExpressions.Regex.Matches(m.Groups["list"].Value, @"\b\w+_(at|since)\b(?! AT TIME ZONE bsk\.home_zone\(\))(?<!AS \w+)"))
+            .Select(m => m.Value)
+            .ToHashSet();
+
+        Assert.Equal(instants.Keys.Order(), bare.Order());
     }
 }
