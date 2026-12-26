@@ -17,6 +17,7 @@ internal sealed class VisionView : UserControl, IPilotView
     private readonly ListBox _who = new() { Dock = DockStyle.Fill, IntegralHeight = false };
     private readonly ListBox _where = new() { Dock = DockStyle.Fill, IntegralHeight = false };
     private readonly CheckBox _includeInactive = new() { Text = "Include archived / inactive", AutoSize = true };
+    private readonly VisionOrder _order = new();
     private bool _restored;
     private List<SubjectListItem> _values = [];
     private List<SubjectListItem> _goals = [];
@@ -27,8 +28,8 @@ internal sealed class VisionView : UserControl, IPilotView
         _bsk = bsk;
         _detail = new DetailPane(reader, bsk, navigator);
         _detail.Changed += (_, _) => Reload();
-        _who.SelectedIndexChanged += (_, _) => OnPick(_who, _values);
-        _where.SelectedIndexChanged += (_, _) => OnPick(_where, _goals);
+        _who.SelectedIndexChanged += (_, _) => OnPick(VisionOrder.Column.Who, _who, _values, _where);
+        _where.SelectedIndexChanged += (_, _) => OnPick(VisionOrder.Column.Where, _where, _goals, _who);
         _includeInactive.CheckedChanged += (_, _) => Reload();
 
         var up = Ui.Action("Move up");
@@ -136,10 +137,13 @@ internal sealed class VisionView : UserControl, IPilotView
         Reload();
     }
 
-    private void OnPick(ListBox box, List<SubjectListItem> items)
+    // One item is picked at a time, across both lists: the one the detail shows and Move acts on.
+    private void OnPick(VisionOrder.Column column, ListBox box, List<SubjectListItem> items, ListBox other)
     {
+        _order.Pick(column, box.SelectedIndex);
         if (box.SelectedIndex >= 0 && box.SelectedIndex < items.Count)
         {
+            other.ClearSelected();
             _detail.LoadSubject(items[box.SelectedIndex].Id);
         }
     }
@@ -151,22 +155,18 @@ internal sealed class VisionView : UserControl, IPilotView
             return;
         }
 
-        var (box, items) = _who.Focused || _who.SelectedIndex >= 0 && !_where.Focused
-            ? (_who, _values)
-            : (_where, _goals);
-        var index = box.SelectedIndex;
-        var target = index + delta;
-        if (index < 0 || target < 0 || target >= items.Count)
+        var (box, items) = _order.Picked == VisionOrder.Column.Who ? (_who, _values) : (_where, _goals);
+        var target = box.SelectedIndex + delta;
+        if (VisionOrder.Moved(items, box.SelectedIndex, delta) is not { } moved)
         {
             return;
         }
 
-        (items[index], items[target]) = (items[target], items[index]);
         Ui.RunWrite(this, _bsk, "Reorder failed", bsk =>
         {
-            for (var i = 0; i < items.Count; i++)
+            for (var i = 0; i < moved.Count; i++)
             {
-                bsk.Run("set", items[i].Urn, $"vision_order={i + 1}");
+                bsk.Run("set", moved[i].Urn, $"vision_order={i + 1}");
             }
 
             Reload();
