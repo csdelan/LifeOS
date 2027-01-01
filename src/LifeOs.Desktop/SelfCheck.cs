@@ -77,6 +77,29 @@ internal static class SelfCheck
             Check("What's done is logged and listed", await capture.SaveAsync() && today.DoneToday.Count == 2);
             await Task.Delay(300);
             Check("The panel lists it", strip.Panel.DoneList.Items.Count == 2);
+
+            // The Inbox: its list, an item opened, its title as a Task, and Undo after a dismissal.
+            today.ShowsInbox = true;
+            await Task.Delay(300);
+            Check("The Inbox lists what waits", strip.Panel.InboxView.IsVisible && strip.Panel.InboxList.Items.Count == 3);
+            Picture(strip.Panel, Path.Combine(folder, "inbox.png"));
+            today.OpenItem(MadeUp.Latch);
+            await Task.Delay(300);
+            Picture(strip.Panel, Path.Combine(folder, "inbox-open.png"));
+            today.DraftTask();
+            await Task.Delay(300);
+            Picture(strip.Panel, Path.Combine(folder, "inbox-task.png"));
+            await today.MakeTaskAsync();
+            await today.DismissAsync(MadeUp.Bench);
+            await Task.Delay(300);
+            Picture(strip.Panel, Path.Combine(folder, "inbox-undo.png"));
+            Check("A dismissal can be undone", today.Inbox.Count == 1 && strip.Panel.Undo.IsVisible);
+            strip.Apply(strip.Settings with { Edge = DockEdge.Top });
+            await Task.Delay(500);
+            Picture(strip.Panel, Path.Combine(folder, "inbox-top.png"));
+            strip.Apply(strip.Settings with { Edge = DockEdge.Right });
+            await Task.Delay(500);
+            today.ShowsFocus = true;
             strip.Panel.Hide();
             Check("Windows registered the strip", strip.Docked.Reserves);
 
@@ -226,10 +249,12 @@ internal static class SelfCheck
     {
         public static readonly Guid Run = Guid.NewGuid();
         public static readonly Guid Chair = Guid.NewGuid();
+        public static readonly Guid Latch = Guid.NewGuid();
+        public static readonly Guid Bench = Guid.NewGuid();
 
         private readonly DateOnly _today = new(2027, 1, 1);
         private readonly List<DoneRow> _done = [new DoneRow(Guid.NewGuid(), "Order new running shoes")];
-        private bool _chairIsBack = true;
+        private readonly HashSet<Guid> _gone = [];
         private string _status = "Not started";
         private TimerRow? _timer;
 
@@ -272,16 +297,30 @@ internal static class SelfCheck
             => Task.FromResult<IReadOnlyList<DoneRow>>([.. _done]);
 
         public Task<IReadOnlyList<InboxRow>> InboxAsync(CancellationToken cancellationToken)
-            => Task.FromResult<IReadOnlyList<InboxRow>>(!_chairIsBack ? [] :
+        {
+            InboxRow[] all =
             [
+                new InboxRow(Latch, new DateTimeOffset(2027, 1, 1, 9, 5, 0, TimeSpan.Zero), EventKind: "voice",
+                    EventContent: "Remember to fix the latch on the garden gate before the windy weekend, and ask Sam about the lumber\nThe hinge squeaks too."),
+                new InboxRow(Bench, new DateTimeOffset(2026, 12, 31, 9, 0, 0, TimeSpan.Zero), "A bench under the window", SubjectType: "Idea"),
                 new InboxRow(Chair, new DateTimeOffset(2026, 12, 4, 9, 0, 0, TimeSpan.Zero), EventContent: "See if the new chair helps", CameBackOn: "2027-01-01"),
-            ]);
+            ];
+            return Task.FromResult<IReadOnlyList<InboxRow>>([.. all.Where(i => !_gone.Contains(i.ItemId))]);
+        }
 
         public Task ParkAsync(Guid item, DateOnly until, CancellationToken cancellationToken) => DismissAsync(item, cancellationToken);
 
         public Task DismissAsync(Guid item, CancellationToken cancellationToken)
         {
-            _chairIsBack &= item != Chair;
+            _gone.Add(item);
+            return Task.CompletedTask;
+        }
+
+        public Task MakeTaskAsync(Guid item, string title, CancellationToken cancellationToken) => DismissAsync(item, cancellationToken);
+
+        public Task FlagAsync(Guid item, CancellationToken cancellationToken)
+        {
+            _gone.Remove(item);
             return Task.CompletedTask;
         }
 
