@@ -1,0 +1,54 @@
+name: Desktop
+
+# Builds the desktop strip (src/LifeOs.Desktop) and runs its own check on a Windows machine, since
+# only Windows can say whether docking works. The app and the check's report and pictures are kept
+# as artifacts. It deploys nothing.
+
+on:
+  pull_request:
+    paths:
+      - src/LifeOs.Desktop/**
+      - .github/workflows/desktop.yml
+      - Directory.Build.props
+      - global.json
+
+permissions:
+  contents: read
+
+jobs:
+  strip:
+    name: Desktop strip
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Set up .NET (from global.json)
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Build
+        run: dotnet publish src/LifeOs.Desktop --configuration Release --runtime win-x64 --no-self-contained --output strip
+
+      - name: Check docking
+        run: |
+          $app = Start-Process strip/LifeOs.Desktop.exe -ArgumentList '--check', 'strip-check' -PassThru
+          $handle = $app.Handle # or ExitCode is empty
+          if (-not $app.WaitForExit(60000)) { $app.Kill(); throw 'The check never finished.' }
+          Get-Content strip-check/report.txt
+          if ($app.ExitCode -ne 0) { throw "The check failed ($($app.ExitCode))." }
+
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: strip-check
+          path: strip-check
+
+      - name: Keep the app
+        uses: actions/upload-artifact@v7
+        with:
+          name: lifeos-strip
+          path: strip

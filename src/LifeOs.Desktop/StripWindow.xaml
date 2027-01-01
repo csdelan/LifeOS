@@ -1,0 +1,67 @@
+<Window x:Class="LifeOs.Desktop.StripWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="LifeOS strip" WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" ShowActivated="False"
+        Topmost="True" WindowStartupLocation="Manual" Background="{DynamicResource Ground}"
+        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14" Foreground="{DynamicResource Ink}"
+        UseLayoutRounding="True">
+  <Border x:Name="Frame" BorderBrush="{DynamicResource Line}">
+    <Grid>
+      <!-- Docked left or right -->
+      <DockPanel x:Name="Rail" Margin="0,14">
+        <StackPanel DockPanel.Dock="Top" HorizontalAlignment="Center">
+          <Button Style="{StaticResource Square}" Click="OnToggle" AutomationProperties.Name="Open or close the panel">
+            <Path x:Name="RailArrow" Style="{StaticResource Icon}" Data="{StaticResource IconOpen}" RenderTransformOrigin="0.5,0.5" />
+          </Button>
+          <Button Style="{StaticResource Square}" Click="OnToggle" Margin="0,10" Background="{DynamicResource Soft}"
+                  Foreground="{DynamicResource Accent}" AutomationProperties.Name="Focus">
+            <Path Style="{StaticResource Icon}" Data="{StaticResource IconTarget}" />
+          </Button>
+          <TextBlock Text="Run a 10K this year" Style="{StaticResource HeadingText}" FontSize="{DynamicResource RailHeadingSize}"
+                     HorizontalAlignment="Center">
+            <TextBlock.LayoutTransform>
+              <RotateTransform Angle="90" />
+            </TextBlock.LayoutTransform>
+          </TextBlock>
+        </StackPanel>
+        <StackPanel DockPanel.Dock="Bottom" VerticalAlignment="Bottom" HorizontalAlignment="Center">
+          <TextBlock Text="1 of 3" Style="{StaticResource Caption}" HorizontalAlignment="Center" />
+          <Button Style="{StaticResource Square}" Click="OnToggle" Margin="0,4,0,0" AutomationProperties.Name="Today's objectives">
+            <Path Style="{StaticResource Icon}" Data="{StaticResource IconList}" />
+          </Button>
+          <Button Style="{StaticResource Square}" Click="OnToggle" Margin="0,10" Background="{DynamicResource AttentionSoft}"
+                  Foreground="{DynamicResource Attention}" AutomationProperties.Name="One nudge waiting">
+            <Path Style="{StaticResource Icon}" Data="{StaticResource IconBell}" />
+          </Button>
+          <Button Style="{StaticResource Square}" Click="OnToggle" Background="{DynamicResource Accent}"
+                  Foreground="{DynamicResource OnAccent}" AutomationProperties.Name="New Spark">
+            <Path Style="{StaticResource Icon}" Data="{StaticResource IconSpark}" />
+          </Button>
+        </StackPanel>
+      </DockPanel>
+
+      <!-- Docked along the top -->
+      <DockPanel x:Name="Bar" Margin="12,0" LastChildFill="False">
+        <Button Style="{StaticResource Square}" Click="OnToggle" AutomationProperties.Name="Open or close the panel">
+          <Path x:Name="BarArrow" Style="{StaticResource Icon}" Data="{StaticResource IconOpen}" RenderTransformOrigin="0.5,0.5" />
+        </Button>
+        <Label Foreground="{DynamicResource Accent}" VerticalAlignment="Center" Padding="0" Margin="10,0">
+          <Path Style="{StaticResource Icon}" Data="{StaticResource IconTarget}" />
+        </Label>
+        <TextBlock Text="Run a 10K this year" Style="{StaticResource HeadingText}" FontSize="{DynamicResource RailHeadingSize}"
+                   VerticalAlignment="Center" />
+        <TextBlock Text="Next: 30 minute easy run" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="22,0" />
+        <TextBlock Text="1 of 3 today" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" />
+        <Button DockPanel.Dock="Right" Style="{StaticResource Square}" Click="OnToggle" Background="{DynamicResource Accent}"
+                Foreground="{DynamicResource OnAccent}" AutomationProperties.Name="New Spark">
+          <Path Style="{StaticResource Icon}" Data="{StaticResource IconSpark}" />
+        </Button>
+        <Button DockPanel.Dock="Right" Style="{StaticResource Square}" Click="OnToggle" Margin="10,0"
+                Background="{DynamicResource AttentionSoft}" Foreground="{DynamicResource Attention}"
+                AutomationProperties.Name="One nudge waiting">
+          <Path Style="{StaticResource Icon}" Data="{StaticResource IconBell}" />
+        </Button>
+      </DockPanel>
+    </Grid>
+  </Border>
+</Window>

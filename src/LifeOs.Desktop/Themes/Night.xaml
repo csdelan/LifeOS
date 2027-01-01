@@ -1,0 +1,18 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+  <SolidColorBrush x:Key="Ground" Color="#14161A" />
+  <SolidColorBrush x:Key="Card" Color="#1D2026" />
+  <SolidColorBrush x:Key="Ink" Color="#F1F2F4" />
+  <SolidColorBrush x:Key="Muted" Color="#A7ADB8" />
+  <SolidColorBrush x:Key="Line" Color="#2E323A" />
+  <SolidColorBrush x:Key="Accent" Color="#A9BCFF" />
+  <SolidColorBrush x:Key="OnAccent" Color="#14161A" />
+  <SolidColorBrush x:Key="Soft" Color="#282E42" />
+  <SolidColorBrush x:Key="Attention" Color="#FFBE7A" />
+  <SolidColorBrush x:Key="AttentionSoft" Color="#3A2C1D" />
+  <FontFamily x:Key="Heading">Segoe UI Variable Display, Segoe UI</FontFamily>
+  <sys:Double x:Key="HeadingSize">21</sys:Double>
+  <sys:Double x:Key="RailHeadingSize">16</sys:Double>
+  <FontWeight x:Key="HeadingWeight">SemiBold</FontWeight>
+</ResourceDictionary>

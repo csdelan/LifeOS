@@ -70,6 +70,10 @@ LifeOS is Chris's personal life tracker, and his real life data lives in it.
   `BSK_EXE`), never with the repo's own build output. Re-run the script after a push: a `bsk`
   older than the database's newest migration refuses every verb but `migrate` and `check`
   (`StaleBskGuard`).
+- `src/LifeOs.Desktop`: the desktop strip (WPF), docked to a screen edge as a Windows appbar. Today
+  it's a proof of the docking with made-up text and connects to nothing; it will use the API, never
+  Postgres. Only Windows can check docking: `LifeOs.Desktop.exe --check <folder>` does, and
+  `desktop.yml` runs it on a Windows machine. Each computer's choices are in `.lifeos\desktop.json`.
 - `docs/ontology.md` is the model. `docs/pilot/ui-requirements.md` is the living spec, with the
   requirement IDs (TASKS-3, MEASURE-1, ...) and decisions (D1, D2, ...). Each feature has a
   `docs/pilot/<feature>-plan.md` with numbered phases, their status and Chris's decisions.

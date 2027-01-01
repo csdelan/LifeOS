@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The desktop strip: a slim bar docked to a screen edge. Today it is a proof of concept of the
+    docking and the look, with made-up text, and it connects to nothing. It will talk to the LifeOS
+    API like the web app, never to Postgres, so it takes no reference to the kernel.
+    Windows-only (WPF); EnableWindowsTargeting lets it compile on Linux too.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <IsPackable>false</IsPackable>
+    <!-- WPF resolves "en-US" for every window's language, which invariant mode refuses. -->
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Fonts\*.ttf" />
+  </ItemGroup>
+
+</Project>
