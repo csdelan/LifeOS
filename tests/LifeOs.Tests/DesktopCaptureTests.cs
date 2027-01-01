@@ -275,6 +275,9 @@ public sealed class DesktopCaptureTests(PostgresFixture postgres)
         await model.RecordAsync();
         Task stopping = model.StopAsync();
         Assert.Contains("42%", model.Hint);
+        Assert.Null(model.AudioNote);
+        model.Text = "typed before";
+        Assert.Equal(model.Hint, model.AudioNote);
         Assert.False(model.CanSave);
         Assert.False(await model.SaveAsync(Ct));
 

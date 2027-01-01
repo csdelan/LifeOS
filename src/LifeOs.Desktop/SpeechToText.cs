@@ -47,6 +47,8 @@ internal static partial class SpeechToText
             Trace.TraceWarning(ex.ToString());
             throw new LifeOsException(
                 ex is HttpRequestException or OperationCanceledException ? "Couldn't download the speech model. Check your connection."
+                    : ex is DllNotFoundException || (ex is FileNotFoundException && File.Exists(audioFile))
+                        ? "Speech recognition needs Microsoft's Visual C++ Redistributable (x64). Install it, then try again."
                     : $"Couldn't write down the recording: {ex.Message}",
                 ex);
         }

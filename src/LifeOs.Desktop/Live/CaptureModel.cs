@@ -179,7 +179,7 @@ internal sealed class CaptureModel(ILifeOs api, IRecorder recorder, TimeProvider
     private bool Silent => Recording && !_heard && clock.GetUtcNow() - _since > TimeSpan.FromSeconds(8);
 
     /// <summary>What happens to the recording, when it isn't the usual.</summary>
-    public string? AudioNote => WritingDown ? null
+    public string? AudioNote => WritingDown ? HasWords ? Hint : null
         : Recording && (MustKeep || Silent) ? SpeechIsOff
             ? "Your words will show after you stop. To see them live, turn on Windows' online speech recognition."
             : "Your words will show after you stop."

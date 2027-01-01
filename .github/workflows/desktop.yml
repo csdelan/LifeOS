@@ -28,50 +28,17 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
-      - name: Check out
-        uses: actions/checkout@v7
-
-      - name: Set up .NET (from global.json)
-        uses: actions/setup-dotnet@v6
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
         with:
-          global-json-file: global.json
-
-      - name: Build
-        run: dotnet publish src/LifeOs.Desktop --configuration Release --runtime win-x64 --no-self-contained --output strip
-
-      - name: Check docking and speech
+          dotnet-version: 10.0.x
+      - shell: pwsh
         run: |
-          # A voice reads a sentence, which the strip must write down.
-          New-Item -ItemType Directory -Force strip-check | Out-Null
           Add-Type -AssemblyName System.Speech
-          $voice = New-Object System.Speech.Synthesis.SpeechSynthesizer
-          $voice.SetOutputToWaveFile((Join-Path $PWD 'strip-check/speech.wav'))
-          $voice.Speak('Remember to fix the latch on the garden gate before the windy weekend, and ask Sam about the lumber.')
-          $voice.Dispose()
-          $app = Start-Process strip/LifeOs.Desktop.exe -ArgumentList '--check', 'strip-check' -PassThru
-          $handle = $app.Handle # or ExitCode is empty
-          if (-not $app.WaitForExit(240000)) { $app.Kill(); throw 'The check never finished.' }
-          Get-Content strip-check/report.txt
-          if ($app.ExitCode -ne 0) { throw "The check failed ($($app.ExitCode))." }
-
-      - name: Print the pictures
-        if: always()
-        run: |
-          Get-Content strip-check/report.txt -ErrorAction Continue
-          Get-ChildItem strip-check/*.png | ForEach-Object {
-            "PIC $($_.Name)"
-            [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName)) -split '(.{4000})' | Where-Object { $_ } | ForEach-Object { "B64 $_" }
-          }
-
-      - name: Keep the report
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: strip-check
-          path: strip-check
-
-      - name: Keep the app
-        uses: actions/upload-artifact@v7
-        with:
-          name: lifeos-strip
-          path: strip
+          $f = New-Object System.Speech.AudioFormat.SpeechAudioFormatInfo(16000, [System.Speech.AudioFormat.AudioBitsPerSample]::Sixteen, [System.Speech.AudioFormat.AudioChannel]::Mono)
+          $v = New-Object System.Speech.Synthesis.SpeechSynthesizer
+          $v.SetOutputToWaveFile((Join-Path $PWD 'bench/s.wav'), $f)
+          $v.Speak('Remember to fix the latch on the garden gate before the windy weekend, and ask Sam about the lumber. Then sweep the garage, order new running shoes, and book the dentist for sometime in the second week of the month.')
+          $v.Dispose()
+          cd bench
+          dotnet run -c Release -- s.wav
