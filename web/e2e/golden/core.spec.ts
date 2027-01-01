@@ -221,9 +221,9 @@ test.describe("golden paths: creating, the Map, the Inbox and the shell", () => 
     await page.getByRole("button", { name: "Capture", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Capture" });
     await expect(dialog).toBeVisible();
-    const note = dialog.getByPlaceholder("A note…");
-    await note.fill("Standing desk trial this week.");
-    await expect(note).toHaveValue("Standing desk trial this week.");
+    const spark = dialog.getByPlaceholder("A Spark…");
+    await spark.fill("Standing desk trial this week.");
+    await expect(spark).toHaveValue("Standing desk trial this week.");
     await dialog.getByRole("button", { name: "Capture" }).click();
     await expect(page.getByText("Captured to Inbox")).toBeVisible();
     // On a desktop the Inbox opens its newest item, so the capture can show in the detail pane

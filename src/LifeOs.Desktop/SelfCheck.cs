@@ -46,6 +46,10 @@ internal static class SelfCheck
 
             today.SetSignedIn(true);
             await today.RefreshAsync();
+            strip.TogglePanel();
+            await Task.Delay(500);
+            Picture(strip.Panel, Path.Combine(folder, "nothing-typed.png"));
+            strip.Panel.Hide();
             Check("Windows registered the strip", strip.Docked.Reserves);
 
             Window other = new() { Title = "Another app", WindowStartupLocation = WindowStartupLocation.Manual, Left = before.Left, Top = before.Top };

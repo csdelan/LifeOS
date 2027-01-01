@@ -416,7 +416,7 @@ public sealed class McpWriteTests(PostgresFixture postgres)
 
         Assert.All(new[] { hidden, unknown, empty, badKind }, r => Assert.True(r.IsError));
         Assert.Contains("no item has", Text(hidden), StringComparison.Ordinal);
-        Assert.Contains("note, idea or problem", Text(badKind), StringComparison.Ordinal);
+        Assert.Contains("spark, idea or problem", Text(badKind), StringComparison.Ordinal);
         Assert.Equal(0, await AgentEventsAsync(db));
     }
 
