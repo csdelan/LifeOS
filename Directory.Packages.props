@@ -31,6 +31,7 @@
     <!-- Speech to text on the PC, for the desktop strip (CAP-2): whisper.cpp's .NET bindings -->
     <PackageVersion Include="Whisper.net" Version="1.9.1" />
     <PackageVersion Include="Whisper.net.Runtime" Version="1.9.1" />
+    <PackageVersion Include="NAudio.WinMM" Version="2.2.1" />
 
     <!-- Testing -->
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />

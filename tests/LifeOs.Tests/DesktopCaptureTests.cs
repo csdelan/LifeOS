@@ -74,23 +74,25 @@ public sealed class DesktopCaptureTests(PostgresFixture postgres)
         await model.SaveAsync(Ct);
         Assert.Equal(("the words", true), api.Voice);
 
-        // Dictation off: the audio is kept, and the box can't say otherwise.
+        // No words live or in the recording: the audio is kept, and the box can't say otherwise.
         mic.Says = [];
         mic.Off = true;
         await model.RecordAsync();
-        Assert.True(model.SpeechIsOff);
+        Assert.Contains("after you stop", model.AudioNote);
         await model.StopAsync();
         Assert.True(model is { KeepAudio: true, MayChooseKeep: false });
         await model.SaveAsync(Ct);
         Assert.Equal(("", true), api.Voice);
 
-        // No live words, and none in the recording either.
+        // Live words the recording doesn't bear out stay, and so does the audio.
         mic.Off = false;
+        mic.Says = ["thank you"];
+        mic.Written = "";
         await model.RecordAsync();
         await model.StopAsync();
-        Assert.Contains("only the audio", model.AudioNote);
+        Assert.Contains("may be missing", model.AudioNote);
         await model.SaveAsync(Ct);
-        Assert.Equal(("", true), api.Voice);
+        Assert.Equal(("thank you", true), api.Voice);
     }
 
     [Fact]
@@ -227,9 +229,9 @@ public sealed class DesktopCaptureTests(PostgresFixture postgres)
         Assert.Equal(kind, parsed);
     }
 
-    /// <summary>Windows' dictation said nothing was wrong and heard nothing (Chris, 2027-01-01): the words come from the recording.</summary>
+    /// <summary>The live words are a first try: the whole recording's take their place, and do without them.</summary>
     [Fact]
-    public async Task Without_live_words_the_recording_is_written_down()
+    public async Task Stopping_takes_the_words_from_the_whole_recording()
     {
         var api = new Sent();
         var mic = new Microphone { Written = " Ask about the gate latch. " };
@@ -242,19 +244,11 @@ public sealed class DesktopCaptureTests(PostgresFixture postgres)
         await model.SaveAsync(Ct);
         Assert.Equal(("Hardware store: Ask about the gate latch.", false), api.Voice);
 
-        // Live words that stopped part way are replaced by the whole recording's.
-        mic.Says = ["ask about"];
-        mic.Off = true;
+        mic.Says = ["ask about", "ask about the great latch"];
         await model.RecordAsync();
+        Assert.Equal(("ask about the great latch", null), (model.Text, model.AudioNote));
         await model.StopAsync();
         Assert.Equal("Ask about the gate latch.", model.Text);
-        model.Discard();
-
-        // Live words that held up stand.
-        mic.Off = false;
-        await model.RecordAsync();
-        await model.StopAsync();
-        Assert.Equal("ask about", model.Text);
         model.Discard();
 
         // A failure says so and keeps the audio.
@@ -290,7 +284,8 @@ public sealed class DesktopCaptureTests(PostgresFixture postgres)
 
     private sealed class Microphone : IRecorder
     {
-        public string Written { get; set; } = "";
+        /// <summary>What the whole recording comes to, or else the last live words.</summary>
+        public string? Written { get; set; }
 
         public string? CannotWrite { get; set; }
 
@@ -307,7 +302,7 @@ public sealed class DesktopCaptureTests(PostgresFixture postgres)
                 await Writing.Task;
             }
 
-            return CannotWrite is null ? Written : throw new LifeOsException(CannotWrite);
+            return CannotWrite is null ? Written ?? Says.LastOrDefault("") : throw new LifeOsException(CannotWrite);
         }
 
         public string[] Says { get; set; } = [];
@@ -318,7 +313,7 @@ public sealed class DesktopCaptureTests(PostgresFixture postgres)
 
         public TaskCompletionSource? Starting { get; set; }
 
-        public async Task StartAsync(Action<string> heard, Action<bool> deaf)
+        public async Task StartAsync(Action<string> heard, Action deaf)
         {
             if (Broken is not null)
             {
@@ -337,7 +332,7 @@ public sealed class DesktopCaptureTests(PostgresFixture postgres)
 
             if (Off)
             {
-                deaf(true);
+                deaf();
             }
         }
 

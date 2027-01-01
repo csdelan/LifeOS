@@ -97,7 +97,7 @@
         <StackPanel x:Name="BarSpark" DockPanel.Dock="Right" Orientation="Horizontal" Margin="16,0,0,0">
           <TextBox x:Name="BarBox" Style="{StaticResource Field}" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" Tag="{Binding Hint}"
                    IsReadOnly="{Binding Locked}" Width="280" Height="36" Padding="10,0" VerticalContentAlignment="Center"
-                   PreviewKeyDown="OnBarKey" AutomationProperties.Name="{Binding Kind}" />
+                   PreviewKeyDown="OnBarKey" TextChanged="OnBarWords" AutomationProperties.Name="{Binding Kind}" />
           <Button Style="{StaticResource Mic}" Height="40" Click="OnMic" Margin="4,0,0,0">
             <Path Style="{StaticResource MicIcon}" />
           </Button>
