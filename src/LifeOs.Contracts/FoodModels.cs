@@ -83,6 +83,27 @@ public sealed class FoodDrinksRead
 }
 
 /// <summary>
+/// <c>GET /api/food/drinks/days?days</c> (FOOD-8): the drinks on each home-zone day from
+/// <see cref="From"/> to <see cref="Today"/>, for the drinks chart. <see cref="Days"/> lists only
+/// the days with a drink, oldest first; any other from <see cref="FirstDay"/>, the Food Log's first
+/// day (null while it's empty), had none.
+/// </summary>
+public sealed class DrinkDaysRead
+{
+    public string From { get; set; } = "";
+    public string Today { get; set; } = "";
+    public string? FirstDay { get; set; }
+    public IReadOnlyList<DrinkDayRow> Days { get; set; } = [];
+}
+
+/// <summary>A home-zone day with a drink, and how many.</summary>
+public sealed class DrinkDayRow
+{
+    public string Day { get; set; } = "";
+    public int Drinks { get; set; }
+}
+
+/// <summary>
 /// A food entry (FOOD-1): its score (1–5 in half steps), calories and the optional nutrients
 /// in whole grams.
 /// <see cref="EatenAt"/> is an instant; <see cref="EatenOn"/> the home-zone day it counts on.
@@ -261,6 +282,14 @@ public static class FoodRows
         DrinkDays = tally.DrinkDays,
         MostInADay = tally.MostInADay,
         MostOn = tally.MostOn is { } most ? Day(most) : null
+    };
+
+    public static DrinkDaysRead From(DrinkDays drinks) => new()
+    {
+        From = Day(drinks.From),
+        Today = Day(drinks.To),
+        FirstDay = drinks.FirstDay is { } first ? Day(first) : null,
+        Days = drinks.Days.Select(d => new DrinkDayRow { Day = Day(d.Day), Drinks = d.Drinks }).ToList()
     };
 
     public static MealRow From(Meal meal, Guid? duringFast = null) => new()

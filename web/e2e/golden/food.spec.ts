@@ -171,8 +171,19 @@ test.describe("golden paths: the Food Log", () => {
     await expect(totals.filter({ hasText: /^4 drinks$/ })).toBeVisible();
     await expect(totals.filter({ hasText: /^Drink-free \d+ of \d+ days$/ })).toBeVisible();
     await expect(totals.filter({ hasText: /^A drink today · best \d+ days$/ })).toBeVisible();
-    await page.getByRole("button", { name: "Table", exact: true }).click();
+    await page.getByRole("group", { name: "Show as" }).getByRole("button", { name: "Table" }).click();
     await expect(page.getByRole("row", { name: /\(today\)/ })).toContainText(/4$/);
+
+    // So does the drinks chart at the bottom (FOOD-8): weeks, then a year of months, a bar a day.
+    const drinks = page.getByRole("region", { name: "Alcoholic drinks by day" });
+    await expect(drinks.getByTestId("metric-column")).toHaveCount(28);
+    await drinks.getByRole("group", { name: /, last 4 weeks\./ }).focus();
+    await expect(drinks.getByText("Today: 4 drinks so far")).toBeAttached();
+    await drinks.getByRole("tab", { name: "Monthly" }).click();
+    await drinks.getByRole("group", { name: "Months" }).getByRole("button", { name: "12" }).click();
+    await expect(drinks.getByRole("group", { name: /, last 12 months\./ })).toBeVisible();
+    // 365 days, or 366 over a leap day.
+    expect([365, 366]).toContain(await drinks.getByTestId("metric-column").count());
   });
 
   test("Food Log: switch to the week, step back a month, and open a day", async ({ page }) => {

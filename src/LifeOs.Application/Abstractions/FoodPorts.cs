@@ -46,6 +46,9 @@ public interface IFoodLogRepository
     /// <summary>The days with food, fasts or closes in [<paramref name="from"/>, <paramref name="to"/>], oldest first.</summary>
     Task<IReadOnlyList<FoodDay>> GetDaysAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken = default);
 
+    /// <summary>The Food Log's first day: its earliest entry, fast or close; null while it's empty.</summary>
+    Task<DateOnly?> GetFirstDayAsync(CancellationToken cancellationToken = default);
+
     /// <summary>
     /// What the sobriety streak reads (FOOD-6): the Food Log's first day and the days up to
     /// <paramref name="to"/> with a drink.

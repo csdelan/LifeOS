@@ -18,6 +18,12 @@ public sealed class FoodReads(IFoodLogRepository food, ILedgerRepository ledger,
     /// <summary>The most recent entries <see cref="GetRecentAsync"/> answers.</summary>
     public const int MaxRecent = 100;
 
+    /// <summary>
+    /// The most days <see cref="GetDrinkDaysAsync"/> answers: the drinks chart's twelve months, and
+    /// the 29 days before them that its first 30-day average reads.
+    /// </summary>
+    public const int MaxDrinkDays = 400;
+
     /// <summary>The diet rules days are scored with.</summary>
     public DietRules Rules { get; } = DietRules.Default;
 
@@ -145,6 +151,26 @@ public sealed class FoodReads(IFoodLogRepository food, ILedgerRepository ledger,
         var start = await StartOfDayAsync(from, cancellationToken);
         var end = await StartOfDayAsync(to.AddDays(1), cancellationToken);
         return await GetDrinksAsync(start, end, cancellationToken);
+    }
+
+    /// <summary>
+    /// The drinks on each of the last <paramref name="days"/> home-zone days, today included
+    /// (1 to <see cref="MaxDrinkDays"/>), and the Food Log's first day (FOOD-8).
+    /// </summary>
+    public async Task<DrinkDays> GetDrinkDaysAsync(int days, CancellationToken cancellationToken = default)
+    {
+        if (days is < 1 or > MaxDrinkDays)
+        {
+            throw new ArgumentException($"Ask for 1 to {MaxDrinkDays} days of drinks.");
+        }
+
+        var today = await calendar.TodayAsync(cancellationToken);
+        var from = today.AddDays(1 - days);
+        var start = await StartOfDayAsync(from, cancellationToken);
+        var end = await StartOfDayAsync(today.AddDays(1), cancellationToken);
+        return new DrinkDays(
+            from, today, await food.GetFirstDayAsync(cancellationToken),
+            await food.CountDrinksAsync(start, end, cancellationToken));
     }
 
     /// <summary>

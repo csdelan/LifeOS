@@ -3709,6 +3709,28 @@ one. Build moves `building → built`.
 - Open decisions: none blocking.
 
 
+### FOOD-8 — The Food Log charts my drinks by day, with 7-day and 30-day averages
+Horizon:    Pilot
+Definition: active
+Build:      built
+
+**Workflow (Chris):**
+- "Alcoholic drink trend chart on Food log page, weekly and monthly view tabs. Have the chart
+  down at the bottom, with each day represented as a vertical bar, and then two simple moving
+  averages overlaid. the 7 day SMA, and the 30 day SMA." (2027-01-01)
+- "The weekly tab should show weeks of history (1-4 selectable), and the monthly tab should show
+  months of history (1-12 selectable). But both charts' X axis is measured in days. so for a 12
+  month view, there are 365 days shown on the X axis."
+
+**Ontology fit (Claude):**
+- Maps to: a read-only fold over the drinks FOOD-6 flags; nothing new is stored.
+- Kernel delta: `GET /api/food/drinks/days`, no migration. Phase F11 of
+  [food-log-plan.md](food-log-plan.md) §9.
+- Implications: the averages count whole days, so today joins them once it's over, and each
+  starts once the Food Log holds its 7 or 30 days.
+- Open decisions: none blocking.
+
+
 ### ACTIVITY-1 — LifeOS reads my Oura Ring data and keeps it in step
 Horizon:    Pilot
 Definition: active
@@ -5149,6 +5171,8 @@ gathered at the end.
   first drink since 2026-10-27), the streak, a drinks count over any range, identical entries
   combined on the day's page, entries oldest first. — **Shipped** (F7–F9 in
   [food-log-plan.md](food-log-plan.md) §7, migration 0038; the first-drink cut §7.6).
+- **The drinks chart** (FOOD-8): drinks by day over 1 to 4 weeks or 1 to 12 months, with 7-day
+  and 30-day averages. — **Shipped** (F11 in [food-log-plan.md](food-log-plan.md) §9).
 - **Oura integration** (ACTIVITY-1..4, ACTIVITY-6 / D14):
   - an OAuth connection with encrypted tokens in `bsk_ops`
   - Oura records as `observed` events from source `oura`, versioned by content

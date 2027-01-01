@@ -26,6 +26,7 @@ import {
   type FoodFold,
   type MockFoodEvent,
 } from "@/lib/mock/food-fold";
+import type { DrinkDaysRead } from "@/lib/features/food/types";
 import type {
   Amounts,
   Award,
@@ -754,6 +755,19 @@ export function mockFoodDays(from?: string, to?: string): FoodDaysRead {
   // The streak as of the range's last day so far: today, when the range holds it.
   const asOf = end < today ? end : today;
   return { from: start, to: end, today, days, sobriety: asOf < start ? null : foodSobriety(fold, asOf, today) };
+}
+
+/** `GET /api/food/drinks/days`: the drinks on each of the last `days` days that has one, and the log's first day. */
+export function mockDrinkDays(days: number): DrinkDaysRead {
+  const today = todayIso();
+  const from = addDays(today, 1 - days);
+  const all = [...foodFold().days.values()];
+  return {
+    from,
+    today,
+    firstDay: all[0]?.day ?? null,
+    days: all.filter((d) => d.drinks > 0 && d.day >= from && d.day <= today).map((d) => ({ day: d.day, drinks: d.drinks })),
+  };
 }
 
 /**

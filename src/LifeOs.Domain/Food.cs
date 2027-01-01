@@ -351,6 +351,15 @@ public sealed record DrinkTally(
 }
 
 /// <summary>
+/// The drinks on each home-zone day from <paramref name="From"/> to <paramref name="To"/> (today),
+/// for the drinks chart (FOOD-8, food-log plan §9). Only the days with a drink are listed, oldest
+/// first: any other from <paramref name="FirstDay"/>, the Food Log's first day (null while it's
+/// empty), had none, and nothing is known of a day before it.
+/// </summary>
+public sealed record DrinkDays(
+    DateOnly From, DateOnly To, DateOnly? FirstDay, IReadOnlyList<(DateOnly Day, int Drinks)> Days);
+
+/// <summary>
 /// The sobriety streak (FOOD-6, food-log plan §7.3). It counts completed drink-free days: a
 /// day counts once it's over, so today never does, though a drink today ends the streak at
 /// once (Chris, 2026-10-24: "if I don't drink anything today, tomorrow's sobriety streak

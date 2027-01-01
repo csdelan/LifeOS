@@ -579,37 +579,6 @@ export function useExceptionDays(days = 90) {
   });
 }
 
-/**
- * One day of the Food Log (FOOD-4), today in the home zone when `date` is left out; the last
- * day stays up while the next loads.
- */
-export function useFoodDay(date?: string) {
-  return useQuery({
-    queryKey: qk.foodDay(date ?? "today"),
-    queryFn: () => reads().foodDay(date),
-    placeholderData: keepPreviousData,
-  });
-}
-
-/** Every day from `from` to `to`: the Food Log's Week and Month views. */
-export function useFoodDays(from: string, to: string, enabled = true) {
-  return useQuery({
-    queryKey: qk.foodDays(from, to),
-    queryFn: () => reads().foodDays(from, to),
-    enabled,
-    placeholderData: keepPreviousData,
-  });
-}
-
-/** Recent entries by name, for "Log again". */
-export function useFoodRecent(enabled = true) {
-  return useQuery({
-    queryKey: qk.foodRecent,
-    queryFn: () => reads().foodRecent(30),
-    enabled,
-  });
-}
-
 /** The Activity page's top: today so far, this week against last, and the Oura connection. */
 export function useActivitySummary() {
   return useQuery({

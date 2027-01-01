@@ -6,6 +6,7 @@
 
 import type { HabitDay } from "@/lib/habit-days";
 import type { BrowseReads } from "@/lib/features/browse/reads";
+import type { FoodReads } from "@/lib/features/food/reads";
 import type { MeasurementReads } from "@/lib/features/measurements/reads";
 import type {
   ActivityDayDetailRead,
@@ -23,8 +24,6 @@ import type {
   DomainsRead,
   EnvironmentRead,
   ExceptionDaysRead,
-  FoodDayRead,
-  FoodDaysRead,
   HabitOccurrenceRow,
   HabitRow,
   HistoryEntry,
@@ -33,7 +32,6 @@ import type {
   JournalEntry,
   LedgerDay,
   LedgerRow,
-  MealRow,
   OuraStatus,
   PersonRow,
   RelationEdge,
@@ -98,7 +96,7 @@ export interface ListSubjectsOptions {
   limit?: number;
 }
 
-export interface LifeOsReads extends MeasurementReads, BrowseReads {
+export interface LifeOsReads extends MeasurementReads, BrowseReads, FoodReads {
   /**
    * Subjects by type; a repeating Task's series only with `includeSeries` (TASKS-3). `status` is
    * `open` (any status not finished), `closed`, or one status; `limit` cuts the list (code review
@@ -176,12 +174,6 @@ export interface LifeOsReads extends MeasurementReads, BrowseReads {
   domainReport(days?: number): Promise<DomainReportRead>;
   /** The days marked as exceptions among the last `days` (90 by default), newest first (REWARD-8). */
   exceptionDays(days?: number): Promise<ExceptionDaysRead>;
-  /** One day of the Food Log (today by default): its entries, fasts and diet score (FOOD-4). */
-  foodDay(date?: string): Promise<FoodDayRead>;
-  /** Every day of a range, at most 62 (the week so far by default): the Week and Month views. */
-  foodDays(from?: string, to?: string): Promise<FoodDaysRead>;
-  /** The newest version of each recent entry by name, for "Log again". */
-  foodRecent(limit?: number): Promise<MealRow[]>;
   /**
    * The Activity page's top (ACTIVITY-1..4): today so far with last night, today's workouts,
    * this week against last, and the Oura connection.

@@ -1156,6 +1156,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/food/drinks/days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetFoodDrinkDays"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/food/meals": {
         parameters: {
             query?: never;
@@ -2988,6 +3004,17 @@ export interface components {
         DomainsRead: {
             today: string;
             domains: components["schemas"]["DomainRow"][];
+        };
+        DrinkDayRow: {
+            day: string;
+            /** Format: int32 */
+            drinks: number;
+        };
+        DrinkDaysRead: {
+            from: string;
+            today: string;
+            firstDay?: null | string;
+            days: components["schemas"]["DrinkDayRow"][];
         };
         EarnResult: {
             awards: components["schemas"]["AwardRow"][];
@@ -6507,6 +6534,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FoodDrinksRead"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    GetFoodDrinkDays: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrinkDaysRead"];
                 };
             };
             /** @description Bad Request */

@@ -25,6 +25,16 @@ describe("DailyMetricChart", () => {
     expect(screen.getAllByTestId("metric-average")).toHaveLength(1);
   });
 
+  it("draws a longer average under the shorter one, each in its own colour", () => {
+    render(
+      <DailyMetricChart label="Drinks by day" bars={bars} average={[1, 2, 3, null]} longAverage={[null, 2, 2, null]} legend={[]} />,
+    );
+    const [long, short] = [screen.getByTestId("metric-long-average"), screen.getByTestId("metric-average")];
+    expect(long).toHaveClass("stroke-metric-average-long");
+    expect(short).toHaveClass("stroke-metric-average");
+    expect(long.compareDocumentPosition(short) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("labels each threshold on the axis and lists the legend", () => {
     render(
       <DailyMetricChart

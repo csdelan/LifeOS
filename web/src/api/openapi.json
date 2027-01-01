@@ -2960,6 +2960,46 @@
         }
       }
     },
+    "/api/food/drinks/days": {
+      "get": {
+        "tags": [
+          "Food"
+        ],
+        "operationId": "GetFoodDrinkDays",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DrinkDaysRead"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/food/meals": {
       "post": {
         "tags": [
@@ -9234,6 +9274,50 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/DomainRow"
+            }
+          }
+        }
+      },
+      "DrinkDayRow": {
+        "required": [
+          "day",
+          "drinks"
+        ],
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string"
+          },
+          "drinks": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "DrinkDaysRead": {
+        "required": [
+          "from",
+          "today",
+          "days"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "today": {
+            "type": "string"
+          },
+          "firstDay": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DrinkDayRow"
             }
           }
         }

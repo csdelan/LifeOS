@@ -85,6 +85,17 @@ test.describe("accessibility: the Food Log", () => {
       await expect(page.getByRole("group", { name: "Diet XP each day" }).getByRole("button", { name: /3 drinks$/ })).toBeVisible();
       await expect(page.locator("[aria-busy=true]")).toHaveCount(0);
       await expectAccessible(page);
+
+      // The drinks chart (FOOD-8) with a day read out, over a year of months, then as a table.
+      const drinks = page.getByRole("region", { name: "Alcoholic drinks by day" });
+      await drinks.getByRole("tab", { name: "Monthly" }).click();
+      await drinks.getByRole("group", { name: "Months" }).getByRole("button", { name: "12" }).click();
+      await drinks.getByRole("group", { name: /, last 12 months\./ }).focus();
+      await expect(drinks.getByText("Today: 3 drinks so far")).toBeAttached();
+      await expectAccessible(page);
+      await drinks.getByRole("button", { name: "Table" }).click();
+      await expect(drinks.getByRole("table")).toBeVisible();
+      await expectAccessible(page);
     });
   }
 
@@ -110,7 +121,7 @@ test.describe("accessibility: the Food Log", () => {
       await expect(page.locator("[aria-busy=true]")).toHaveCount(0);
       await expectAccessible(page);
 
-      await page.getByRole("button", { name: "Table", exact: true }).click();
+      await page.getByRole("group", { name: "Show as" }).getByRole("button", { name: "Table" }).click();
       await expect(page.getByRole("table", { name: "Diet XP each day, oldest first" })).toBeVisible();
       await expectAccessible(page);
     });

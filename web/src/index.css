@@ -31,6 +31,8 @@
   --color-steps-minimum: var(--steps-minimum);
   --color-steps-goal: var(--steps-goal);
   --color-metric-average: var(--metric-average);
+  --color-metric-average-long: var(--metric-average-long);
+  --color-drinks: var(--drinks);
   --color-sleep-attention: var(--sleep-attention);
   --color-sleep-good: var(--sleep-good);
   --color-sleep-optimal: var(--sleep-optimal);
@@ -149,6 +151,11 @@
   --steps-minimum: oklch(0.57 0.12 168);
   --steps-goal: oklch(0.39 0.09 168);
   --metric-average: oklch(0.62 0.14 45);
+  /* The drinks chart (FOOD-8): a day's drinks as bars, with the 7-day average in ember and the
+     30-day one in violet over them. The three are validated on the card's green tint across all
+     pairs (CVD ΔE 17.2, normal-vision 20.5, each >= 3:1). */
+  --drinks: oklch(0.62 0.11 250);
+  --metric-average-long: oklch(0.45 0.15 300);
   /* Sleep and readiness (ACTIVITY-4), in blue-indigo so they don't read as steps. Oura's score
      bands, pay attention (under 70) to optimal (85 and up), are an ordinal ramp, light to dark
      (validated --ordinal on the card: monotone, steps >= 0.06 L apart, the light end 2.2:1);
@@ -278,6 +285,10 @@
   --steps-minimum: oklch(0.64 0.12 168);
   --steps-goal: oklch(0.82 0.09 168);
   --metric-average: oklch(0.72 0.14 50);
+  /* Validated as in the light (CVD ΔE 18.8, normal-vision 20.9, each >= 3:1); the lines are
+     lighter than the bars they cross. */
+  --drinks: oklch(0.55 0.11 250);
+  --metric-average-long: oklch(0.78 0.12 310);
   /* Both sleep ramps flip in the dark, as the step ramp does: optimal, and deep sleep, glow
      brightest (validated --ordinal on the dark card, the dark ends 2.4:1 and 2.2:1). */
   --sleep-attention: oklch(0.46 0.1 265);

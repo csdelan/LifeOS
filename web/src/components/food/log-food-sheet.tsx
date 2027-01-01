@@ -38,7 +38,8 @@ import { formatClock, fromLocalInput, mealTypeWord, toLocalInput } from "@/lib/f
 import { useIsDesktop } from "@/lib/media-query";
 import { jpegName, resizePhoto } from "@/lib/photo";
 import type { FastRow, FoodEntryRequest, FoodMealType, MealRow } from "@/lib/production-ui-types";
-import { useFoodRecent, useWrites } from "@/lib/queries";
+import { useFoodRecent } from "@/lib/features/food/queries";
+import { useWrites } from "@/lib/queries";
 import { errorText, useWriteAction } from "@/lib/write-action";
 
 /**

@@ -8,7 +8,7 @@ import { DIET_CAP, DIET_RULES, drinksLine, drinksText, formatDuration, formatPar
 import { multiplierLabel } from "@/lib/domains";
 import { dayInWords, dayStanding, dietHeat, foodTotals, type FoodPeriod } from "@/lib/food-period";
 import type { FoodDaySummary, SobrietyRow } from "@/lib/production-ui-types";
-import { useFoodDays } from "@/lib/queries";
+import { useFoodDays } from "@/lib/features/food/queries";
 import { monthCells } from "@/lib/rewards-history";
 import { daysText, drinkThatDay, sobrietyHeadline } from "@/lib/sobriety";
 import { cn } from "@/lib/utils";

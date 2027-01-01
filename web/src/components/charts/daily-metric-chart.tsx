@@ -41,7 +41,7 @@ export interface MetricReference {
 
 export interface MetricLegendItem {
   label: string;
-  kind: "bar" | "so-far" | "line" | "dashed" | "dotted" | "marked";
+  kind: "bar" | "so-far" | "line" | "long-line" | "dashed" | "dotted" | "marked";
   /** For `bar` and `so-far`: the tone class. */
   tone?: string;
 }
@@ -90,6 +90,8 @@ function LegendSwatch({ item }: { item: MetricLegendItem }) {
       return <span className={cn("metric-so-far size-2.5 rounded-[2px]", item.tone)} aria-hidden />;
     case "line":
       return <span className="h-0.5 w-3 rounded-full bg-metric-average" aria-hidden />;
+    case "long-line":
+      return <span className="h-0.5 w-3 rounded-full bg-metric-average-long" aria-hidden />;
     case "dashed":
       return <span className="w-3 border-t-2 border-dashed border-foreground/70" aria-hidden />;
     case "dotted":
@@ -102,7 +104,8 @@ function LegendSwatch({ item }: { item: MetricLegendItem }) {
 /**
  * The daily-metric chart (activity plan §3.7): the Activity page's steps, sleep and readiness,
  * the Home Score's days and a domain's XP by day (code review CR86). Bars toned by band, a part
- * stacked on top, a rolling-average line, labelled threshold lines, a step line for a threshold
+ * stacked on top, a rolling-average line (and a longer one in its own colour: the Food Log's
+ * drinks), labelled threshold lines, a step line for a threshold
  * that moves, hatched columns for marked days, and a hatched bar for a day or week still going. Hover or the arrow keys
  * read a bar in words; Enter (or a click) opens it when `onSelect` is given. The card around
  * it owns the range switch and the Table view ({@link MetricTable}).
@@ -111,6 +114,7 @@ export function DailyMetricChart({
   label,
   bars,
   average,
+  longAverage,
   references = [],
   steps,
   stepsLabel,
@@ -125,6 +129,8 @@ export function DailyMetricChart({
   bars: MetricBar[];
   /** The rolling average for each bar (null where there's none), drawn as a line. */
   average?: (number | null)[];
+  /** A second average over more days, drawn under the first in its own colour. */
+  longAverage?: (number | null)[];
   references?: MetricReference[];
   /** A threshold that moves by day, one value per bar (null where there's none): a dashed step line. */
   steps?: (number | null)[];
@@ -143,12 +149,17 @@ export function DailyMetricChart({
   const readoutId = useId();
 
   const values = bars.map((b) => (b.value ?? 0) + (b.stack?.value ?? 0));
-  const averages = [...(average ?? []), ...(steps ?? [])].filter((v): v is number => v != null);
+  const averages = [...(average ?? []), ...(longAverage ?? []), ...(steps ?? [])].filter((v): v is number => v != null);
   // A little headroom above the tallest mark, so it never touches the top line.
   const top = fixedTop ?? niceTop(Math.max(...references.map((r) => r.value), ...values, ...averages, 1) * 1.1);
-  const dense = bars.length > 90;
+  // Up to three months (92 or 93 days) each day keeps a gap beside it; past that there's no room.
+  const dense = bars.length > 93;
   const shown = hovered != null ? bars[hovered] : null;
-  const runs = average ? lineRuns(average, top) : [];
+  // Back to front: the longer average lies under the shorter.
+  const lines = [
+    { testId: "metric-long-average", stroke: "stroke-metric-average-long", runs: lineRuns(longAverage ?? [], top) },
+    { testId: "metric-average", stroke: "stroke-metric-average", runs: lineRuns(average ?? [], top) },
+  ].filter((l) => l.runs.length > 0);
   const step = steps ? stepPath(steps, top) : "";
   const lastStep = steps?.findLast((v) => v != null) ?? null;
 
@@ -249,8 +260,9 @@ export function DailyMetricChart({
               />
             </svg>
           ) : null}
-          {runs.length > 0 ? (
+          {lines.map(({ testId, stroke, runs }) => (
             <svg
+              key={testId}
               className="pointer-events-none absolute inset-0 size-full overflow-visible"
               viewBox={`0 0 ${bars.length} ${top}`}
               preserveAspectRatio="none"
@@ -268,10 +280,10 @@ export function DailyMetricChart({
                     vectorEffect="non-scaling-stroke"
                   />
                   <polyline
-                    data-testid="metric-average"
+                    data-testid={testId}
                     points={points}
                     fill="none"
-                    className="stroke-metric-average"
+                    className={stroke}
                     strokeWidth={2}
                     strokeLinejoin="round"
                     strokeLinecap="round"
@@ -280,7 +292,7 @@ export function DailyMetricChart({
                 </g>
               ))}
             </svg>
-          ) : null}
+          ))}
           {shown ? (
             <div
               className="pointer-events-none absolute top-1 z-10 w-max max-w-60 rounded-md bg-popover px-2 py-1 text-xs text-popover-foreground shadow-md ring-1 ring-foreground/10"

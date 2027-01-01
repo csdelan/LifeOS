@@ -1,4 +1,5 @@
 import { browseKeys } from "@/lib/features/browse/keys";
+import { foodKeys } from "@/lib/features/food/keys";
 import { measurementKeys } from "@/lib/features/measurements/keys";
 import { meQueryKey } from "@/lib/me";
 
@@ -9,6 +10,7 @@ import { meQueryKey } from "@/lib/me";
 export const qk = {
   ...measurementKeys,
   ...browseKeys,
+  ...foodKeys,
   me: meQueryKey,
   subjects: ["subjects"] as const,
   subject: (id: string) => ["subject", id] as const,
@@ -46,10 +48,6 @@ export const qk = {
   domainDays: (domain: string, days: number) => ["domains", "days", domain, days] as const,
   domainReport: (days: number) => ["domains", "report", days] as const,
   exceptionDays: (days: number) => ["domains", "exceptions", days] as const,
-  food: ["food"] as const,
-  foodDay: (date: string) => ["food", "day", date] as const,
-  foodDays: (from: string, to: string) => ["food", "days", from, to] as const,
-  foodRecent: ["food", "recent"] as const,
   // Every Activity read sits under ["activity"], so a sync, a connect or a note refreshes them all.
   activity: ["activity"] as const,
   activitySummary: ["activity", "summary"] as const,

@@ -64,6 +64,13 @@ public sealed class FoodReader(FoodReads reads)
     /// <summary>The days <see cref="GetDrinksAsync"/> reads by default: the last 30, today among them.</summary>
     public const int DefaultDrinkDays = 30;
 
+    /// <summary>
+    /// The drinks on each of the last <paramref name="days"/> days, today included (FOOD-8): at most
+    /// <see cref="FoodReads.MaxDrinkDays"/>.
+    /// </summary>
+    public async Task<DrinkDaysRead> GetDrinkDaysAsync(int days, CancellationToken cancellationToken = default)
+        => FoodRows.From(await reads.GetDrinkDaysAsync(days, cancellationToken));
+
     /// <summary>A range end: a day, an instant, or null when left out.</summary>
     private static object? ParseEnd(string? text, string name)
     {

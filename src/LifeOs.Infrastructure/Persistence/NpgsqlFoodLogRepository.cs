@@ -126,12 +126,20 @@ public sealed class NpgsqlFoodLogRepository(NpgsqlDataSource dataSource, IClock 
                 new { from = Text(from), to = Text(to) }, cancellationToken))
             .Select(r => r.ToDay()).ToList();
 
-    public async Task<DrinkHistory> GetDrinkHistoryAsync(DateOnly to, CancellationToken cancellationToken = default)
+    public async Task<DateOnly?> GetFirstDayAsync(CancellationToken cancellationToken = default)
     {
         await using var connection = dataSource.CreateConnection();
         await connection.OpenAsync(cancellationToken);
         var first = await connection.ExecuteScalarAsync<string?>(new CommandDefinition(
             "SELECT to_char(min(day), 'YYYY-MM-DD') FROM bsk.v_food_day;", cancellationToken: cancellationToken));
+        return first is null ? null : ParseDay(first);
+    }
+
+    public async Task<DrinkHistory> GetDrinkHistoryAsync(DateOnly to, CancellationToken cancellationToken = default)
+    {
+        var first = await GetFirstDayAsync(cancellationToken);
+        await using var connection = dataSource.CreateConnection();
+        await connection.OpenAsync(cancellationToken);
         // A day has a drink when an alcoholic entry was eaten on it, as v_food_day counts them; read
         // from v_meal alone, since a filter on v_food_day's drinks turned its joins into nested
         // loops over every day (code review CR128).
@@ -139,7 +147,7 @@ public sealed class NpgsqlFoodLogRepository(NpgsqlDataSource dataSource, IClock 
             "SELECT DISTINCT to_char(eaten_on, 'YYYY-MM-DD') AS day FROM bsk.v_meal WHERE alcoholic AND eaten_on <= @to::date ORDER BY day;",
             new { to = Text(to) },
             cancellationToken: cancellationToken));
-        return new DrinkHistory(first is null ? null : ParseDay(first), drinkDays.Select(ParseDay).ToList());
+        return new DrinkHistory(first, drinkDays.Select(ParseDay).ToList());
     }
 
     public async Task<IReadOnlyList<(DateOnly Day, int Drinks)>> CountDrinksAsync(

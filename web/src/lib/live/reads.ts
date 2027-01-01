@@ -4,6 +4,7 @@ import { normalizeCover, normalizeCoverSearch, withNormalCover } from "@/lib/cov
 import { repeatingSection, type RecapSection } from "@/lib/review-recap";
 import type { DashboardRead, LifeOsReads } from "@/lib/reads";
 import { liveBrowseReads } from "@/lib/features/browse/reads";
+import { liveFoodReads } from "@/lib/features/food/reads";
 import { liveMeasurementReads } from "@/lib/features/measurements/reads";
 import type { SubjectSearch } from "@/lib/browse";
 import { seriesFromDue } from "@/lib/task-series";
@@ -22,9 +23,6 @@ import type {
   DomainsRead,
   ExceptionDaysRead,
   BountyTypeDefaults,
-  FoodDayRead,
-  FoodDaysRead,
-  MealRow,
   OuraStatus,
   HabitOccurrenceRow,
   HabitRow,
@@ -76,6 +74,7 @@ function artifactObjectUrl(id: string): Promise<string | null> {
 export const liveReads: LifeOsReads = {
   ...liveMeasurementReads,
   ...liveBrowseReads,
+  ...liveFoodReads,
 
   async listSubjects(opts) {
     const data = await unwrap(
@@ -271,21 +270,6 @@ export const liveReads: LifeOsReads = {
   async exceptionDays(days) {
     const data = await unwrap(api().GET("/api/domains/exceptions", { params: { query: { days } } }));
     return fits<ExceptionDaysRead>()(data);
-  },
-
-  async foodDay(date) {
-    const data = await unwrap(api().GET("/api/food/day", { params: { query: { date } } }));
-    return fits<FoodDayRead>()(data);
-  },
-
-  async foodDays(from, to) {
-    const data = await unwrap(api().GET("/api/food/days", { params: { query: { from, to } } }));
-    return fits<FoodDaysRead>()(data);
-  },
-
-  async foodRecent(limit) {
-    const data = await unwrap(api().GET("/api/food/recent", { params: { query: { limit } } }));
-    return fits<MealRow[]>()(data);
   },
 
   async activitySummary() {

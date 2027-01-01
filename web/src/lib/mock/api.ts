@@ -63,6 +63,7 @@ import type {
 import { isTerminal, type SubjectType } from "@/lib/production-ui-types";
 import type { SubjectSearch } from "@/lib/browse";
 import { browsePage, searchSubjects } from "@/lib/mock/browse";
+import type { DrinkDaysRead } from "@/lib/features/food/types";
 import type { AlignmentRead, BrowseQuery, BrowseRead } from "@/lib/features/browse/types";
 import { ALIGNMENT_TYPES } from "@/lib/subject-meta";
 import { composeRecap } from "@/lib/mock/review-recap";
@@ -96,7 +97,7 @@ import {
   withCover,
   withRepeat,
 } from "@/lib/mock/store";
-import { mockFoodDay, mockFoodDays, mockFoodRecent } from "@/lib/mock/food-store";
+import { mockFoodDay, mockFoodDays, mockFoodRecent, mockDrinkDays } from "@/lib/mock/food-store";
 import { detailWithPhoto, withPersonPhoto } from "@/lib/mock/people-store";
 import { mockFocusChoice } from "@/lib/mock/focus-store";
 import { mockSearchScenes } from "@/lib/mock/covers";
@@ -433,6 +434,11 @@ export const mockReads: LifeOsReads = {
   async foodRecent(limit?: number): Promise<MealRow[]> {
     await wait();
     return mockFoodRecent(limit);
+  },
+
+  async drinkDays(days: number): Promise<DrinkDaysRead> {
+    await wait();
+    return mockDrinkDays(days);
   },
 
   async activitySummary(): Promise<ActivitySummaryRead> {

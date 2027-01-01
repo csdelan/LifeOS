@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { ChevronLeftIcon, ChevronRightIcon, PlusIcon, UtensilsIcon } from "lucide-react";
 import { useOuraSyncOnOpen } from "@/components/activity/use-oura-sync-on-open";
+import { DrinkTrendCard } from "@/components/food/drink-trend-card";
 import { FastingCard } from "@/components/food/fasting-card";
 import { FoodPeriodView } from "@/components/food/food-period-view";
 import { LogFoodSheet } from "@/components/food/log-food-sheet";
@@ -14,7 +15,8 @@ import { Button } from "@/components/ui/button";
 import { formatDayFull, todayIso } from "@/lib/dates";
 import { foodPeriod, foodPeriodTitle, holdsToday, stepFoodDate, type FoodView } from "@/lib/food-period";
 import type { MealRow } from "@/lib/production-ui-types";
-import { useFoodDay, useWrites } from "@/lib/queries";
+import { useFoodDay } from "@/lib/features/food/queries";
+import { useWrites } from "@/lib/queries";
 import { ReadFailed } from "@/components/primitives/read-state";
 
 const VIEWS: { id: FoodView; label: string }[] = [
@@ -32,6 +34,7 @@ const VIEWS: { id: FoodView; label: string }[] = [
  *   opens it for editing.
  * - Week and Month: the period's totals (its drinks and the streak among them) and each day's
  *   diet XP; picking a day opens it.
+ * - Under any of the three, the drinks chart (FOOD-8): the last weeks or months up to today.
  * - Log food opens the sheet; on a phone it sits at the bottom of the screen, under the thumb.
  *
  * Opening the page settles the food days that are due (`POST /api/food/settle`): a day that
@@ -158,6 +161,9 @@ export function FoodPage() {
             ) : null}
           </>
         )}
+        <div className="mt-6">
+          <DrinkTrendCard />
+        </div>
       </div>
 
       <div className="shrink-0 border-t bg-background px-4 py-3 md:hidden">

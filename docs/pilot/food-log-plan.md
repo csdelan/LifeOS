@@ -21,6 +21,9 @@ starts at the first drink (§7.6).**
 
 **Added on 2026-10-22 (§8):** health scores in half points, so an entry can be a 3.5.
 
+**Added on 2027-01-01 (§9):** a chart of drinks by day at the bottom of the page, with 7-day and
+30-day averages.
+
 ## 0. Read these first
 
 - [xp-domains-plan.md](xp-domains-plan.md): the credited day (§3.3), daily credit and
@@ -456,6 +459,7 @@ Each phase is one commit:
 | F8 | Drinks on the page | §7: the Alcoholic drink switch and the greyed-out score; the drink tile and label; the summary's drinks line and streak; drinks and the streak in Week and Month; the gallery oldest first; `lib/diet-score.ts` and `lib/sobriety.ts` on the same tables as the C#; the mock store. Vitest, e2e, a11y in both themes. | F7 |
 | F9 | Combined entries | §7.4: identical entries on a day as one "×N" card with summed calories and nutrients and a time range; tapping it lists its copies, with Have another. Vitest, e2e, a11y. | F8 |
 | F10 | Half-point scores | §8: migration 0040 (`v_meal.score` and `v_food_day.score_calories` numeric); `FoodEntries.ScoreStep`, the check and the tidy form; decimal scores through the service, API, CLI and `gen:api`; the picker's half buttons, words and colours; the mock. Tests in the kernel, Vitest, e2e on a phone, a11y in both themes. | F9 |
+| F11 | The drinks chart | §9: `GET /api/food/drinks/days`; the chart card under every view, its Weekly and Monthly tabs, the two averages and the Table view. .NET, Vitest, e2e, a11y in both themes. | F8 |
 
 - **F1 and F2 are kernel only.** From F2, `bsk food` works end to end, so Chris could start
   logging from the CLI before the page exists.
@@ -702,6 +706,30 @@ Migration 0040 makes `v_meal.score` numeric (0034 read it as an int, which round
 place, so 0040 drops `v_food_day`, `v_fast` and `v_meal` and makes them again as they were,
 apart from those two columns.
 
+## 9. The drinks chart (2027-01-01)
+
+Chris: "Alcoholic drink trend chart on Food log page, weekly and monthly view tabs. Have the
+chart down at the bottom, with each day represented as a vertical bar, and then two simple moving
+averages overlaid. the 7 day SMA, and the 30 day SMA. The weekly tab should show weeks of history
+(1-4 selectable), and the monthly tab should show months of history (1-12 selectable). But both
+charts' X axis is measured in days. so for a 12 month view, there are 365 days shown on the X
+axis."
+
+| Part | As built |
+|---|---|
+| Where | The last card on the page, under the Day, Week and Month views alike. It always ends today, whatever day is on screen. |
+| The ranges | `N` weeks is the last `7 × N` days. `N` months runs from the day after the same date `N` months back, so 12 months is 365 days (366 over a leap day). Each tab remembers its range on the device; 4 weeks and 3 months at first. |
+| The averages | The mean of a day and the 6 (or 29) before it, read from before the range where needed, so the line starts at the range's first day. A day with no drink logged counts as 0. |
+| Today | Its bar is hatched, "so far", and it joins the averages once it's over, as in the sobriety streak (§7.3) and the steps average. |
+| The log's start | A day before the Food Log's first day is unknown, not 0. An average starts on the first day with its whole window in the log: the 7th, and the 30th. |
+
+- **Read:** `GET /api/food/drinks/days?days=N` (30 by default, at most 400): the days with a drink,
+  today and the Food Log's first day. The page reads the longest range once, so changing the range
+  reads nothing.
+- **Code:** `FoodReads.GetDrinkDaysAsync`; `lib/features/food/drink-trend.ts` (the ranges and the
+  averages) and `components/food/drink-trend-card.tsx`, on the shared `DailyMetricChart`, which
+  gains a second average line. The Food Log's reads, keys and hooks moved to `lib/features/food`.
+
 ## Status
 
 - [x] F0 — Requirements (FOOD-1 to FOOD-5, D13) + this plan
@@ -715,6 +743,7 @@ apart from those two columns.
 - [x] F8 — Drinks on the page
 - [x] F9 — Combined entries
 - [x] F10 — Half-point scores (migration 0040)
+- [x] F11 — The drinks chart (§9, no migration)
 
 ### As built
 

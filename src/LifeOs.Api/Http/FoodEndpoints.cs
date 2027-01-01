@@ -42,6 +42,8 @@ public static class FoodEndpoints
             .Produces<IReadOnlyList<MealRow>>().Produces<ApiError>(StatusCodes.Status400BadRequest);
         api.MapGet("/drinks", GetDrinks).WithName("GetFoodDrinks")
             .Produces<FoodDrinksRead>().Produces<ApiError>(StatusCodes.Status400BadRequest);
+        api.MapGet("/drinks/days", GetDrinkDays).WithName("GetFoodDrinkDays")
+            .Produces<DrinkDaysRead>().Produces<ApiError>(StatusCodes.Status400BadRequest);
         api.MapPost("/meals", LogMeal).WithName("LogFood")
             .Produces<FoodWriteResultRow>().Produces<ApiError>(StatusCodes.Status400BadRequest);
         api.MapPost("/meals/{id}", EditMeal).WithName("EditFood")
@@ -82,6 +84,13 @@ public static class FoodEndpoints
     /// </summary>
     private static async Task<IResult> GetDrinks(string? from, string? to, FoodReader food, CancellationToken cancellationToken)
         => Results.Ok(await food.GetDrinksAsync(from, to, cancellationToken));
+
+    /// <summary>
+    /// The drinks on each of the last <paramref name="days"/> days, today included (30 by default,
+    /// 1 to 400), and the Food Log's first day: the drinks chart (FOOD-8).
+    /// </summary>
+    private static async Task<IResult> GetDrinkDays(int? days, FoodReader food, CancellationToken cancellationToken)
+        => Results.Ok(await food.GetDrinkDaysAsync(days ?? FoodReader.DefaultDrinkDays, cancellationToken));
 
     /// <summary>The latest entry of each name, newest first (20 by default, 1 to 100): "Log again".</summary>
     private static async Task<IResult> GetRecent(int? limit, FoodReader food, CancellationToken cancellationToken)

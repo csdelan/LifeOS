@@ -151,6 +151,34 @@ public sealed class FoodDrinksTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task The_chart_reads_each_day_with_a_drink_and_the_logs_first_day()
+    {
+        await using var db = await DomainTestDatabase.CreateAsync(postgres, Ct);
+        var food = db.Get<FoodLogService>();
+        var reads = db.Get<FoodReads>();
+        var today = await db.TodayAsync();
+
+        var empty = await reads.GetDrinkDaysAsync(7, Ct);
+        Assert.Equal((today.AddDays(-6), today, (DateOnly?)null), (empty.From, empty.To, empty.FirstDay));
+        Assert.Empty(empty.Days);
+
+        // The log starts with a pizza ten days back; a beer just before midnight counts on its own day.
+        await food.LogAsync(new FoodEntryInput("Pizza", 2, 900, At(today.AddDays(-10), 19)), cancellationToken: Ct);
+        await food.LogAsync(Beer(At(today.AddDays(-7), 21)), cancellationToken: Ct);
+        await food.LogAsync(Beer(At(today.AddDays(-6), 0)), cancellationToken: Ct);
+        await food.LogAsync(Beer(At(today.AddDays(-3), 20)), cancellationToken: Ct);
+        await food.LogAsync(Beer(At(today.AddDays(-3), 23, 59)), cancellationToken: Ct);
+
+        var week = await reads.GetDrinkDaysAsync(7, Ct);
+        Assert.Equal(today.AddDays(-10), week.FirstDay);
+        Assert.Equal([(today.AddDays(-6), 1), (today.AddDays(-3), 2)], week.Days);
+        Assert.Equal(3, (await reads.GetDrinkDaysAsync(FoodReads.MaxDrinkDays, Ct)).Days.Count);
+
+        await Assert.ThrowsAsync<ArgumentException>(() => reads.GetDrinkDaysAsync(0, Ct));
+        await Assert.ThrowsAsync<ArgumentException>(() => reads.GetDrinkDaysAsync(FoodReads.MaxDrinkDays + 1, Ct));
+    }
+
+    [Fact]
     public async Task Each_drink_cuts_both_awards_of_a_closed_day_and_removing_them_restores_it()
     {
         await using var db = await DomainTestDatabase.CreateAsync(postgres, Ct);
@@ -291,6 +319,14 @@ public sealed class FoodDrinksTests(PostgresFixture postgres)
         Assert.Equal(1, byTimes.GetProperty("drinks").GetInt32());
         var bad = await host.Client.GetAsync("/api/food/drinks?from=last-tuesday", Ct);
         Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+
+        // The chart's days: the last 30 by default, only those with a drink, and the log's first day.
+        var chart = await host.Client.GetFromJsonAsync<JsonElement>("/api/food/drinks/days", Ct);
+        Assert.Equal(($"{day.AddDays(-28):yyyy-MM-dd}", $"{day.AddDays(1):yyyy-MM-dd}", $"{day:yyyy-MM-dd}"),
+            (chart.GetProperty("from").GetString(), chart.GetProperty("today").GetString(), chart.GetProperty("firstDay").GetString()));
+        var drank = Assert.Single(chart.GetProperty("days").EnumerateArray());
+        Assert.Equal(($"{day:yyyy-MM-dd}", 1), (drank.GetProperty("day").GetString(), drank.GetProperty("drinks").GetInt32()));
+        Assert.Equal(HttpStatusCode.BadRequest, (await host.Client.GetAsync("/api/food/drinks/days?days=401", Ct)).StatusCode);
 
         // An edit that says it isn't a drink after all.
         var id = meal.GetProperty("id").GetGuid();
