@@ -6,7 +6,7 @@ name: Desktop
 
 on:
   push:
-    branches: [main]
+    branches: [main, claude/project-thread-zs38s0]
     paths:
       - src/LifeOs.Desktop/**
       - .github/workflows/desktop.yml
@@ -46,6 +46,14 @@ jobs:
           if (-not $app.WaitForExit(60000)) { $app.Kill(); throw 'The check never finished.' }
           Get-Content strip-check/report.txt
           if ($app.ExitCode -ne 0) { throw "The check failed ($($app.ExitCode))." }
+
+      - name: Print the pictures
+        if: always()
+        run: |
+          Get-ChildItem strip-check/*.png | ForEach-Object {
+            $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName))
+            for ($i = 0; $i -lt $b.Length; $i += 4000) { "PIC $($_.BaseName) $($b.Substring($i, [Math]::Min(4000, $b.Length - $i)))" }
+          }
 
       - name: Keep the report
         if: always()
