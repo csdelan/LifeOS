@@ -11,6 +11,10 @@
       <DockPanel x:Name="Rail" Margin="0,14">
         <StackPanel DockPanel.Dock="Bottom" HorizontalAlignment="Center">
           <StackPanel x:Name="RailSpark" Margin="0,8,0,12">
+            <Button x:Name="RailDo" Style="{StaticResource Square}" Click="OnDoIt" IsEnabled="{Binding Ready}"
+                    ToolTip="Do it: start a new task now" AutomationProperties.Name="Do it: start a new task now">
+              <Path Style="{StaticResource Icon}" Data="{StaticResource IconDo}" />
+            </Button>
             <Button Style="{StaticResource Square}" Click="OnSpark" ToolTip="Write a Spark" AutomationProperties.Name="Write a Spark">
               <Path Style="{StaticResource Icon}" Data="{StaticResource IconSpark}" />
             </Button>
@@ -49,6 +53,10 @@
             <Button Style="{StaticResource Square}" Click="OnStop" IsEnabled="{Binding Ready}" AutomationProperties.Name="Stop" ToolTip="Stop">
               <Path Style="{StaticResource Icon}" Data="{StaticResource IconStop}" />
             </Button>
+            <Button x:Name="RailDone" Style="{StaticResource Square}" Click="OnComplete" IsEnabled="{Binding Ready}"
+                    AutomationProperties.Name="Complete" ToolTip="Complete">
+              <Path Style="{StaticResource Icon}" Data="{StaticResource IconCheck}" />
+            </Button>
           </StackPanel>
         </StackPanel>
         <TextBlock Text="{Binding Headline}" ToolTip="{Binding Headline}" Style="{StaticResource HeadingText}"
@@ -79,6 +87,10 @@
                   AutomationProperties.Name="Stop" ToolTip="Stop">
             <Path Style="{StaticResource Icon}" Data="{StaticResource IconStop}" />
           </Button>
+          <Button x:Name="BarDone" Style="{StaticResource Square}" Height="40" Click="OnComplete" IsEnabled="{Binding Ready}"
+                  AutomationProperties.Name="Complete" ToolTip="Complete">
+            <Path Style="{StaticResource Icon}" Data="{StaticResource IconCheck}" />
+          </Button>
           <TextBlock Text="{Binding Clock}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0,4,0" />
         </StackPanel>
         <Button DockPanel.Dock="Right" Style="{StaticResource Square}" Click="OnToggle" AutomationProperties.Name="Today's tasks">
@@ -98,6 +110,8 @@
           <TextBox x:Name="BarBox" Style="{StaticResource Field}" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" Tag="{Binding Hint}"
                    IsReadOnly="{Binding Locked}" Width="280" Height="36" Padding="10,0" VerticalContentAlignment="Center"
                    PreviewKeyDown="OnBarKey" TextChanged="OnBarWords" AutomationProperties.Name="{Binding Kind}" />
+          <Button x:Name="BarDo" Content="Do it" Style="{StaticResource Quiet}" Padding="10,0" VerticalAlignment="Center" Margin="4,0,0,0"
+                  Click="OnDoIt" IsEnabled="{Binding Ready}" ToolTip="Start it as a new task now" />
           <Button Style="{StaticResource Mic}" Height="40" Click="OnMic" Margin="4,0,0,0">
             <Path Style="{StaticResource MicIcon}" />
           </Button>

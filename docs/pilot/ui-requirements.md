@@ -2178,6 +2178,29 @@ picked on the web) and **Done today** under today's tasks.
   mistaken entry is corrected, since the log is append-only and no verb takes one back yet.
 
 
+### CAP-8 — Do it: capture a task and start it at once
+Horizon:    Pilot
+Definition: active
+Build:      built
+
+**Workflow (Chris, 2027-01-01):**
+- A quick **Do it** beside **Did it**: capture a new task and put it in focus, to do it, time it and
+  complete it very efficiently. Only on the desktop strip.
+
+**Built (2027-01-01):**
+- **Do it** is a choice in the strip's Spark box (typed or spoken; no recording is kept), and a button on the
+  strip. On the top bar it starts what's in the box, or waits there for the words; on a rail it
+  opens the panel with the cursor ready.
+- **Start** makes the Task, titled by the first line with the rest as its description, planned for
+  today so it's in the focus list, In progress, with its timer running. It's what the strip
+  shows while it runs. The timer that was running is paused (TASKS-2), and the strip says which.
+- The strip has **Complete** beside Stop. A Task that Do it started completes at once, without TASKS-2's
+  question; any other still asks. The strip remembers which ones until it's quit.
+
+**Ontology fit (Claude):**
+- Kernel delta: none. It's `POST /api/subjects`, `/api/status` and `/api/timer` in turn, and trying
+  again after a failure carries on where it stopped. The Primary focus stays a Goal and doesn't change.
+
 ### JOURNAL-1 — Support append-only plain-text journals on subjects
 Horizon:    Pilot
 Definition: active

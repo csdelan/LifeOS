@@ -33,16 +33,20 @@ public sealed class DesktopTodayTests(PostgresFixture postgres)
 
     private static TodayModel Model(ApiTestHost host)
     {
+        var model = new TodayModel(Client(host), TimeProvider.System);
+        model.SetSignedIn(true);
+        return model;
+    }
+
+    private static LifeOsClient Client(ApiTestHost host)
+    {
         // The host's client carries the owner's token already; the strip sends the same one itself.
         string token = host.Client.DefaultRequestHeaders.Authorization!.Parameter!;
-        var api = new LifeOsClient(
+        return new LifeOsClient(
             new HttpClient { BaseAddress = host.Client.BaseAddress },
             (_, _) => Task.FromResult(token),
             _ => Task.FromResult(new PublicConfig("https://x.supabase.co", "key", DomainTestDatabase.ApiZone[HomeZone.ConfigurationKey]!)),
             TimeProvider.System);
-        var model = new TodayModel(api, TimeProvider.System);
-        model.SetSignedIn(true);
-        return model;
     }
 
     [Fact]
@@ -93,7 +97,7 @@ public sealed class DesktopTodayTests(PostgresFixture postgres)
         Assert.Equal("Buy lumber", model.TimerTitle);
 
         // Complete asks, then closes the Task, which leaves the list.
-        model.AskToComplete();
+        await model.CompleteAsync(Ct);
         Assert.Contains("Complete Buy lumber?", model.Question);
         Assert.Equal("paused", model.Tasks[0].State);
         await model.AnswerAsync(true, Ct);
@@ -224,6 +228,113 @@ public sealed class DesktopTodayTests(PostgresFixture postgres)
         Assert.Equal([bench], model.Inbox.Select(i => i.Item));
         var tasks = await host.Client.GetFromJsonAsync<JsonElement>("/api/subjects?type=Task", Ct);
         Assert.Equal("Fix the gate latch", Assert.Single(tasks.EnumerateArray().ToList()).GetProperty("title").GetString());
+    }
+
+    /// <summary>Do it (CAP-8): from words to a running timer in one go, and done in one click.</summary>
+    [Fact]
+    public async Task Do_it_makes_a_task_in_progress_times_it_and_completes_without_asking()
+    {
+        await using var db = await DomainTestDatabase.CreateAsync(postgres, Ct);
+        await using var host = await ApiTestHost.StartAsync(db.ConnectionString, Ct, DomainTestDatabase.ApiZone);
+        var run = await TaskAsync(host, "Easy run", "due", await db.TodayAsync());
+        var model = Model(host);
+        var capture = new CaptureModel(Client(host), new NoMicrophone(), TimeProvider.System, _ => { });
+        capture.Started += model.Started;
+        await model.RefreshAsync(Ct);
+        await model.TimeAsync(run, "start", Ct);
+        Assert.True(model.HasQuestion);
+
+        capture.IsDoIt = true;
+        Assert.Equal(("What are you doing now?", "Start", false), (capture.Hint, capture.SaveText, capture.CanSave));
+        Assert.False(await capture.SaveAsync(Ct));
+        capture.Text = "Water the plants\nand the ferns upstairs";
+        Assert.True(await capture.SaveAsync(Ct), capture.Error);
+        Assert.Equal(("Started, and paused Easy run", true), (capture.Hint, capture.IsSpark));
+        await model.RefreshAsync(Ct);
+
+        // Running, in today's list, and the question about the paused one is gone.
+        Assert.Equal(("Water the plants", true, false), (model.Headline, model.Running, model.HasQuestion));
+        var line = model.Tasks.Single(t => t.Title == "Water the plants");
+        Assert.Equal(("In progress", "Planned today"), (line.Status, line.When));
+        Assert.Empty(model.Inbox);
+
+        await model.CompleteAsync(Ct);
+        Assert.False(model.HasQuestion);
+        Assert.Equal("Completed", await StatusAsync(host, line.Id));
+        Assert.Equal(["Water the plants"], model.DoneToday.Select(d => d.Title));
+
+        // What it paused is back, and that one still asks.
+        Assert.Equal(("Easy run", false), (model.TimerTitle, model.Running));
+        await model.CompleteAsync(Ct);
+        Assert.Contains("Complete Easy run?", model.Question);
+    }
+
+    /// <summary>Whichever step of a Do it fails or loses its answer, trying again finishes the same Task.</summary>
+    [Theory]
+    [InlineData("api/subjects", true)]
+    [InlineData("api/status", false)]
+    [InlineData("api/timer", false)]
+    [InlineData("api/timer", true)]
+    public async Task A_Do_it_tried_again_makes_no_second_task(string path, bool reached)
+    {
+        await using var db = await DomainTestDatabase.CreateAsync(postgres, Ct);
+        await using var host = await ApiTestHost.StartAsync(db.ConnectionString, Ct, DomainTestDatabase.ApiZone);
+        var line = new BadLine(path, reached);
+        string token = host.Client.DefaultRequestHeaders.Authorization!.Parameter!;
+        var api = new LifeOsClient(
+            new HttpClient(line) { BaseAddress = host.Client.BaseAddress },
+            (_, _) => Task.FromResult(token),
+            _ => Task.FromResult(new PublicConfig("https://x.supabase.co", "key", DomainTestDatabase.ApiZone[HomeZone.ConfigurationKey]!)),
+            TimeProvider.System);
+        var capture = new CaptureModel(api, new NoMicrophone(), TimeProvider.System, _ => { }) { IsDoIt = true, Text = "Water the plants" };
+
+        Assert.False(await capture.SaveAsync(Ct));
+        Assert.Equal(("Water the plants", true), (capture.Text, capture.HasError));
+        Assert.True(await capture.SaveAsync(Ct), capture.Error);
+
+        var model = Model(host);
+        await model.RefreshAsync(Ct);
+        Assert.Equal(("In progress", "running"), (Assert.Single(model.Tasks).Status, model.Tasks[0].State));
+    }
+
+    /// <summary>A connection that fails once on a path, before or after the API has done what it asked.</summary>
+    private sealed class BadLine(string path, bool reached) : DelegatingHandler(new HttpClientHandler())
+    {
+        private bool _failed;
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            bool fail = !_failed && request.Method == HttpMethod.Post && request.RequestUri!.AbsolutePath.EndsWith(path, StringComparison.Ordinal);
+            _failed |= fail;
+            if (fail && !reached)
+            {
+                throw new HttpRequestException("down");
+            }
+
+            var answer = await base.SendAsync(request, cancellationToken);
+            if (!fail)
+            {
+                return answer;
+            }
+
+            answer.Dispose();
+            throw new HttpRequestException("lost");
+        }
+    }
+
+    private sealed class NoMicrophone : IRecorder
+    {
+        public Task StartAsync(Action<string> heard, Action deaf) => throw new NotSupportedException();
+
+        public Task<VoiceRecording?> StopAsync() => throw new NotSupportedException();
+
+        public Task<string> WriteDownAsync(Action<int> downloading, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public void Play() => throw new NotSupportedException();
+
+        public void Discard()
+        {
+        }
     }
 
     [Fact]

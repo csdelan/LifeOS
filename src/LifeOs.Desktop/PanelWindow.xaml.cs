@@ -371,7 +371,7 @@ public partial class PanelWindow : Window
 
     private async void OnStop(object sender, RoutedEventArgs e) => await _strip.Today.StopAsync();
 
-    private void OnComplete(object sender, RoutedEventArgs e) => _strip.Today.AskToComplete();
+    private async void OnComplete(object sender, RoutedEventArgs e) => await _strip.Today.CompleteAsync();
 
     private async void OnYes(object sender, RoutedEventArgs e) => await _strip.Today.AnswerAsync(true);
 

@@ -33,7 +33,8 @@ internal interface IRecorder
 
 /// <summary>
 /// The Spark box: a typed or spoken thought on its way to the Inbox, by the web's rules (CAP-1 and
-/// CAP-2), or something done that was never a Task, on its way to the record (CAP-7). The draft lives here, so closing the panel or signing in again doesn't lose it.
+/// CAP-2), something done that was never a Task, on its way to the record (CAP-7), or a Task to do
+/// this minute (CAP-8). The draft lives here, so closing the panel or signing in again doesn't lose it.
 /// </summary>
 internal sealed class CaptureModel(ILifeOs api, IRecorder recorder, TimeProvider clock, Action<string> signedOut) : INotifyPropertyChanged
 {
@@ -41,6 +42,7 @@ internal sealed class CaptureModel(ILifeOs api, IRecorder recorder, TimeProvider
     private const string Idea = "Idea";
     private const string Problem = "Problem";
     private const string DidIt = "Did it";
+    private const string DoIt = "Do it";
 
     /// <summary>The largest file LifeOS keeps.</summary>
     internal const int MaxAudioBytes = 25 * 1024 * 1024;
@@ -51,6 +53,7 @@ internal sealed class CaptureModel(ILifeOs api, IRecorder recorder, TimeProvider
     private bool _keepAudio;
     private VoiceRecording? _audio;
     private (string Key, Guid Id)? _request;
+    private Doing? _doing;
     private DateTimeOffset _since;
     private DateTimeOffset _savedAt;
     private int _take;
@@ -60,6 +63,16 @@ internal sealed class CaptureModel(ILifeOs api, IRecorder recorder, TimeProvider
     private CancellationTokenSource? _writing;
     private Done _done;
     private DateOnly? _doneOn;
+
+    /// <summary>How far a Do it got, so trying the same words again finishes it and makes no second Task.</summary>
+    private sealed class Doing(string words)
+    {
+        public string Words => words;
+
+        public Guid? Task { get; set; }
+
+        public bool Moved { get; set; }
+    }
 
     private enum Done
     {
@@ -72,6 +85,9 @@ internal sealed class CaptureModel(ILifeOs api, IRecorder recorder, TimeProvider
 
     /// <summary>It got there, so the Inbox, or today's list of what's done, is out of date.</summary>
     public event Action? Landed;
+
+    /// <summary>A Do it's Task is made and its timer runs.</summary>
+    public event Action<Guid>? Started;
 
     public string Text
     {
@@ -97,6 +113,12 @@ internal sealed class CaptureModel(ILifeOs api, IRecorder recorder, TimeProvider
 
     /// <summary>It's something done, which goes in the record as words with a day, and not in the Inbox.</summary>
     public bool IsDidIt { get => Kind == DidIt; set => Pick(value, DidIt); }
+
+    /// <summary>It's a Task for right now: saving it makes the Task and starts its timer (CAP-8).</summary>
+    public bool IsDoIt { get => Kind == DoIt; set => Pick(value, DoIt); }
+
+    /// <summary>Only its words are wanted, so a recording is never kept and can't stand in for them.</summary>
+    private bool WordsOnly => IsDidIt || IsDoIt;
 
     public bool DoneToday { get => _done == Done.Today; set => PickDone(value, Done.Today); }
 
@@ -129,7 +151,7 @@ internal sealed class CaptureModel(ILifeOs api, IRecorder recorder, TimeProvider
 
     public bool Ready => !Busy && !Waiting && !WritingDown;
 
-    public bool CanSave => Ready && !Recording && (HasWords || (_audio is not null && !IsDidIt));
+    public bool CanSave => Ready && !Recording && (HasWords || (_audio is not null && !WordsOnly));
 
     public bool HasWords => !string.IsNullOrWhiteSpace(_text);
 
@@ -141,8 +163,8 @@ internal sealed class CaptureModel(ILifeOs api, IRecorder recorder, TimeProvider
     /// <summary>The words may be missing, so the recording is kept whatever the box says.</summary>
     public bool MustKeep { get; private set; }
 
-    /// <summary>A recording can go to the Inbox with its words; what was done is kept as words only.</summary>
-    public bool OffersAudio => Reviewing && !IsDidIt;
+    /// <summary>A recording can go to the Inbox with its words; what's done or to do is kept as words only.</summary>
+    public bool OffersAudio => Reviewing && !WordsOnly;
 
     public bool MayChooseKeep => !MustKeep && Ready;
 
@@ -169,18 +191,18 @@ internal sealed class CaptureModel(ILifeOs api, IRecorder recorder, TimeProvider
         : _downloading is { } percent ? $"Getting the speech model, first time only: {percent}%"
         : WritingDown ? "Writing down your words…"
         : Reviewing ? "Transcript…"
-        : Kind switch { Idea => "An idea…", Problem => "A problem…", DidIt => "What did you do?", _ => "A Spark…" });
+        : Kind switch { Idea => "An idea…", Problem => "A problem…", DidIt => "What did you do?", DoIt => "What are you doing now?", _ => "A Spark…" });
 
     /// <summary>What happens to the recording, when it isn't the usual.</summary>
     public string? AudioNote => WritingDown ? HasWords ? Hint : null
         : Recording ? _deaf ? "Your words will show after you stop." : null
-        : IsDidIt ? Reviewing && !HasWords ? "No words came through, so type what you did." : null
+        : WordsOnly ? Reviewing && !HasWords ? $"No words came through, so type what you {(IsDoIt ? "are doing" : "did")}." : null
         : Reviewing && !HasWords ? "No words came through, so only the audio will be kept."
         : Reviewing && MustKeep ? "Some words may be missing, so the audio will be kept." : null;
 
     public bool HasAudioNote => AudioNote is not null;
 
-    public string SaveText => IsDidIt ? Busy ? "Logging…" : "Log it" : Busy ? "Capturing…" : "Capture";
+    public string SaveText => IsDoIt ? Busy ? "Starting…" : "Start" : IsDidIt ? Busy ? "Logging…" : "Log it" : Busy ? "Capturing…" : "Capture";
 
     /// <summary>Opens a month to pick the day something was done: any up to today.</summary>
     public async Task PickDayAsync(CancellationToken cancellationToken = default)
@@ -368,9 +390,15 @@ internal sealed class CaptureModel(ILifeOs api, IRecorder recorder, TimeProvider
 
         string words = _text.Trim();
         bool did = IsDidIt;
+        bool doing = IsDoIt;
         if (did && words.Length == 0)
         {
             return Fail("Say what you did first.");
+        }
+
+        if (doing && words.Length == 0)
+        {
+            return Fail("Say what you're doing first.");
         }
 
         if (did && _done == Done.Picked && _doneOn is null)
@@ -383,7 +411,7 @@ internal sealed class CaptureModel(ILifeOs api, IRecorder recorder, TimeProvider
             return Fail("Write something first.");
         }
 
-        bool keep = !did && _audio is not null && (KeepAudio || words.Length == 0);
+        bool keep = !WordsOnly && _audio is not null && (KeepAudio || words.Length == 0);
         if (keep && _audio!.Bytes.Length > MaxAudioBytes)
         {
             return Fail(words.Length > 0 && !MustKeep
@@ -395,7 +423,12 @@ internal sealed class CaptureModel(ILifeOs api, IRecorder recorder, TimeProvider
         Changed();
         try
         {
-            if (did)
+            string landed = did ? "Logged" : "Captured to Inbox";
+            if (doing)
+            {
+                landed = await DoItAsync(words, cancellationToken);
+            }
+            else if (did)
             {
                 DateOnly today = await api.TodayAsync(cancellationToken);
                 DateOnly on = _done switch { Done.Today => today, Done.Yesterday => today.AddDays(-1), _ => _doneOn!.Value };
@@ -411,9 +444,15 @@ internal sealed class CaptureModel(ILifeOs api, IRecorder recorder, TimeProvider
             }
 
             Busy = false;
+            Guid? started = _doing?.Task;
             Clear();
-            (Saved, _savedAt) = (did ? "Logged" : "Captured to Inbox", clock.GetUtcNow());
+            (Saved, _savedAt) = (landed, clock.GetUtcNow());
             Changed();
+            if (doing && started is { } task)
+            {
+                Started?.Invoke(task);
+            }
+
             Landed?.Invoke();
             return true;
         }
@@ -427,6 +466,43 @@ internal sealed class CaptureModel(ILifeOs api, IRecorder recorder, TimeProvider
 
             return Fail(ex.Message);
         }
+    }
+
+    /// <summary>
+    /// Makes the Task, planned for today so it's in the focus list, moves it to In progress and starts
+    /// its timer, which pauses whichever was running. Answers what to say.
+    /// </summary>
+    private async Task<string> DoItAsync(string words, CancellationToken cancellationToken)
+    {
+        bool again = _doing?.Words == words;
+        Doing doing = again ? _doing! : new Doing(words);
+        _doing = doing;
+        string title = TodayModel.Shorten(words.Split('\n')[0].Trim());
+        if (doing.Task is null)
+        {
+            DateOnly today = await api.TodayAsync(cancellationToken);
+
+            // The first try may have made it and lost the answer.
+            TaskRow? made = again
+                ? (await api.FocusAsync(cancellationToken)).DueAndOverdue.FirstOrDefault(t => t.Title == title && Days.Read(t.Scheduled) == today)
+                : null;
+            doing.Task = made?.Id ?? await api.NewTaskAsync(title, title == words ? null : words, today, cancellationToken);
+        }
+
+        Guid task = doing.Task.Value;
+        if (!doing.Moved)
+        {
+            await api.SetStatusAsync(task, TodayModel.InProgress, cancellationToken);
+            doing.Moved = true;
+        }
+
+        if (again && (await api.ActiveTimersAsync(cancellationToken)).Any(t => t.SubjectId == task && t.State == "running"))
+        {
+            return "Started";
+        }
+
+        TimerResult result = await api.TimerAsync(task, "start", cancellationToken);
+        return result.Paused.Count > 0 ? $"Started, and paused {string.Join(", ", result.Paused.Select(p => p.Title))}" : "Started";
     }
 
     /// <summary>A second passed.</summary>
@@ -467,7 +543,7 @@ internal sealed class CaptureModel(ILifeOs api, IRecorder recorder, TimeProvider
         _writing?.Cancel();
         (_writing, _downloading) = (null, null);
         recorder.Discard();
-        (_text, Kind, _audio, _request, _keepAudio) = ("", Spark, null, null, false);
+        (_text, Kind, _audio, _request, _doing, _keepAudio) = ("", Spark, null, null, null, false);
         (_done, _doneOn, Month) = (Done.Today, null, null);
         (Recording, Reviewing, Waiting, MustKeep, Error, Saved) = (false, false, false, false, null, null);
     }

@@ -14,6 +14,7 @@
   <Geometry x:Key="IconPark">M12,3 A9,9 0 1 1 11.99,3 M12,7 V12 L15.5,14</Geometry>
   <Geometry x:Key="IconBack">M9,14 L4,9 L9,4 M4,9 H14 A6,6 0 0 1 14,21 H11</Geometry>
   <Geometry x:Key="IconCheck">M5,12.5 L10,17.5 L19,7</Geometry>
+  <Geometry x:Key="IconDo">M13,3 L5,14 H11 L10,21 L19,10 H13 Z</Geometry>
   <Geometry x:Key="IconNext">M9,6 L15,12 L9,18</Geometry>
 
   <BooleanToVisibilityConverter x:Key="Show" />

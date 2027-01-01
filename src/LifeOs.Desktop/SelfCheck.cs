@@ -101,6 +101,27 @@ internal static class SelfCheck
             await Task.Delay(500);
             today.ShowsFocus = true;
             strip.Panel.Hide();
+
+            // Do it: a new Task with its timer running, completed without a question.
+            capture.IsDoIt = true;
+            capture.Text = "Water the plants";
+            strip.TogglePanel();
+            await Task.Delay(300);
+            Picture(strip.Panel, Path.Combine(folder, "do-it.png"));
+            bool began = await capture.SaveAsync();
+            await Task.Delay(300);
+            Picture(strip.Panel, Path.Combine(folder, "do-it-started.png"));
+            Picture(strip, Path.Combine(folder, "do-it-rail.png"));
+            Check("Do it starts a timer", began && today.Running && today.Headline == "Water the plants" && strip.RailDone.IsVisible);
+            strip.Apply(strip.Settings with { Edge = DockEdge.Top });
+            await Task.Delay(500);
+            Picture(strip, Path.Combine(folder, "do-it-bar.png"));
+            Check("The top bar has room for it", strip.BarDo.IsVisible && strip.BarDone.IsVisible);
+            await today.CompleteAsync();
+            Check("It completes in one click", !today.HasQuestion && !today.HasTimer);
+            strip.Apply(strip.Settings with { Edge = DockEdge.Right });
+            await Task.Delay(500);
+            strip.Panel.Hide();
             Check("Windows registered the strip", strip.Docked.Reserves);
 
             Window other = new() { Title = "Another app", WindowStartupLocation = WindowStartupLocation.Manual, Left = before.Left, Top = before.Top };
@@ -258,6 +279,7 @@ internal static class SelfCheck
         private readonly HashSet<Guid> _gone = [];
         private string _status = "Not started";
         private TimerRow? _timer;
+        private (Guid Id, string Title) _quick;
 
         public Task<FocusRead> FocusAsync(CancellationToken cancellationToken) => Task.FromResult(new FocusRead(
             new FocusTitle("Run a 10K this year", ""),
@@ -274,13 +296,21 @@ internal static class SelfCheck
         {
             DateTimeOffset now = TimeProvider.System.GetUtcNow();
             bool runs = action is "start" or "resume";
-            _timer = new TimerRow(task, "30 minute easy run", runs ? "running" : "paused", runs ? now : null, 1500, 754, now);
+            if (action == "complete")
+            {
+                TimerRow ended = _timer! with { State = "stopped" };
+                _timer = null;
+                return Task.FromResult(new TimerResult(ended, [], true));
+            }
+
+            bool quick = task == _quick.Id;
+            _timer = new TimerRow(task, quick ? _quick.Title : "30 minute easy run", runs ? "running" : "paused", runs ? now : null, quick ? 0 : 1500, quick ? 0 : 754, now);
             return Task.FromResult(new TimerResult(_timer, [], false));
         }
 
         public Task SetStatusAsync(Guid task, string status, CancellationToken cancellationToken)
         {
-            _status = status;
+            _status = task == Run ? status : _status;
             return Task.CompletedTask;
         }
 
@@ -315,6 +345,12 @@ internal static class SelfCheck
         {
             _gone.Add(item);
             return Task.CompletedTask;
+        }
+
+        public Task<Guid> NewTaskAsync(string title, string? description, DateOnly planned, CancellationToken cancellationToken)
+        {
+            _quick = (Guid.NewGuid(), title);
+            return Task.FromResult(_quick.Id);
         }
 
         public Task MakeTaskAsync(Guid item, string title, CancellationToken cancellationToken) => DismissAsync(item, cancellationToken);

@@ -107,6 +107,7 @@
           <RadioButton Content="Idea" IsChecked="{Binding IsIdea}" Style="{StaticResource Choice}" />
           <RadioButton Content="Problem" IsChecked="{Binding IsProblem}" Style="{StaticResource Choice}" />
           <RadioButton Content="Did it" IsChecked="{Binding IsDidIt}" Style="{StaticResource Choice}" />
+          <RadioButton Content="Do it" IsChecked="{Binding IsDoIt}" Style="{StaticResource Choice}" />
         </WrapPanel>
         <TextBox x:Name="SparkBox" Style="{StaticResource Field}" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}"
                  Tag="{Binding Hint}" IsReadOnly="{Binding Locked}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="62" MaxHeight="130"

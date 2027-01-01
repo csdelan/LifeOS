@@ -43,7 +43,7 @@ internal sealed record InboxLine(Guid Item, string Title, string? More, string W
 internal sealed class TodayModel(ILifeOs api, TimeProvider clock) : INotifyPropertyChanged
 {
     private const string NotStarted = "Not started";
-    private const string InProgress = "In progress";
+    internal const string InProgress = "In progress";
 
     /// <summary>Long enough to reach for Undo, as the web gives.</summary>
     private static readonly TimeSpan UndoShows = TimeSpan.FromSeconds(10);
@@ -57,6 +57,7 @@ internal sealed class TodayModel(ILifeOs api, TimeProvider clock) : INotifyPrope
     private (Guid Item, string Title)? _undo;
     private DateTimeOffset _undoUntil;
     private bool _showsInbox;
+    private readonly HashSet<Guid> _quick = [];
     private (Guid Item, string Title, MonthModel? Month)? _parking;
     private DateOnly _today;
     private DateOnly? _settled;
@@ -204,12 +205,32 @@ internal sealed class TodayModel(ILifeOs api, TimeProvider clock) : INotifyPrope
     public Task StopAsync(CancellationToken cancellationToken = default)
         => Active is { } t ? TimeAsync(t.SubjectId, "stop", cancellationToken) : Task.CompletedTask;
 
-    /// <summary>Completing closes the Task and pays its reward, so it asks first.</summary>
-    public void AskToComplete()
+    /// <summary>A Do it started this Task, so completing it takes one click (CAP-8).</summary>
+    public void Started(Guid task)
     {
-        if (Active is { } t)
+        _quick.Add(task);
+        _asking = null; // whatever it asked was about the timer this one paused
+        Changed();
+    }
+
+    /// <summary>
+    /// Completing closes the Task and pays its reward, so it asks first, except for one that Do it
+    /// started: getting those done is all they're for.
+    /// </summary>
+    public async Task CompleteAsync(CancellationToken cancellationToken = default)
+    {
+        if (Active is not { } t || Busy)
         {
-            _asking = (t.SubjectId, t.SubjectTitle, true);
+            return;
+        }
+
+        _asking = (t.SubjectId, t.SubjectTitle, true);
+        if (_quick.Contains(t.SubjectId))
+        {
+            await AnswerAsync(true, cancellationToken);
+        }
+        else
+        {
             Changed();
         }
     }
@@ -549,7 +570,7 @@ internal sealed class TodayModel(ILifeOs api, TimeProvider clock) : INotifyPrope
     }
 
     /// <summary>The web's <c>deriveTitle</c>: 80 characters at most.</summary>
-    private static string Shorten(string title) => title.Length <= 80 ? title : $"{title[..79].TrimEnd()}…";
+    internal static string Shorten(string title) => title.Length <= 80 ? title : $"{title[..79].TrimEnd()}…";
 
     /// <summary>What the web's Inbox calls it: an item's title, else a capture's first line.</summary>
     private static string TitleOf(InboxRow item)
