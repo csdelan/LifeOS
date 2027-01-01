@@ -19,6 +19,12 @@ internal interface IRecorder
     /// <summary>Stops once the last words are in. Null when nothing was recorded.</summary>
     Task<VoiceRecording?> StopAsync();
 
+    /// <summary>
+    /// Writes down the finished recording on this computer, for when no live words came.
+    /// <paramref name="downloading"/> is told the percentage while it first fetches what it needs.
+    /// </summary>
+    Task<string> WriteDownAsync(Action<int> downloading, CancellationToken cancellationToken);
+
     /// <summary>Plays the finished recording from its start.</summary>
     void Play();
 
@@ -49,6 +55,10 @@ internal sealed class CaptureModel(ILifeOs api, IRecorder recorder, TimeProvider
     private DateTimeOffset _since;
     private DateTimeOffset _savedAt;
     private int _take;
+    private string _before = "";
+    private bool _heard;
+    private int? _downloading;
+    private CancellationTokenSource? _writing;
     private Done _done;
     private DateOnly? _doneOn;
 
@@ -113,9 +123,12 @@ internal sealed class CaptureModel(ILifeOs api, IRecorder recorder, TimeProvider
     /// <summary>It's only a typed draft, so the microphone is free.</summary>
     public bool Typing => !Recording && !Reviewing;
 
-    public bool Locked => Recording || Busy;
+    /// <summary>The recording's words are being written down.</summary>
+    public bool WritingDown => _writing is not null;
 
-    public bool Ready => !Busy && !Waiting;
+    public bool Locked => Recording || Busy || WritingDown;
+
+    public bool Ready => !Busy && !Waiting && !WritingDown;
 
     public bool CanSave => Ready && !Recording && (HasWords || (_audio is not null && !IsDidIt));
 
@@ -156,17 +169,23 @@ internal sealed class CaptureModel(ILifeOs api, IRecorder recorder, TimeProvider
     public string? Saved { get; private set; }
 
     /// <summary>What the empty box says.</summary>
-    public string Hint => Saved ?? (Recording ? MustKeep ? "Recording…" : "Listening…"
+    public string Hint => Saved ?? (Recording ? MustKeep || Silent ? "Recording…" : "Listening…"
+        : _downloading is { } percent ? $"Getting the speech model, first time only: {percent}%"
+        : WritingDown ? "Writing down your words…"
         : Reviewing ? "Transcript…"
         : Kind switch { Idea => "An idea…", Problem => "A problem…", DidIt => "What did you do?", _ => "A Spark…" });
 
+    /// <summary>Windows' dictation can start, say nothing is wrong and never hear a word.</summary>
+    private bool Silent => Recording && !_heard && clock.GetUtcNow() - _since > TimeSpan.FromSeconds(8);
+
     /// <summary>What happens to the recording, when it isn't the usual.</summary>
-    public string? AudioNote => IsDidIt
-        ? SpeechIsOff ? "Windows' online speech recognition is off, so type what you did."
-            : MustKeep || (Reviewing && !HasWords) ? "No words came through, so type what you did." : null
-        : SpeechIsOff ? "Windows' online speech recognition is off, so only the audio will be kept."
-        : MustKeep ? "No live transcript, so the audio will be kept."
-        : Reviewing && !HasWords ? "No words came through, so only the audio will be kept." : null;
+    public string? AudioNote => WritingDown ? HasWords ? Hint : null
+        : Recording && (MustKeep || Silent) ? SpeechIsOff
+            ? "Your words will show after you stop. To see them live, turn on Windows' online speech recognition."
+            : "Your words will show after you stop."
+        : IsDidIt ? Reviewing && (MustKeep || !HasWords) ? "No words came through, so type what you did." : null
+        : Reviewing && !HasWords ? "No words came through, so only the audio will be kept."
+        : Reviewing && MustKeep ? "Some words may be missing, so the audio will be kept." : null;
 
     public bool HasAudioNote => AudioNote is not null;
 
@@ -206,7 +225,7 @@ internal sealed class CaptureModel(ILifeOs api, IRecorder recorder, TimeProvider
         }
 
         int take = ++_take;
-        string before = HasWords ? _text.TrimEnd() + " " : "";
+        (_before, _heard) = (HasWords ? _text.TrimEnd() + " " : "", false);
         (Waiting, Error, Saved, MustKeep, SpeechIsOff, _keepAudio) = (true, null, null, false, false, false);
         Changed();
         try
@@ -216,7 +235,7 @@ internal sealed class CaptureModel(ILifeOs api, IRecorder recorder, TimeProvider
                 {
                     if (take == _take && (Recording || Waiting))
                     {
-                        _text = before + words;
+                        (_text, _heard) = (_before + words, true);
                         Changed();
                     }
                 },
@@ -279,6 +298,59 @@ internal sealed class CaptureModel(ILifeOs api, IRecorder recorder, TimeProvider
         {
             (MustKeep, SpeechIsOff) = (false, false);
             Error ??= HasWords ? null : "Nothing was recorded. Try again.";
+        }
+
+        Changed();
+        if (Reviewing && (MustKeep || !_heard))
+        {
+            await WriteDownAsync(take);
+        }
+    }
+
+    /// <summary>No live words came, or they stopped part way: takes them from the whole recording.</summary>
+    private async Task WriteDownAsync(int take)
+    {
+        using CancellationTokenSource writing = new();
+        _writing = writing;
+        Changed();
+        string? words = null;
+        string? failure = null;
+        try
+        {
+            words = await recorder.WriteDownAsync(
+                percent =>
+                {
+                    if (take == _take)
+                    {
+                        _downloading = percent < 100 ? percent : null;
+                        Changed();
+                    }
+                },
+                writing.Token);
+        }
+        catch (LifeOsException ex)
+        {
+            failure = ex.Message;
+        }
+        catch (OperationCanceledException)
+        {
+            // Discarded.
+        }
+
+        if (take != _take)
+        {
+            return;
+        }
+
+        (_writing, _downloading, Error) = (null, null, failure);
+        if (!string.IsNullOrWhiteSpace(words))
+        {
+            (_text, MustKeep, SpeechIsOff) = (_before + words.Trim(), false, false);
+        }
+        else if (!_heard)
+        {
+            // Nothing spoken was made out, so the recording is all there is of it.
+            MustKeep = true;
         }
 
         Changed();
@@ -406,6 +478,8 @@ internal sealed class CaptureModel(ILifeOs api, IRecorder recorder, TimeProvider
     private void Clear()
     {
         _take++;
+        _writing?.Cancel();
+        (_writing, _downloading) = (null, null);
         recorder.Discard();
         (_text, Kind, _audio, _request, _keepAudio) = ("", Spark, null, null, false);
         (_done, _doneOn, Month) = (Done.Today, null, null);

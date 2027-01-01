@@ -1894,9 +1894,10 @@ Definition: active
 Build:      built
 
 **Update (2027-01-01 — the desktop strip):** the strip records too, by the same rules: live words,
-a review before it's sent, Keep audio off unless it's asked for or the words are missing. The
-words come from Windows' dictation, which needs Online speech recognition on in Windows
-Settings; while it's off the audio is kept and the strip offers that setting.
+a review before it's sent, Keep audio off unless it's asked for or the words are missing. Live
+words come from Windows' dictation, which needs Online speech recognition on and on Chris's PC
+hears nothing even then. Without them the strip writes the recording down once it stops, on the
+PC itself, with a speech model it downloads the first time (190 MB).
 
 **Update (2026-11-16 — a phone dictates with its keyboard):** on a phone or tablet the dialog
 doesn't record: it opens the transcript box, the keyboard's own mic (Gboard's voice typing) writes

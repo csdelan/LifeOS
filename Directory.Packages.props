@@ -28,6 +28,10 @@
     <!-- MCP server for outside agents (agent-access plan §4), the official C# SDK -->
     <PackageVersion Include="ModelContextProtocol.AspNetCore" Version="2.4.0" />
 
+    <!-- Speech to text on the PC, for the desktop strip (CAP-2): whisper.cpp's .NET bindings -->
+    <PackageVersion Include="Whisper.net" Version="1.9.1" />
+    <PackageVersion Include="Whisper.net.Runtime" Version="1.9.1" />
+
     <!-- Testing -->
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
     <PackageVersion Include="xunit.v3" Version="4.0.3" />

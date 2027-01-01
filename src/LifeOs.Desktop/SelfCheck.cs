@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Interop;
@@ -5,6 +6,8 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using LifeOs.Desktop.Docking;
 using LifeOs.Desktop.Live;
+using Windows.Media.Transcoding;
+using Windows.Storage;
 
 namespace LifeOs.Desktop;
 
@@ -143,6 +146,24 @@ internal static class SelfCheck
 
             microphone.Discard();
 
+            // A voice reads a sentence into speech.wav before the check; the words must come back.
+            string speech = Path.GetFullPath(Path.Combine(folder, "speech.wav"));
+            if (File.Exists(speech))
+            {
+                // First into the recorder's own format, which is what it's given in earnest.
+                StorageFile spoken = await StorageFile.GetFileFromPathAsync(speech);
+                StorageFile kept = await (await spoken.GetParentAsync()).CreateFileAsync("speech.m4a", CreationCollisionOption.ReplaceExisting);
+                await (await new MediaTranscoder().PrepareFileTranscodeAsync(spoken, kept, WindowsRecorder.Format())).TranscodeAsync();
+                speech = kept.Path;
+                Stopwatch took = Stopwatch.StartNew();
+                string words = await SpeechToText.WriteDownAsync(speech, _ => { }, CancellationToken.None);
+                TimeSpan first = took.Elapsed;
+                took.Restart();
+                await SpeechToText.WriteDownAsync(speech, _ => { }, CancellationToken.None);
+                report.Add($"      speech: \"{words}\", {first.TotalSeconds:0.0} s with the download, {took.Elapsed.TotalSeconds:0.0} s without");
+                Check("A recording is written down", words.Contains("garden gate", StringComparison.OrdinalIgnoreCase));
+            }
+
             Check("The choice is remembered", StripSettings.Load(settings) == strip.Settings);
             strip.Undock();
             await Task.Delay(1000);
@@ -228,6 +249,8 @@ internal static class SelfCheck
         }
 
         public Task<VoiceRecording?> StopAsync() => Task.FromResult<VoiceRecording?>(new VoiceRecording([1], "audio/mp4", "voice.m4a"));
+
+        public Task<string> WriteDownAsync(Action<int> downloading, CancellationToken cancellationToken) => Task.FromResult("");
 
         public void Play()
         {

@@ -39,11 +39,18 @@ jobs:
       - name: Build
         run: dotnet publish src/LifeOs.Desktop --configuration Release --runtime win-x64 --no-self-contained --output strip
 
-      - name: Check docking
+      - name: Check docking and speech
         run: |
+          # A voice reads a sentence, which the strip must write down.
+          New-Item -ItemType Directory -Force strip-check | Out-Null
+          Add-Type -AssemblyName System.Speech
+          $voice = New-Object System.Speech.Synthesis.SpeechSynthesizer
+          $voice.SetOutputToWaveFile((Join-Path $PWD 'strip-check/speech.wav'))
+          $voice.Speak('Remember to fix the latch on the garden gate before the windy weekend, and ask Sam about the lumber.')
+          $voice.Dispose()
           $app = Start-Process strip/LifeOs.Desktop.exe -ArgumentList '--check', 'strip-check' -PassThru
           $handle = $app.Handle # or ExitCode is empty
-          if (-not $app.WaitForExit(60000)) { $app.Kill(); throw 'The check never finished.' }
+          if (-not $app.WaitForExit(240000)) { $app.Kill(); throw 'The check never finished.' }
           Get-Content strip-check/report.txt
           if ($app.ExitCode -ne 0) { throw "The check failed ($($app.ExitCode))." }
 

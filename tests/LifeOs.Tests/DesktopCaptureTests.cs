@@ -84,7 +84,7 @@ public sealed class DesktopCaptureTests(PostgresFixture postgres)
         await model.SaveAsync(Ct);
         Assert.Equal(("", true), api.Voice);
 
-        // It heard, but made out no words.
+        // No live words, and none in the recording either.
         mic.Off = false;
         await model.RecordAsync();
         await model.StopAsync();
@@ -174,8 +174,8 @@ public sealed class DesktopCaptureTests(PostgresFixture postgres)
         var model = new CaptureModel(api, mic, TimeProvider.System, _ => { }) { IsDidIt = true };
 
         await model.RecordAsync();
-        Assert.Contains("type what you did", model.AudioNote);
         await model.StopAsync();
+        Assert.Contains("type what you did", model.AudioNote);
         Assert.False(model.CanSave);
         Assert.False(await model.SaveAsync(Ct));
         Assert.Equal("Say what you did first.", model.Error);
@@ -227,8 +227,89 @@ public sealed class DesktopCaptureTests(PostgresFixture postgres)
         Assert.Equal(kind, parsed);
     }
 
+    /// <summary>Windows' dictation said nothing was wrong and heard nothing (Chris, 2027-01-01): the words come from the recording.</summary>
+    [Fact]
+    public async Task Without_live_words_the_recording_is_written_down()
+    {
+        var api = new Sent();
+        var mic = new Microphone { Written = " Ask about the gate latch. " };
+        var model = new CaptureModel(api, mic, TimeProvider.System, _ => { }) { Text = "Hardware store:" };
+
+        await model.RecordAsync();
+        await model.StopAsync();
+        Assert.Equal("Hardware store: Ask about the gate latch.", model.Text);
+        Assert.True(model is { KeepAudio: false, MayChooseKeep: true, AudioNote: null, CanSave: true });
+        await model.SaveAsync(Ct);
+        Assert.Equal(("Hardware store: Ask about the gate latch.", false), api.Voice);
+
+        // Live words that stopped part way are replaced by the whole recording's.
+        mic.Says = ["ask about"];
+        mic.Off = true;
+        await model.RecordAsync();
+        await model.StopAsync();
+        Assert.Equal("Ask about the gate latch.", model.Text);
+        model.Discard();
+
+        // Live words that held up stand.
+        mic.Off = false;
+        await model.RecordAsync();
+        await model.StopAsync();
+        Assert.Equal("ask about", model.Text);
+        model.Discard();
+
+        // A failure says so and keeps the audio.
+        mic.Says = [];
+        mic.CannotWrite = "Couldn't download the speech model.";
+        await model.RecordAsync();
+        await model.StopAsync();
+        Assert.True(model is { Error: "Couldn't download the speech model.", KeepAudio: true, CanSave: true });
+    }
+
+    [Fact]
+    public async Task Nothing_is_sent_while_the_words_are_being_written_down_and_discarding_stops_it()
+    {
+        var api = new Sent();
+        var mic = new Microphone { Written = "too late", Writing = new TaskCompletionSource() };
+        var model = new CaptureModel(api, mic, TimeProvider.System, _ => { });
+
+        await model.RecordAsync();
+        Task stopping = model.StopAsync();
+        Assert.Contains("42%", model.Hint);
+        Assert.Null(model.AudioNote);
+        model.Text = "typed before";
+        Assert.Equal(model.Hint, model.AudioNote);
+        Assert.False(model.CanSave);
+        Assert.False(await model.SaveAsync(Ct));
+
+        model.Discard();
+        Assert.True(mic.Stopped.IsCancellationRequested);
+        mic.Writing.SetResult();
+        await stopping;
+        Assert.True(model is { Text: "", Ready: true, Typing: true, HasDraft: false });
+    }
+
     private sealed class Microphone : IRecorder
     {
+        public string Written { get; set; } = "";
+
+        public string? CannotWrite { get; set; }
+
+        public TaskCompletionSource? Writing { get; set; }
+
+        public CancellationToken Stopped { get; private set; }
+
+        public async Task<string> WriteDownAsync(Action<int> downloading, CancellationToken cancellationToken)
+        {
+            Stopped = cancellationToken;
+            if (Writing is not null)
+            {
+                downloading(42);
+                await Writing.Task;
+            }
+
+            return CannotWrite is null ? Written : throw new LifeOsException(CannotWrite);
+        }
+
         public string[] Says { get; set; } = [];
 
         public bool Off { get; set; }

@@ -13,7 +13,8 @@ namespace LifeOs.Desktop;
 /// <summary>
 /// The microphone, recorded to an .m4a while Windows' dictation writes the words (CAP-2). The two
 /// listen side by side, and the recording never waits for the words: dictation needs the network and
-/// a Windows setting, so it can be missing where the microphone works.
+/// a Windows setting, and gives nothing on some PCs without saying why. Then the words come from the
+/// recording once it stops (<see cref="SpeechToText"/>).
 /// </summary>
 internal sealed class WindowsRecorder(Dispatcher ui) : IRecorder
 {
@@ -27,6 +28,14 @@ internal sealed class WindowsRecorder(Dispatcher ui) : IRecorder
     private MediaPlayer? _player;
     private string? _file;
     private int _take;
+
+    /// <summary>What a recording is kept as: about 0.7 MB a minute.</summary>
+    internal static MediaEncodingProfile Format()
+    {
+        MediaEncodingProfile profile = MediaEncodingProfile.CreateM4a(AudioEncodingQuality.Low);
+        profile.Audio = AudioEncodingProperties.CreateAac(44100, 1, 96000);
+        return profile;
+    }
 
     public async Task StartAsync(Action<string> heard, Action<bool> deaf)
     {
@@ -43,9 +52,7 @@ internal sealed class WindowsRecorder(Dispatcher ui) : IRecorder
             Directory.CreateDirectory(Folder);
             StorageFolder folder = await StorageFolder.GetFolderFromPathAsync(Folder);
             StorageFile file = await folder.CreateFileAsync("voice.m4a", CreationCollisionOption.GenerateUniqueName);
-            MediaEncodingProfile profile = MediaEncodingProfile.CreateM4a(AudioEncodingQuality.Low);
-            profile.Audio = AudioEncodingProperties.CreateAac(44100, 1, 96000);
-            await microphone.StartRecordToStorageFileAsync(profile, file);
+            await microphone.StartRecordToStorageFileAsync(Format(), file);
             if (take != _take)
             {
                 // Discarded while it was starting.
@@ -101,6 +108,9 @@ internal sealed class WindowsRecorder(Dispatcher ui) : IRecorder
             microphone.Dispose();
         }
     }
+
+    public Task<string> WriteDownAsync(Action<int> downloading, CancellationToken cancellationToken)
+        => _file is { } file ? SpeechToText.WriteDownAsync(file, downloading, cancellationToken) : Task.FromResult("");
 
     public void Play()
     {
