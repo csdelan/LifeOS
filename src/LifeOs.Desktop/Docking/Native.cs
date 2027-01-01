@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 
 namespace LifeOs.Desktop.Docking;
 
-/// <summary>The Win32 calls docking needs.</summary>
+/// <summary>The Win32 calls the strip needs.</summary>
 internal static class Native
 {
     public const uint AbmNew = 0, AbmRemove = 1, AbmQueryPos = 2, AbmSetPos = 3, AbmActivate = 6, AbmWindowPosChanged = 9;
@@ -36,6 +36,13 @@ internal static class Native
         public string Device;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    public struct LastInput
+    {
+        public int Size;
+        public uint Tick;
+    }
+
     public delegate bool MonitorCallback(nint monitor, nint dc, nint rect, nint data);
 
     [DllImport("shell32.dll")]
@@ -64,6 +71,9 @@ internal static class Native
 
     [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")]
     public static extern nint SetWindowLongPtr(nint window, int index, nint value);
+
+    [DllImport("user32.dll")]
+    public static extern bool GetLastInputInfo(ref LastInput info);
 
     [DllImport("dwmapi.dll")]
     public static extern int DwmSetWindowAttribute(nint window, int attribute, ref int value, int size);

@@ -5,6 +5,13 @@ name: Desktop
 # as artifacts. It deploys nothing.
 
 on:
+  push:
+    branches: [claude/project-thread-hpfj39]
+    paths:
+      - src/LifeOs.Desktop/**
+      - .github/workflows/desktop.yml
+      - Directory.Build.props
+      - global.json
   pull_request:
     paths:
       - src/LifeOs.Desktop/**
@@ -39,6 +46,14 @@ jobs:
           if (-not $app.WaitForExit(60000)) { $app.Kill(); throw 'The check never finished.' }
           Get-Content strip-check/report.txt
           if ($app.ExitCode -ne 0) { throw "The check failed ($($app.ExitCode))." }
+
+      - name: Print the pictures
+        if: always()
+        run: |
+          Get-ChildItem strip-check/*.png | ForEach-Object {
+            "PIC $($_.Name)"
+            [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName)) -split '(.{4000})' | Where-Object { $_ } | ForEach-Object { "B64 $_" }
+          }
 
       - name: Keep the report
         if: always()

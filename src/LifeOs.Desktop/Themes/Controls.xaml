@@ -2,10 +2,13 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <!-- 24 x 24 line icons, drawn by the Icon style. -->
   <Geometry x:Key="IconTarget">M12,3 A9,9 0 1 1 11.99,3 M12,8 A4,4 0 1 1 11.99,8</Geometry>
-  <Geometry x:Key="IconSpark">M13,3 L5,14 H11 L10,21 L18,10 H12 Z</Geometry>
   <Geometry x:Key="IconList">M4,7 L6,9 L9,5 M4,16 L6,18 L9,14 M13,7 H20 M13,17 H20</Geometry>
-  <Geometry x:Key="IconBell">M6,10 A6,6 0 0 1 18,10 C18,16 20,17 20,17 H4 C4,17 6,16 6,10 M10,20 H14</Geometry>
   <Geometry x:Key="IconOpen">M15,6 L9,12 L15,18</Geometry>
+  <Geometry x:Key="IconPlay">M8,5 L19,12 L8,19 Z</Geometry>
+  <Geometry x:Key="IconPause">M9,6 V18 M15,6 V18</Geometry>
+  <Geometry x:Key="IconStop">M7,7 H17 V17 H7 Z</Geometry>
+
+  <BooleanToVisibilityConverter x:Key="Show" />
 
   <Style x:Key="Icon" TargetType="Path">
     <Setter Property="Width" Value="24" />
@@ -15,6 +18,16 @@
     <Setter Property="StrokeEndLineCap" Value="Round" />
     <Setter Property="StrokeLineJoin" Value="Round" />
     <Setter Property="Stroke" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Control}}" />
+  </Style>
+
+  <!-- Pause while the timer runs, play while it doesn't. What it's bound to says Running. -->
+  <Style x:Key="TimerIcon" TargetType="Path" BasedOn="{StaticResource Icon}">
+    <Setter Property="Data" Value="{StaticResource IconPlay}" />
+    <Style.Triggers>
+      <DataTrigger Binding="{Binding Running}" Value="True">
+        <Setter Property="Data" Value="{StaticResource IconPause}" />
+      </DataTrigger>
+    </Style.Triggers>
   </Style>
 
   <Style x:Key="Focus">
@@ -62,10 +75,6 @@
     </Setter>
   </Style>
 
-  <Style x:Key="Outline" TargetType="ButtonBase" BasedOn="{StaticResource Quiet}">
-    <Setter Property="BorderBrush" Value="{DynamicResource Attention}" />
-  </Style>
-
   <Style x:Key="Primary" TargetType="ButtonBase" BasedOn="{StaticResource Quiet}">
     <Setter Property="Background" Value="{DynamicResource Accent}" />
     <Setter Property="Foreground" Value="{DynamicResource OnAccent}" />
@@ -101,29 +110,5 @@
     <Setter Property="FontFamily" Value="{DynamicResource Heading}" />
     <Setter Property="FontWeight" Value="{DynamicResource HeadingWeight}" />
     <Setter Property="Foreground" Value="{DynamicResource Ink}" />
-  </Style>
-
-  <Style x:Key="Field" TargetType="TextBox">
-    <Setter Property="Background" Value="{DynamicResource Card}" />
-    <Setter Property="Foreground" Value="{DynamicResource Ink}" />
-    <Setter Property="CaretBrush" Value="{DynamicResource Ink}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
-    <Setter Property="Padding" Value="9,7" />
-    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
-    <Setter Property="Template">
-      <Setter.Value>
-        <ControlTemplate TargetType="TextBox">
-          <Border x:Name="Box" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                  BorderThickness="1" CornerRadius="9">
-            <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" />
-          </Border>
-          <ControlTemplate.Triggers>
-            <Trigger Property="IsKeyboardFocused" Value="True">
-              <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Accent}" />
-            </Trigger>
-          </ControlTemplate.Triggers>
-        </ControlTemplate>
-      </Setter.Value>
-    </Setter>
   </Style>
 </ResourceDictionary>

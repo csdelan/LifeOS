@@ -9,35 +9,39 @@
     <Grid>
       <!-- Docked left or right -->
       <DockPanel x:Name="Rail" Margin="0,14">
+        <StackPanel DockPanel.Dock="Bottom" HorizontalAlignment="Center">
+          <TextBlock Text="{Binding Count}" Style="{StaticResource Caption}" TextAlignment="Center" />
+          <Button Style="{StaticResource Square}" Click="OnToggle" Margin="0,4,0,0" HorizontalAlignment="Center"
+                  AutomationProperties.Name="Today's tasks">
+            <Path Style="{StaticResource Icon}" Data="{StaticResource IconList}" />
+          </Button>
+        </StackPanel>
         <StackPanel DockPanel.Dock="Top" HorizontalAlignment="Center">
           <Button Style="{StaticResource Square}" Click="OnToggle" AutomationProperties.Name="Open or close the panel">
             <Path x:Name="RailArrow" Style="{StaticResource Icon}" Data="{StaticResource IconOpen}" RenderTransformOrigin="0.5,0.5" />
           </Button>
-          <Button Style="{StaticResource Square}" Click="OnToggle" Margin="0,10" Background="{DynamicResource Soft}"
-                  Foreground="{DynamicResource Accent}" AutomationProperties.Name="Focus">
+          <Label Foreground="{DynamicResource Accent}" HorizontalAlignment="Center" Padding="0" Margin="0,14"
+                 Visibility="{Binding NoTimer, Converter={StaticResource Show}}">
             <Path Style="{StaticResource Icon}" Data="{StaticResource IconTarget}" />
-          </Button>
-          <TextBlock Text="Run a 10K this year" Style="{StaticResource HeadingText}" FontSize="{DynamicResource RailHeadingSize}"
-                     HorizontalAlignment="Center">
-            <TextBlock.LayoutTransform>
-              <RotateTransform Angle="90" />
-            </TextBlock.LayoutTransform>
-          </TextBlock>
+          </Label>
+          <StackPanel Visibility="{Binding HasTimer, Converter={StaticResource Show}}" Margin="0,10,0,12">
+            <Button Style="{StaticResource Square}" Click="OnPauseOrResume" IsEnabled="{Binding Ready}" Background="{DynamicResource Soft}"
+                    Foreground="{DynamicResource Accent}" AutomationProperties.Name="{Binding PauseOrResume}" ToolTip="{Binding PauseOrResume}">
+              <Path Style="{StaticResource TimerIcon}" />
+            </Button>
+            <TextBlock Text="{Binding Clock}" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,6" />
+            <Button Style="{StaticResource Square}" Click="OnStop" IsEnabled="{Binding Ready}" AutomationProperties.Name="Stop" ToolTip="Stop">
+              <Path Style="{StaticResource Icon}" Data="{StaticResource IconStop}" />
+            </Button>
+          </StackPanel>
         </StackPanel>
-        <StackPanel DockPanel.Dock="Bottom" VerticalAlignment="Bottom" HorizontalAlignment="Center">
-          <TextBlock Text="1 of 3" Style="{StaticResource Caption}" HorizontalAlignment="Center" />
-          <Button Style="{StaticResource Square}" Click="OnToggle" Margin="0,4,0,0" AutomationProperties.Name="Today's objectives">
-            <Path Style="{StaticResource Icon}" Data="{StaticResource IconList}" />
-          </Button>
-          <Button Style="{StaticResource Square}" Click="OnToggle" Margin="0,10" Background="{DynamicResource AttentionSoft}"
-                  Foreground="{DynamicResource Attention}" AutomationProperties.Name="One nudge waiting">
-            <Path Style="{StaticResource Icon}" Data="{StaticResource IconBell}" />
-          </Button>
-          <Button Style="{StaticResource Square}" Click="OnToggle" Background="{DynamicResource Accent}"
-                  Foreground="{DynamicResource OnAccent}" AutomationProperties.Name="New Spark">
-            <Path Style="{StaticResource Icon}" Data="{StaticResource IconSpark}" />
-          </Button>
-        </StackPanel>
+        <TextBlock Text="{Binding Headline}" ToolTip="{Binding Headline}" Style="{StaticResource HeadingText}"
+                   FontSize="{DynamicResource RailHeadingSize}" TextTrimming="CharacterEllipsis"
+                   HorizontalAlignment="Center" VerticalAlignment="Top">
+          <TextBlock.LayoutTransform>
+            <RotateTransform Angle="90" />
+          </TextBlock.LayoutTransform>
+        </TextBlock>
       </DockPanel>
 
       <!-- Docked along the top -->
@@ -45,22 +49,28 @@
         <Button Style="{StaticResource Square}" Click="OnToggle" AutomationProperties.Name="Open or close the panel">
           <Path x:Name="BarArrow" Style="{StaticResource Icon}" Data="{StaticResource IconOpen}" RenderTransformOrigin="0.5,0.5" />
         </Button>
-        <Label Foreground="{DynamicResource Accent}" VerticalAlignment="Center" Padding="0" Margin="10,0">
+        <Label Foreground="{DynamicResource Accent}" VerticalAlignment="Center" Padding="0" Margin="10,0"
+               Visibility="{Binding NoTimer, Converter={StaticResource Show}}">
           <Path Style="{StaticResource Icon}" Data="{StaticResource IconTarget}" />
         </Label>
-        <TextBlock Text="Run a 10K this year" Style="{StaticResource HeadingText}" FontSize="{DynamicResource RailHeadingSize}"
-                   VerticalAlignment="Center" />
-        <TextBlock Text="Next: 30 minute easy run" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="22,0" />
-        <TextBlock Text="1 of 3 today" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" />
-        <Button DockPanel.Dock="Right" Style="{StaticResource Square}" Click="OnToggle" Background="{DynamicResource Accent}"
-                Foreground="{DynamicResource OnAccent}" AutomationProperties.Name="New Spark">
-          <Path Style="{StaticResource Icon}" Data="{StaticResource IconSpark}" />
+        <StackPanel Orientation="Horizontal" Margin="10,0" Visibility="{Binding HasTimer, Converter={StaticResource Show}}">
+          <Button Style="{StaticResource Square}" Height="40" Click="OnPauseOrResume" IsEnabled="{Binding Ready}"
+                  Background="{DynamicResource Soft}" Foreground="{DynamicResource Accent}"
+                  AutomationProperties.Name="{Binding PauseOrResume}" ToolTip="{Binding PauseOrResume}">
+            <Path Style="{StaticResource TimerIcon}" />
+          </Button>
+          <Button Style="{StaticResource Square}" Height="40" Click="OnStop" IsEnabled="{Binding Ready}"
+                  AutomationProperties.Name="Stop" ToolTip="Stop">
+            <Path Style="{StaticResource Icon}" Data="{StaticResource IconStop}" />
+          </Button>
+          <TextBlock Text="{Binding Clock}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0,4,0" />
+        </StackPanel>
+        <TextBlock Text="{Binding Headline}" ToolTip="{Binding Headline}" Style="{StaticResource HeadingText}" MaxWidth="460"
+                   FontSize="{DynamicResource RailHeadingSize}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+        <Button DockPanel.Dock="Right" Style="{StaticResource Square}" Click="OnToggle" AutomationProperties.Name="Today's tasks">
+          <Path Style="{StaticResource Icon}" Data="{StaticResource IconList}" />
         </Button>
-        <Button DockPanel.Dock="Right" Style="{StaticResource Square}" Click="OnToggle" Margin="10,0"
-                Background="{DynamicResource AttentionSoft}" Foreground="{DynamicResource Attention}"
-                AutomationProperties.Name="One nudge waiting">
-          <Path Style="{StaticResource Icon}" Data="{StaticResource IconBell}" />
-        </Button>
+        <TextBlock DockPanel.Dock="Right" Text="{Binding Count}" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="12,0,4,0" />
       </DockPanel>
     </Grid>
   </Border>
