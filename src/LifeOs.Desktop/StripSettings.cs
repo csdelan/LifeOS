@@ -12,8 +12,8 @@ internal enum StripTheme
     Windows,
 }
 
-/// <summary>Where the strip sits and how it looks on this computer, which is its own because screens differ.</summary>
-internal sealed record StripSettings(DockEdge Edge = DockEdge.Right, string? Device = null, StripTheme Theme = StripTheme.Hearth)
+/// <summary>Where the strip sits and how it looks on this computer: Chris wants a rail on one and a top bar on another.</summary>
+internal sealed record StripSettings(DockEdge Edge = DockEdge.Right, string? Device = null, StripTheme Theme = StripTheme.Night)
 {
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
 

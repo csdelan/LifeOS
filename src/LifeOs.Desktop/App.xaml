@@ -7,7 +7,7 @@
       <ResourceDictionary.MergedDictionaries>
         <ResourceDictionary Source="Themes/Controls.xaml" />
         <!-- The last one is the theme, and App.UseTheme swaps it. -->
-        <ResourceDictionary Source="Themes/Hearth.xaml" />
+        <ResourceDictionary Source="Themes/Night.xaml" />
       </ResourceDictionary.MergedDictionaries>
     </ResourceDictionary>
   </Application.Resources>
