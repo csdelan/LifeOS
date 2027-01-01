@@ -270,6 +270,9 @@ public partial class PanelWindow : Window
         }
     }
 
+    /// <summary>Opened under the last task in sight, the days would be past the list's end.</summary>
+    private void OnChoicesShown(object sender, RoutedEventArgs e) => ((FrameworkElement)sender).BringIntoView();
+
     private void OnPickParkDay(object sender, RoutedEventArgs e) => _strip.Today.PickParkDay();
 
     private async void OnPickDay(object sender, RoutedEventArgs e) => await _strip.Capture.PickDayAsync();
