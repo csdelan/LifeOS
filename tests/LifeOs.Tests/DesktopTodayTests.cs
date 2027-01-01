@@ -1,8 +1,12 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using LifeOs.Application.Abstractions;
+using LifeOs.Application.Capture;
+using LifeOs.Application.Subjects;
 using LifeOs.Desktop.Live;
 using LifeOs.Domain;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace LifeOs.Tests;
 
@@ -114,6 +118,73 @@ public sealed class DesktopTodayTests(PostgresFixture postgres)
         Assert.Contains("already running", model.Message);
         Assert.True(model.Running);
         Assert.Null(model.Question);
+    }
+
+    [Fact]
+    public async Task A_parked_task_leaves_today_and_what_comes_back_waits_on_a_card()
+    {
+        await using var db = await DomainTestDatabase.CreateAsync(postgres, Ct);
+        await using var host = await ApiTestHost.StartAsync(db.ConnectionString, Ct, DomainTestDatabase.ApiZone);
+        var today = await db.TodayAsync();
+        await using var before = db.Services().AddSingleton<IClock>(TestClock.Ticking(DateTimeOffset.UtcNow.AddDays(-10))).BuildServiceProvider();
+        var then = await before.GetRequiredService<IHomeCalendar>().TodayAsync(Ct);
+        var spark = (await before.GetRequiredService<CaptureService>().CaptureNoteAsync("See if the chair helps\nafter a week", Ct)).EventId;
+        await before.GetRequiredService<TriageService>().FlagAsync(spark.ToString(), Ct);
+        await before.GetRequiredService<TriageService>().ParkAsync(spark.ToString(), then.AddDays(2), Ct);
+        var gate = await TaskAsync(host, "Fix the gate", "due", today);
+        var shoes = await TaskAsync(host, "Order shoes", "due", today);
+        var model = Model(host);
+        await model.RefreshAsync(Ct);
+        Assert.Equal((2, true, false), (model.Tasks.Count, model.HasBack, model.HasDone));
+
+        // The choices open under the one asked for, and close when asked again.
+        model.AskToPark(gate);
+        Assert.Equal([gate], model.Tasks.Where(t => t.Park is not null).Select(t => t.Id));
+        model.AskToPark(gate);
+        Assert.All(model.Tasks, t => Assert.Null(t.Park));
+
+        model.AskToPark(gate);
+        var choices = model.Tasks.Single(t => t.Id == gate).Park!;
+        Assert.Equal(today.AddDays(1), choices.Days[0].Day);
+        await model.ParkAsync(choices.Days[0].Day, Ct);
+        Assert.Equal($"Parked Fix the gate until {Days.Say(today.AddDays(1))}.", model.Message);
+        Assert.Equal([shoes], model.Tasks.Select(t => t.Id));
+
+        // A day from the month, which offers none before tomorrow.
+        model.AskToPark(shoes);
+        model.PickParkDay();
+        var month = model.Tasks[0].Park!.Month!;
+        Assert.All(month.Cells, c => Assert.Equal(c.Day > today, c.Allowed));
+        month.Turn(1);
+        await month.Cells.First(c => c.InMonth && c.Allowed).PickAsync();
+        Assert.Empty(model.Tasks);
+
+        // What was parked ten days ago until eight ago waits on a card, by its first line.
+        var back = Assert.Single(model.Back);
+        Assert.Equal(("See if the chair helps", "1 back"), (back.Title, model.BackCount));
+        Assert.Equal($"Back since {Days.Say(then.AddDays(2))}, parked {Days.Say(then)}", back.When);
+
+        // It can be parked again, or dismissed.
+        model.AskToPark(spark);
+        Assert.NotNull(model.Back[0].Park);
+        await model.DismissAsync(spark, Ct);
+        Assert.False(model.HasBack);
+
+        (await host.Client.PostAsJsonAsync("/api/done", new { text = "Swept the garage" }, Ct)).EnsureSuccessStatusCode();
+        await model.RefreshAsync(Ct);
+        Assert.Equal("Done today, 1", model.DoneCount);
+        Assert.Equal("Swept the garage", model.DoneToday[0].Title);
+    }
+
+    [Fact]
+    public void A_month_runs_Monday_to_Sunday()
+    {
+        var month = new MonthModel(new DateOnly(2027, 2, 10), null, null, _ => Task.CompletedTask);
+        Assert.Equal(("February 2027", 28, new DateOnly(2027, 2, 1)), (month.Title, month.Cells.Count, month.Cells[0].Day));
+        month.Turn(-1);
+        Assert.Equal(("January 2027", 35, new DateOnly(2026, 12, 28)), (month.Title, month.Cells.Count, month.Cells[0].Day));
+        month.Turn(4);
+        Assert.Equal(("May 2027", 42), (month.Title, month.Cells.Count));
     }
 
     [Fact]

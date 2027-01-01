@@ -1,0 +1,173 @@
+{
+  "about": "The days Park offers at a click (INBOX-5): Days.ToParkUntil in the desktop strip, parkDays in the web's lib/features/parking/dates.ts.",
+  "cases": [
+    {
+      "rule": "parkDays",
+      "args": [
+        "2027-01-01"
+      ],
+      "out": [
+        {
+          "name": "Tomorrow",
+          "day": "2027-01-02"
+        },
+        {
+          "name": "Next Monday",
+          "day": "2027-01-04"
+        },
+        {
+          "name": "In a month",
+          "day": "2027-02-01"
+        },
+        {
+          "name": "In three months",
+          "day": "2027-04-01"
+        }
+      ]
+    },
+    {
+      "rule": "parkDays",
+      "args": [
+        "2027-01-03"
+      ],
+      "out": [
+        {
+          "name": "Tomorrow",
+          "day": "2027-01-04"
+        },
+        {
+          "name": "Next Monday",
+          "day": "2027-01-04"
+        },
+        {
+          "name": "In a month",
+          "day": "2027-02-03"
+        },
+        {
+          "name": "In three months",
+          "day": "2027-04-03"
+        }
+      ]
+    },
+    {
+      "rule": "parkDays",
+      "args": [
+        "2027-01-04"
+      ],
+      "out": [
+        {
+          "name": "Tomorrow",
+          "day": "2027-01-05"
+        },
+        {
+          "name": "Next Monday",
+          "day": "2027-01-11"
+        },
+        {
+          "name": "In a month",
+          "day": "2027-02-04"
+        },
+        {
+          "name": "In three months",
+          "day": "2027-04-04"
+        }
+      ]
+    },
+    {
+      "rule": "parkDays",
+      "args": [
+        "2027-01-31"
+      ],
+      "out": [
+        {
+          "name": "Tomorrow",
+          "day": "2027-02-01"
+        },
+        {
+          "name": "Next Monday",
+          "day": "2027-02-01"
+        },
+        {
+          "name": "In a month",
+          "day": "2027-02-28"
+        },
+        {
+          "name": "In three months",
+          "day": "2027-04-30"
+        }
+      ]
+    },
+    {
+      "rule": "parkDays",
+      "args": [
+        "2027-11-30"
+      ],
+      "out": [
+        {
+          "name": "Tomorrow",
+          "day": "2027-12-01"
+        },
+        {
+          "name": "Next Monday",
+          "day": "2027-12-06"
+        },
+        {
+          "name": "In a month",
+          "day": "2027-12-30"
+        },
+        {
+          "name": "In three months",
+          "day": "2028-02-29"
+        }
+      ]
+    },
+    {
+      "rule": "parkDays",
+      "args": [
+        "2028-01-31"
+      ],
+      "out": [
+        {
+          "name": "Tomorrow",
+          "day": "2028-02-01"
+        },
+        {
+          "name": "Next Monday",
+          "day": "2028-02-07"
+        },
+        {
+          "name": "In a month",
+          "day": "2028-02-29"
+        },
+        {
+          "name": "In three months",
+          "day": "2028-04-30"
+        }
+      ]
+    },
+    {
+      "rule": "parkDays",
+      "args": [
+        "2026-12-31"
+      ],
+      "out": [
+        {
+          "name": "Tomorrow",
+          "day": "2027-01-01"
+        },
+        {
+          "name": "Next Monday",
+          "day": "2027-01-04"
+        },
+        {
+          "name": "In a month",
+          "day": "2027-01-31"
+        },
+        {
+          "name": "In three months",
+          "day": "2027-03-31"
+        }
+      ]
+    }
+  ]
+}

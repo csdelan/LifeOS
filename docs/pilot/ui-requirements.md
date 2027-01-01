@@ -2157,10 +2157,11 @@ Build:      building
 - Things I've just done that were never a Task should be logged too, to build a more complete
   record of my life.
 
-**Status (2027-01-01):** the kernel, the API, `bsk`, the agent tool and the web are built, as Chris
-found the drawings reasonable. On the web it's Capture's **Did it** (typed or spoken, with its
+**Status (2027-01-01):** built in the kernel, the API, `bsk`, the agent tool, the web and the
+desktop strip, as Chris found the drawings reasonable. On the web it's Capture's **Did it** (typed or spoken, with its
 day and the items it's about) and the reviews' **Things I did**, which takes the recap's Completed tasks.
-The desktop strip comes next.
+On the strip it's the Spark box's **Did it** (typed or spoken, with its day; what it's about is
+picked on the web) and **Done today** under today's tasks.
 
 **Ontology fit (Claude):**
 - Maps to: an `activity` event whose payload has the words as `text`, with a `concerns` edge to
@@ -2458,10 +2459,11 @@ Build:      building
 - I want to put something aside until a date and have it come back to me then. It covers the
   date and relative-days parts of INBOX-3's **Defer**.
 
-**Status (2027-01-01):** the kernel, the API, `bsk`, the agent tool and the web are built, as Chris
-found the drawings reasonable. On the web it's the Inbox's **Park** and its **Parked** view, where
+**Status (2027-01-01):** built in the kernel, the API, `bsk`, the agent tool, the web and the
+desktop strip, as Chris found the drawings reasonable. On the web it's the Inbox's **Park** and its **Parked** view, where
 an item is brought back now or its day changed; one that's back says so.
-The desktop strip comes next.
+On the strip each of today's tasks has **Park**, and what came back waits on a card (Open, in the
+web's Inbox; Park again; Dismiss), counted on the strip itself.
 
 **Ontology fit (Claude):**
 - Maps to: INBOX-1's triage marker with a new state, `parked`, and the home-zone day it comes back

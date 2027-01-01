@@ -73,10 +73,11 @@ LifeOS is Chris's personal life tracker, and his real life data lives in it.
   older than the database's newest migration refuses every verb but `migrate` and `check`
   (`StaleBskGuard`).
 - `src/LifeOs.Desktop`: the desktop strip (WPF), docked to a screen edge as a Windows appbar. It
-  shows today's Tasks, runs the timer and captures Sparks, typed or spoken, through the API, never Postgres, on the server
+  shows today's Tasks and what's done, runs the timer, parks, captures Sparks and logs what was never
+  a Task, typed or spoken, through the API, never Postgres, on the server
   `.lifeos\desktop.json` names (staging unless changed), so a click in it is a real write. It signs
   in with Google in the browser, back to `http://localhost:5173`. `Live/` holds the client, the
-  session, and the timer's and the Spark box's rules (the web's, TASKS-1/2 and CAP-1/2) with no WPF
+  session, and the timer's, the Spark box's and parking's rules (the web's, TASKS-1/2, CAP-1/2/7 and INBOX-5) with no WPF
   in it, so `DesktopTodayTests` and `DesktopCaptureTests` run it on Linux against the real API. The
   microphone and Windows' dictation are `WindowsRecorder`, which no test or CI machine can hear. Only Windows can check docking:
   `LifeOs.Desktop.exe --check <folder>` does, on made-up tasks, and `desktop.yml` runs it on a

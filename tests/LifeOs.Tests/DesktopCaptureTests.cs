@@ -120,6 +120,75 @@ public sealed class DesktopCaptureTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task Did_it_logs_words_and_a_day_and_skips_the_Inbox()
+    {
+        await using var db = await DomainTestDatabase.CreateAsync(postgres, Ct);
+        await using var host = await ApiTestHost.StartAsync(db.ConnectionString, Ct, DomainTestDatabase.ApiZone);
+        var today = await db.TodayAsync();
+        var mic = new Microphone { Says = ["swept the garage"] };
+        var api = Client(host);
+        var model = new CaptureModel(api, mic, TimeProvider.System, _ => { });
+        var logged = 0;
+        model.Logged += () => logged++;
+
+        // Spoken: the words go in, and no recording is offered or kept.
+        model.IsDidIt = true;
+        Assert.Equal(("What did you do?", "Log it", "Pick a day"), (model.Hint, model.SaveText, model.PickedDay));
+        await model.RecordAsync();
+        await model.StopAsync();
+        Assert.True(model is { Reviewing: true, OffersAudio: false, AudioNote: null });
+        Assert.True(await model.SaveAsync(Ct), model.Error);
+        Assert.Equal(("Logged", true, true, 1), (model.Hint, model.IsSpark, model.DoneToday, logged));
+
+        model.Text = "Helped a neighbor move a couch";
+        model.IsDidIt = true;
+        model.DoneYesterday = true;
+        Assert.True(await model.SaveAsync(Ct), model.Error);
+
+        // A day from the month: any up to today, and saving waits until one is picked.
+        model.Text = "Fixed the side gate latch";
+        model.IsDidIt = true;
+        await model.PickDayAsync(Ct);
+        Assert.False(await model.SaveAsync(Ct));
+        Assert.Equal("Pick the day you did it first.", model.Error);
+        Assert.False(model.Month!.CanGoOn);
+        Assert.All(model.Month.Cells, c => Assert.Equal(c.Day <= today, c.Allowed));
+        model.Month.Turn(-1);
+        var day = today.AddMonths(-1);
+        await model.Month.Cells.Single(c => c.Day == day && c.InMonth).PickAsync();
+        Assert.Null(model.Month);
+        Assert.Equal(Days.Say(day), model.PickedDay);
+        Assert.True(await model.SaveAsync(Ct), model.Error);
+
+        Assert.Equal("swept the garage", Assert.Single(await api.DoneAsync(today, Ct)).Title);
+        Assert.Equal("Helped a neighbor move a couch", Assert.Single(await api.DoneAsync(today.AddDays(-1), Ct)).Title);
+        Assert.Equal("Fixed the side gate latch", Assert.Single(await api.DoneAsync(day, Ct)).Title);
+        Assert.Empty(await InboxAsync(host));
+    }
+
+    [Fact]
+    public async Task Did_it_needs_words_and_a_retry_logs_it_once()
+    {
+        var api = new Sent { Fails = new LifeOsException("Can't reach LifeOS.") };
+        var mic = new Microphone { Off = true };
+        var model = new CaptureModel(api, mic, TimeProvider.System, _ => { }) { IsDidIt = true };
+
+        await model.RecordAsync();
+        Assert.Contains("type what you did", model.AudioNote);
+        await model.StopAsync();
+        Assert.False(model.CanSave);
+        Assert.False(await model.SaveAsync(Ct));
+        Assert.Equal("Say what you did first.", model.Error);
+
+        model.Text = "Swept the garage";
+        Assert.False(await model.SaveAsync(Ct));
+        api.Fails = null;
+        Assert.True(await model.SaveAsync(Ct));
+        Assert.Equal(2, api.Requests.Count);
+        Assert.Single(api.Requests.Distinct());
+    }
+
+    [Fact]
     public async Task Discarding_while_the_microphone_starts_or_runs_leaves_nothing()
     {
         var mic = new Microphone { Says = ["half a thought"], Starting = new TaskCompletionSource() };
@@ -222,6 +291,19 @@ public sealed class DesktopCaptureTests(PostgresFixture postgres)
             return Task.CompletedTask;
         }
 
+        public Task LogDoneAsync(string text, DateOnly on, Guid request, CancellationToken cancellationToken)
+            => CaptureAsync(text, "Did it", request, cancellationToken);
+
+        public Task<DateOnly> TodayAsync(CancellationToken cancellationToken) => Task.FromResult(new DateOnly(2027, 1, 1));
+
+        public Task<IReadOnlyList<DoneRow>> DoneAsync(DateOnly day, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<InboxRow>> InboxAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task ParkAsync(Guid item, DateOnly until, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task DismissAsync(Guid item, CancellationToken cancellationToken) => throw new NotSupportedException();
+
         public Task<FocusRead> FocusAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public Task<IReadOnlyList<TimerRow>> ActiveTimersAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
@@ -231,7 +313,5 @@ public sealed class DesktopCaptureTests(PostgresFixture postgres)
         public Task SetStatusAsync(Guid task, string status, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public Task SettleAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
-
-        public Task<DateOnly> TodayAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 }

@@ -1,10 +1,9 @@
 using System.ComponentModel;
-using System.Globalization;
 
 namespace LifeOs.Desktop.Live;
 
 /// <summary>One Task in today's list.</summary>
-internal sealed record TaskLine(Guid Id, string Title, string When, bool Late, string Status, string State, string Clock)
+internal sealed record TaskLine(Guid Id, string Title, string When, bool Late, string Status, string State, string Clock, ParkChoices? Park)
 {
     public bool Running => State == "running";
 
@@ -12,7 +11,12 @@ internal sealed record TaskLine(Guid Id, string Title, string When, bool Late, s
     public string Does => State switch { "running" => "pause", "paused" => "resume", _ => "start" };
 
     public string DoesTo => $"{char.ToUpperInvariant(Does[0])}{Does[1..]} the timer on {Title}";
+
+    public string ParksTo => $"Park {Title}";
 }
+
+/// <summary>Something that came back from being parked, and waits in the Inbox.</summary>
+internal sealed record BackLine(Guid Item, string Title, string When, ParkChoices? Park);
 
 /// <summary>What the strip and its panel show, and the timer's rules, which are the web's (TASKS-2).</summary>
 internal sealed class TodayModel(ILifeOs api, TimeProvider clock) : INotifyPropertyChanged
@@ -22,6 +26,9 @@ internal sealed class TodayModel(ILifeOs api, TimeProvider clock) : INotifyPrope
 
     private IReadOnlyList<TaskRow> _rows = [];
     private IReadOnlyList<TimerRow> _timers = [];
+    private IReadOnlyList<DoneRow> _done = [];
+    private IReadOnlyList<InboxRow> _back = [];
+    private (Guid Item, string Title, MonthModel? Month)? _parking;
     private DateOnly _today;
     private DateOnly? _settled;
     private (Guid Task, string Title, bool Completing)? _asking;
@@ -51,6 +58,22 @@ internal sealed class TodayModel(ILifeOs api, TimeProvider clock) : INotifyPrope
     public string Count => !Loaded ? "" : Tasks.Count == 1 ? "1 today" : $"{Tasks.Count} today";
 
     public bool Empty => SignedIn && Loaded && Tasks.Count == 0;
+
+    /// <summary>What came back from being parked, and hasn't been dealt with.</summary>
+    public IReadOnlyList<BackLine> Back { get; private set; } = [];
+
+    public bool HasBack => Back.Count > 0;
+
+    public string BackCount => $"{Back.Count} back";
+
+    public string BackSays => Back.Count == 1 ? "1 parked item is back" : $"{Back.Count} parked items are back";
+
+    /// <summary>Tasks completed today and things logged today, which were never Tasks (CAP-7).</summary>
+    public IReadOnlyList<DoneRow> DoneToday => _done;
+
+    public bool HasDone => _done.Count > 0;
+
+    public string DoneCount => $"Done today, {_done.Count}";
 
     /// <summary>The running timer, else the one paused last.</summary>
     public TimerRow? Active { get; private set; }
@@ -94,6 +117,9 @@ internal sealed class TodayModel(ILifeOs api, TimeProvider clock) : INotifyPrope
             _reads++;
             _rows = [];
             _timers = [];
+            _done = [];
+            _back = [];
+            _parking = null;
             _asking = null;
             _settled = null;
             Focus = "LifeOS";
@@ -143,6 +169,52 @@ internal sealed class TodayModel(ILifeOs api, TimeProvider clock) : INotifyPrope
             Changed();
         }
     }
+
+    /// <summary>Opens the days to park an item until under it, or closes them.</summary>
+    public void AskToPark(Guid item)
+    {
+        string? title = Tasks.FirstOrDefault(t => t.Id == item)?.Title ?? Back.FirstOrDefault(b => b.Item == item)?.Title;
+        _parking = title is null || _parking?.Item == item ? null : (item, title, null);
+        Build();
+    }
+
+    /// <summary>Opens a month for the item being parked.</summary>
+    public void PickParkDay()
+    {
+        if (_parking is { } p)
+        {
+            _parking = p with { Month = new MonthModel(_today.AddDays(1), _today.AddDays(1), null, day => ParkAsync(day)) };
+            Build();
+        }
+    }
+
+    /// <summary>Puts the item away until a day, when it's back in the Inbox and here (INBOX-5).</summary>
+    public async Task ParkAsync(DateOnly until, CancellationToken cancellationToken = default)
+    {
+        if (_parking is not { } p || Busy)
+        {
+            return;
+        }
+
+        _parking = null;
+        await WriteAsync(
+            async () =>
+            {
+                await api.ParkAsync(p.Item, until, cancellationToken);
+                return $"Parked {p.Title} until {Days.Say(until)}.";
+            },
+            cancellationToken);
+    }
+
+    /// <summary>Clears something that came back from the Inbox, and changes nothing else about it.</summary>
+    public Task DismissAsync(Guid item, CancellationToken cancellationToken = default)
+        => WriteAsync(
+            async () =>
+            {
+                await api.DismissAsync(item, cancellationToken);
+                return null;
+            },
+            cancellationToken);
 
     public async Task AnswerAsync(bool yes, CancellationToken cancellationToken = default)
     {
@@ -232,12 +304,16 @@ internal sealed class TodayModel(ILifeOs api, TimeProvider clock) : INotifyPrope
 
             Task<FocusRead> focus = api.FocusAsync(cancellationToken);
             Task<IReadOnlyList<TimerRow>> timers = api.ActiveTimersAsync(cancellationToken);
-            await Task.WhenAll(focus, timers);
+            Task<IReadOnlyList<DoneRow>> done = api.DoneAsync(today, cancellationToken);
+            Task<IReadOnlyList<InboxRow>> inbox = api.InboxAsync(cancellationToken);
+            await Task.WhenAll(focus, timers, done, inbox);
 
             // A newer read, or a sign-out, overtook this one.
             if (read == _reads)
             {
                 (_rows, _timers, _today) = (focus.Result.DueAndOverdue, timers.Result, today);
+                _done = done.Result;
+                _back = [.. inbox.Result.Where(i => i.CameBackOn is not null)];
                 Focus = focus.Result.PrimaryFocus.Title;
                 Loaded = true;
                 Message = null;
@@ -270,28 +346,39 @@ internal sealed class TodayModel(ILifeOs api, TimeProvider clock) : INotifyPrope
             .. _rows.Select(r =>
             {
                 TimerRow? timer = timers.GetValueOrDefault(r.Id);
-                DateOnly? due = Day(r.Due);
+                DateOnly? due = Days.Read(r.Due);
                 return new TaskLine(
                     r.Id,
                     r.Title,
-                    When(due, Day(r.Scheduled)),
+                    When(due, Days.Read(r.Scheduled)),
                     due < _today,
                     StatusOf(r),
                     timer?.State ?? "stopped",
-                    timer?.State == "paused" ? FormatClock(timer.SessionSeconds) : "");
+                    timer?.State == "paused" ? FormatClock(timer.SessionSeconds) : "",
+                    ChoicesFor(r.Id));
             }),
+        ];
+        Back =
+        [
+            .. _back.Select(i => new BackLine(
+                i.ItemId,
+                TitleOf(i),
+                $"{(Days.Read(i.CameBackOn) is { } day && day < _today ? $"Back since {Days.Say(day)}" : "Back today")}, parked {Days.Say(DateOnly.FromDateTime(i.TriagedAt.DateTime))}",
+                ChoicesFor(i.ItemId))),
         ];
         Changed();
     }
 
     private string When(DateOnly? due, DateOnly? planned)
-        => due is { } d ? d == _today ? "Due today" : d < _today ? $"Overdue, {Say(d)}" : $"Due {Say(d)}"
-            : planned == _today ? "Planned today" : planned is { } p ? $"Planned {Say(p)}" : "";
+        => due is { } d ? d == _today ? "Due today" : d < _today ? $"Overdue, {Days.Say(d)}" : $"Due {Days.Say(d)}"
+            : planned == _today ? "Planned today" : planned is { } p ? $"Planned {Days.Say(p)}" : "";
 
-    private static string Say(DateOnly day) => day.ToString("ddd MMM d", CultureInfo.InvariantCulture);
+    private ParkChoices? ChoicesFor(Guid item)
+        => _parking is { } p && p.Item == item ? new ParkChoices(item, Days.ToParkUntil(_today), p.Month) : null;
 
-    private static DateOnly? Day(string? text)
-        => DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly day) ? day : null;
+    /// <summary>What the web's Inbox calls it: an item's title, else a capture's first line.</summary>
+    private static string TitleOf(InboxRow item)
+        => item.SubjectTitle ?? item.EventContent?.Trim().Split('\n')[0].TrimEnd() switch { null or "" => "A capture with no words", string line => line };
 
     /// <summary>A Task with no status yet is Not started.</summary>
     private static string StatusOf(TaskRow row) => string.IsNullOrWhiteSpace(row.Status) ? NotStarted : row.Status;

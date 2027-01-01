@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -24,6 +25,16 @@ internal sealed record TimerRow(
     long SessionSeconds,
     DateTimeOffset LastChangedAt);
 
+/// <summary>One thing done, from <c>GET /api/done</c>: logged, or a Task completed.</summary>
+internal sealed record DoneRow(Guid Id, string Title);
+
+/// <summary>
+/// An Inbox item, as much as the strip needs to show one that came back from being parked;
+/// <see cref="TriagedAt"/> is when it was parked, in Chris's home zone.
+/// </summary>
+internal sealed record InboxRow(
+    Guid ItemId, DateTimeOffset TriagedAt, string? SubjectTitle = null, string? EventContent = null, string? CameBackOn = null);
+
 internal sealed record PausedRow(string Title);
 
 internal sealed record TimerResult(TimerRow Timer, IReadOnlyList<PausedRow> Paused, bool Completed);
@@ -48,6 +59,20 @@ internal interface ILifeOs
 
     /// <summary>A spoken one, with its recording only when that's to be kept.</summary>
     Task CaptureVoiceAsync(string transcript, string kind, VoiceRecording? keep, CancellationToken cancellationToken);
+
+    /// <summary>Logs something done that was never a Task (CAP-7); the same <paramref name="request"/> again finishes the first.</summary>
+    Task LogDoneAsync(string text, DateOnly on, Guid request, CancellationToken cancellationToken);
+
+    /// <summary>What was logged on a day, and the Tasks completed on it.</summary>
+    Task<IReadOnlyList<DoneRow>> DoneAsync(DateOnly day, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<InboxRow>> InboxAsync(CancellationToken cancellationToken);
+
+    /// <summary>Puts an item away until a day, when it's back in the Inbox (INBOX-5).</summary>
+    Task ParkAsync(Guid item, DateOnly until, CancellationToken cancellationToken);
+
+    /// <summary>Clears an item from the Inbox and changes nothing else about it.</summary>
+    Task DismissAsync(Guid item, CancellationToken cancellationToken);
 
     /// <summary>Today in Chris's home zone, which the PC may not be in.</summary>
     Task<DateOnly> TodayAsync(CancellationToken cancellationToken);
@@ -105,11 +130,32 @@ internal sealed class LifeOsClient(HttpClient http, Func<bool, CancellationToken
             },
             cancellationToken);
 
-    public async Task<DateOnly> TodayAsync(CancellationToken cancellationToken)
+    public Task LogDoneAsync(string text, DateOnly on, Guid request, CancellationToken cancellationToken)
+        => WriteAsync("api/done", () => JsonContent.Create(new { text, on = Iso(on), requestId = request.ToString() }, options: Json), cancellationToken);
+
+    public async Task<IReadOnlyList<DoneRow>> DoneAsync(DateOnly day, CancellationToken cancellationToken)
+        => await SendAsync<List<DoneRow>>(HttpMethod.Get, $"api/done?from={Iso(day)}&to={Iso(day)}", null, cancellationToken);
+
+    public async Task<IReadOnlyList<InboxRow>> InboxAsync(CancellationToken cancellationToken)
     {
-        string zone = (await config(cancellationToken)).HomeTimeZone;
-        return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), TimeZoneInfo.FindSystemTimeZoneById(zone)).DateTime);
+        TimeZoneInfo home = await HomeAsync(cancellationToken);
+        List<InboxRow> rows = await SendAsync<List<InboxRow>>(HttpMethod.Get, "api/inbox", null, cancellationToken);
+        return [.. rows.Select(r => r with { TriagedAt = TimeZoneInfo.ConvertTime(r.TriagedAt, home) })];
     }
+
+    public Task ParkAsync(Guid item, DateOnly until, CancellationToken cancellationToken)
+        => WriteAsync("api/park", () => JsonContent.Create(new { item = item.ToString(), until = Iso(until) }, options: Json), cancellationToken);
+
+    public Task DismissAsync(Guid item, CancellationToken cancellationToken)
+        => WriteAsync("api/dismiss", () => JsonContent.Create(new { item = item.ToString() }, options: Json), cancellationToken);
+
+    public async Task<DateOnly> TodayAsync(CancellationToken cancellationToken)
+        => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), await HomeAsync(cancellationToken)).DateTime);
+
+    private async Task<TimeZoneInfo> HomeAsync(CancellationToken cancellationToken)
+        => TimeZoneInfo.FindSystemTimeZoneById((await config(cancellationToken)).HomeTimeZone);
+
+    private static string Iso(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     private async Task<T> SendAsync<T>(HttpMethod method, string path, object? body, CancellationToken cancellationToken)
     {

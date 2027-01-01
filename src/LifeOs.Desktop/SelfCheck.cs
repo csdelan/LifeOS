@@ -49,6 +49,31 @@ internal static class SelfCheck
             strip.TogglePanel();
             await Task.Delay(500);
             Picture(strip.Panel, Path.Combine(folder, "nothing-typed.png"));
+            Picture(strip, Path.Combine(folder, "one-back-strip.png"));
+            Check("What came back shows", today.HasBack && strip.Panel.BackCards.Items.Count == 1 && strip.RailBack.IsVisible);
+
+            // Parking: the days under a task, then a month under what came back, then it's away again.
+            today.AskToPark(MadeUp.Run);
+            await Task.Delay(300);
+            Picture(strip.Panel, Path.Combine(folder, "parking.png"));
+            today.AskToPark(MadeUp.Chair);
+            today.PickParkDay();
+            await Task.Delay(300);
+            Picture(strip.Panel, Path.Combine(folder, "parking-month.png"));
+            today.AskToPark(MadeUp.Chair);
+
+            // Logging something done: its words and day, then it's in Done today.
+            capture.IsDidIt = true;
+            capture.Text = "Helped a neighbor move a couch";
+            await Task.Delay(300);
+            Picture(strip.Panel, Path.Combine(folder, "did-it.png"));
+            await capture.PickDayAsync();
+            await Task.Delay(300);
+            Picture(strip.Panel, Path.Combine(folder, "did-it-month.png"));
+            capture.DoneToday = true;
+            Check("What's done is logged and listed", await capture.SaveAsync() && today.DoneToday.Count == 2);
+            await Task.Delay(300);
+            Check("The panel lists it", strip.Panel.DoneList.Items.Count == 2);
             strip.Panel.Hide();
             Check("Windows registered the strip", strip.Docked.Reserves);
 
@@ -57,7 +82,7 @@ internal static class SelfCheck
             other.WindowState = WindowState.Maximized;
 
             // Left draws a timer just started and its question with a recording running, Top one running
-            // beside a typed Spark, Right one paused and a recording to check.
+            // beside something done, Right one paused and a recording to check.
             await today.TimeAsync(MadeUp.Run, "start");
             Check("A started timer shows", today.Running && today.HasQuestion);
 
@@ -80,7 +105,8 @@ internal static class SelfCheck
                 strip.TogglePanel();
                 if (edge == DockEdge.Top)
                 {
-                    capture.Text = "A bench under the kitchen window";
+                    capture.IsDidIt = true;
+                    capture.Text = "Swept the garage";
                 }
                 else
                 {
@@ -135,8 +161,11 @@ internal static class SelfCheck
     private sealed class MadeUp : ILifeOs, IAccount, IRecorder
     {
         public static readonly Guid Run = Guid.NewGuid();
+        public static readonly Guid Chair = Guid.NewGuid();
 
         private readonly DateOnly _today = new(2027, 1, 1);
+        private readonly List<DoneRow> _done = [new DoneRow(Guid.NewGuid(), "Order new running shoes")];
+        private bool _chairIsBack = true;
         private string _status = "Not started";
         private TimerRow? _timer;
 
@@ -168,6 +197,29 @@ internal static class SelfCheck
         public Task CaptureAsync(string text, string kind, Guid request, CancellationToken cancellationToken) => Task.CompletedTask;
 
         public Task CaptureVoiceAsync(string transcript, string kind, VoiceRecording? keep, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task LogDoneAsync(string text, DateOnly on, Guid request, CancellationToken cancellationToken)
+        {
+            _done.Add(new DoneRow(request, text));
+            return Task.CompletedTask;
+        }
+
+        public Task<IReadOnlyList<DoneRow>> DoneAsync(DateOnly day, CancellationToken cancellationToken)
+            => Task.FromResult<IReadOnlyList<DoneRow>>([.. _done]);
+
+        public Task<IReadOnlyList<InboxRow>> InboxAsync(CancellationToken cancellationToken)
+            => Task.FromResult<IReadOnlyList<InboxRow>>(!_chairIsBack ? [] :
+            [
+                new InboxRow(Chair, new DateTimeOffset(2026, 12, 4, 9, 0, 0, TimeSpan.Zero), EventContent: "See if the new chair helps", CameBackOn: "2027-01-01"),
+            ]);
+
+        public Task ParkAsync(Guid item, DateOnly until, CancellationToken cancellationToken) => DismissAsync(item, cancellationToken);
+
+        public Task DismissAsync(Guid item, CancellationToken cancellationToken)
+        {
+            _chairIsBack &= item != Chair;
+            return Task.CompletedTask;
+        }
 
         public Task StartAsync(Action<string> heard, Action<bool> deaf)
         {
