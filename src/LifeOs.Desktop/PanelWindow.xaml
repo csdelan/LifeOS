@@ -248,7 +248,7 @@
                         <Button Content="Make a task" Style="{StaticResource Primary}" Click="OnDraftTask" Margin="0,0,6,0"
                                 Visibility="{Binding CanBeTask, Converter={StaticResource Show}}" />
                         <Button Content="Dismiss" Style="{StaticResource Quiet}" BorderBrush="{DynamicResource Line}" Click="OnDismissItem" Margin="0,0,6,0" />
-                        <Button Content="Open" Style="{StaticResource Quiet}" Padding="12,0" Click="OnOpenOnWeb" ToolTip="Open it in the web's Inbox" />
+                        <Button Content="Open on web" Style="{StaticResource Quiet}" Padding="12,0" Click="OnOpenOnWeb" />
                       </WrapPanel>
                       <StackPanel Margin="0,2,0,8" Visibility="{Binding Drafting, Converter={StaticResource Show}}"
                                   IsEnabled="{Binding DataContext.Ready, RelativeSource={RelativeSource AncestorType=ItemsControl}}">

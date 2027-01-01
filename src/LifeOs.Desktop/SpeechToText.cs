@@ -26,6 +26,9 @@ internal static partial class SpeechToText
 
     private static int Threads => Math.Clamp(Environment.ProcessorCount / 2, 2, 8);
 
+    /// <summary>Downloads the model for live words, if it isn't here yet.</summary>
+    public static Task GetReadyAsync() => Quick.GetAsync(_ => { }, CancellationToken.None);
+
     /// <summary>Tells <paramref name="heard"/> the words of <paramref name="sound"/>'s recording as they're said, until it's cancelled.</summary>
     /// <param name="sound">Is given the transcript to add its sound to.</param>
     public static async Task FollowAsync(Action<LiveTranscript> sound, Action<string> heard, CancellationToken cancellationToken)

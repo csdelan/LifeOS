@@ -176,7 +176,8 @@ internal static class SelfCheck
                 List<double> shown = [];
                 string live = "";
 
-                // Said at the speed of speech: the words must show before it's over.
+                // Said at the speed of speech: the words must show before it's over, however slow the download was.
+                await SpeechToText.GetReadyAsync();
                 float[] said = LiveTranscript.FromPcm((await SpeechToText.ToWavAsync(speech, CancellationToken.None)).ToArray().AsSpan(44));
                 using (CancellationTokenSource over = new())
                 {
