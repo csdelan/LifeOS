@@ -26,6 +26,7 @@ public partial class StripWindow : Window
         RailSpark.DataContext = BarSpark.DataContext = capture;
         today.PropertyChanged += (_, _) => ShowSpark();
         capture.Landed += async () => await today.RefreshAsync();
+        capture.Started += today.Started;
         ShowSpark();
         App.UseTheme(settings.Theme);
 
@@ -91,6 +92,38 @@ public partial class StripWindow : Window
     private async void OnPauseOrResume(object sender, RoutedEventArgs e) => await Today.PauseOrResumeAsync();
 
     private async void OnStop(object sender, RoutedEventArgs e) => await Today.StopAsync();
+
+    /// <summary>One that Do it started completes at once; any other asks first, in the panel.</summary>
+    private async void OnComplete(object sender, RoutedEventArgs e)
+    {
+        await Today.CompleteAsync();
+        if (Today.HasQuestion && !_panel.IsVisible)
+        {
+            OpenPanel();
+        }
+    }
+
+    /// <summary>
+    /// A new Task for right now (CAP-8). What's in the box starts at once; an empty one waits for the
+    /// words, in the top bar's own box or the panel's.
+    /// </summary>
+    private async void OnDoIt(object sender, RoutedEventArgs e)
+    {
+        Capture.IsDoIt = true;
+        if (Settings.Edge != DockEdge.Top || Capture.Recording)
+        {
+            OpenSpark();
+        }
+        else if (!Capture.HasWords)
+        {
+            Activate();
+            BarBox.Focus();
+        }
+        else if (!await Capture.SaveAsync())
+        {
+            OpenSpark(); // where the reason shows
+        }
+    }
 
     private void OnSpark(object sender, RoutedEventArgs e) => OpenSpark();
 

@@ -41,6 +41,8 @@ internal sealed record InboxRow(
     string? SubjectType = null,
     string? EventKind = null);
 
+internal sealed record CreatedRow(Guid Id);
+
 internal sealed record PausedRow(string Title);
 
 internal sealed record TimerResult(TimerRow Timer, IReadOnlyList<PausedRow> Paused, bool Completed);
@@ -79,6 +81,9 @@ internal interface ILifeOs
 
     /// <summary>Clears an item from the Inbox and changes nothing else about it.</summary>
     Task DismissAsync(Guid item, CancellationToken cancellationToken);
+
+    /// <summary>Makes a Task planned for a day; answers its id.</summary>
+    Task<Guid> NewTaskAsync(string title, string? description, DateOnly planned, CancellationToken cancellationToken);
 
     /// <summary>Makes a Task of an Inbox item, which leaves the Inbox.</summary>
     Task MakeTaskAsync(Guid item, string title, CancellationToken cancellationToken);
@@ -160,6 +165,17 @@ internal sealed class LifeOsClient(HttpClient http, Func<bool, CancellationToken
 
     public Task DismissAsync(Guid item, CancellationToken cancellationToken)
         => WriteAsync("api/dismiss", () => JsonContent.Create(new { item = item.ToString() }, options: Json), cancellationToken);
+
+    public async Task<Guid> NewTaskAsync(string title, string? description, DateOnly planned, CancellationToken cancellationToken)
+    {
+        Dictionary<string, string> attrs = new() { ["scheduled"] = Iso(planned) };
+        if (description is not null)
+        {
+            attrs["description"] = description;
+        }
+
+        return (await SendAsync<CreatedRow>(HttpMethod.Post, "api/subjects", new { type = "Task", title, attrs }, cancellationToken)).Id;
+    }
 
     public Task MakeTaskAsync(Guid item, string title, CancellationToken cancellationToken)
         => WriteAsync("api/promote", () => JsonContent.Create(new { source = item.ToString(), type = "Task", title }, options: Json), cancellationToken);
