@@ -6,6 +6,8 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using LifeOs.Desktop.Docking;
 using LifeOs.Desktop.Live;
+using Windows.Media.Transcoding;
+using Windows.Storage;
 
 namespace LifeOs.Desktop;
 
@@ -148,6 +150,11 @@ internal static class SelfCheck
             string speech = Path.GetFullPath(Path.Combine(folder, "speech.wav"));
             if (File.Exists(speech))
             {
+                // First into the recorder's own format, which is what it's given in earnest.
+                StorageFile spoken = await StorageFile.GetFileFromPathAsync(speech);
+                StorageFile kept = await (await spoken.GetParentAsync()).CreateFileAsync("speech.m4a", CreationCollisionOption.ReplaceExisting);
+                await (await new MediaTranscoder().PrepareFileTranscodeAsync(spoken, kept, WindowsRecorder.Format())).TranscodeAsync();
+                speech = kept.Path;
                 Stopwatch took = Stopwatch.StartNew();
                 string words = await SpeechToText.WriteDownAsync(speech, _ => { }, CancellationToken.None);
                 TimeSpan first = took.Elapsed;

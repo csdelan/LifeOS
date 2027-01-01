@@ -29,6 +29,14 @@ internal sealed class WindowsRecorder(Dispatcher ui) : IRecorder
     private string? _file;
     private int _take;
 
+    /// <summary>What a recording is kept as: about 0.7 MB a minute.</summary>
+    internal static MediaEncodingProfile Format()
+    {
+        MediaEncodingProfile profile = MediaEncodingProfile.CreateM4a(AudioEncodingQuality.Low);
+        profile.Audio = AudioEncodingProperties.CreateAac(44100, 1, 96000);
+        return profile;
+    }
+
     public async Task StartAsync(Action<string> heard, Action<bool> deaf)
     {
         Discard();
@@ -44,9 +52,7 @@ internal sealed class WindowsRecorder(Dispatcher ui) : IRecorder
             Directory.CreateDirectory(Folder);
             StorageFolder folder = await StorageFolder.GetFolderFromPathAsync(Folder);
             StorageFile file = await folder.CreateFileAsync("voice.m4a", CreationCollisionOption.GenerateUniqueName);
-            MediaEncodingProfile profile = MediaEncodingProfile.CreateM4a(AudioEncodingQuality.Low);
-            profile.Audio = AudioEncodingProperties.CreateAac(44100, 1, 96000);
-            await microphone.StartRecordToStorageFileAsync(profile, file);
+            await microphone.StartRecordToStorageFileAsync(Format(), file);
             if (take != _take)
             {
                 // Discarded while it was starting.

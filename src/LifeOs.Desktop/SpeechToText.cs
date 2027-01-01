@@ -21,7 +21,7 @@ internal static partial class SpeechToText
 {
     // whisper.cpp's small English model, compressed. A changed file fails the hash below.
     private const string Name = "ggml-small.en-q5_1.bin";
-    private const string Sha256 = "MODEL_SHA";
+    private const string Sha256 = "bfdff4894dcb76bbf647d56263ea2a96645423f1669176f4844a1bf8e478ad30";
     private static readonly Uri Source = new($"https://huggingface.co/ggerganov/whisper.cpp/resolve/main/{Name}");
     private static readonly string ModelFile = Path.Combine(Path.GetDirectoryName(StripSettings.DefaultPath)!, "models", Name);
 
