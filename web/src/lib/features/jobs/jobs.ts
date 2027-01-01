@@ -11,7 +11,7 @@ export function assigneeUrns(attributes?: string | null): string[] {
 }
 
 /**
- * Whether Request to Claude is offered: Chris's own dictation or typed note with words in it. A
+ * Whether Request to Claude is offered: Chris's own dictation or typed Spark with words in it. A
  * captured document, an agent's capture and an item that's already a subject are not.
  */
 export function canRequestJob(item: InboxItem): boolean {

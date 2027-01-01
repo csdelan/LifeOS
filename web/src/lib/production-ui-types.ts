@@ -599,8 +599,8 @@ export interface ArtifactRecord {
   durationSeconds?: number | null;
 }
 
-/** Note / Idea / Problem selector shared by quick capture and voice (CAP-1 / D4). */
-export const CAPTURE_KINDS = ["Note", "Idea", "Problem"] as const;
+/** Spark / Idea / Problem selector shared by quick capture and voice (CAP-1 / D4). */
+export const CAPTURE_KINDS = ["Spark", "Idea", "Problem"] as const;
 export type CaptureKind = (typeof CAPTURE_KINDS)[number];
 
 export interface CaptureDocumentRequest {
@@ -2088,13 +2088,13 @@ export interface LifeOsWriteClient extends MeasurementWrites, PeopleWrites, Focu
    */
   capture(text: string, type?: CaptureKind, requestId?: string): Promise<void>;
   /**
-   * Document / attachment capture (CAP-4). Note → `note` event + binary artifact;
+   * Document / attachment capture (CAP-4). Spark → `note` event + binary artifact;
    * Idea / Problem → durable subject (D4) with the file related onto it.
    * Live: a multipart POST to /api/capture/document.
    */
   captureDocument(req: CaptureDocumentRequest): Promise<BinaryCaptureResult>;
   /**
-   * Voice capture (CAP-2). Note → `voice` event + transcript (+ audio if kept);
+   * Voice capture (CAP-2). Spark → `voice` event + transcript (+ audio if kept);
    * Idea / Problem → durable subject (D4). Empty transcript forces audio retention.
    * Live: a multipart POST to /api/capture/voice.
    */

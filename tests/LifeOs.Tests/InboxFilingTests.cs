@@ -11,7 +11,7 @@ namespace LifeOs.Tests;
 /// <summary>
 /// Code review CR114 (fifth review R7): filing an Inbox capture as an Idea or a Problem is one
 /// write, the item with the capture's edge to it and its flag, so a failure leaves no Idea outside
-/// the Inbox; a document or voice note sent again finds the item it was filed as rather than making
+/// the Inbox; a document or voice capture sent again finds the item it was filed as rather than making
 /// a second; and an item a capture names that isn't there is refused before anything is stored,
 /// from every door.
 /// </summary>

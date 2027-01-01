@@ -10,6 +10,16 @@
       <!-- Docked left or right -->
       <DockPanel x:Name="Rail" Margin="0,14">
         <StackPanel DockPanel.Dock="Bottom" HorizontalAlignment="Center">
+          <StackPanel x:Name="RailSpark" Margin="0,8,0,12">
+            <Button Style="{StaticResource Square}" Click="OnSpark" ToolTip="Write a Spark" AutomationProperties.Name="Write a Spark">
+              <Path Style="{StaticResource Icon}" Data="{StaticResource IconSpark}" />
+            </Button>
+            <Button Style="{StaticResource Mic}" Click="OnMic">
+              <Path Style="{StaticResource MicIcon}" />
+            </Button>
+            <TextBlock Text="{Binding Elapsed}" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center"
+                       Visibility="{Binding Recording, Converter={StaticResource Show}}" />
+          </StackPanel>
           <TextBlock Text="{Binding Count}" Style="{StaticResource Caption}" TextAlignment="Center" />
           <Button Style="{StaticResource Square}" Click="OnToggle" Margin="0,4,0,0" HorizontalAlignment="Center"
                   AutomationProperties.Name="Today's tasks">
@@ -45,7 +55,7 @@
       </DockPanel>
 
       <!-- Docked along the top -->
-      <DockPanel x:Name="Bar" Margin="12,0" LastChildFill="False">
+      <DockPanel x:Name="Bar" Margin="12,0">
         <Button Style="{StaticResource Square}" Click="OnToggle" AutomationProperties.Name="Open or close the panel">
           <Path x:Name="BarArrow" Style="{StaticResource Icon}" Data="{StaticResource IconOpen}" RenderTransformOrigin="0.5,0.5" />
         </Button>
@@ -65,12 +75,21 @@
           </Button>
           <TextBlock Text="{Binding Clock}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0,4,0" />
         </StackPanel>
-        <TextBlock Text="{Binding Headline}" ToolTip="{Binding Headline}" Style="{StaticResource HeadingText}" MaxWidth="460"
-                   FontSize="{DynamicResource RailHeadingSize}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
         <Button DockPanel.Dock="Right" Style="{StaticResource Square}" Click="OnToggle" AutomationProperties.Name="Today's tasks">
           <Path Style="{StaticResource Icon}" Data="{StaticResource IconList}" />
         </Button>
         <TextBlock DockPanel.Dock="Right" Text="{Binding Count}" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="12,0,4,0" />
+        <StackPanel x:Name="BarSpark" DockPanel.Dock="Right" Orientation="Horizontal" Margin="16,0,0,0">
+          <TextBox x:Name="BarBox" Style="{StaticResource Field}" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" Tag="{Binding Hint}"
+                   IsReadOnly="{Binding Locked}" Width="280" Height="36" Padding="10,0" VerticalContentAlignment="Center"
+                   PreviewKeyDown="OnBarKey" AutomationProperties.Name="{Binding Kind}" />
+          <Button Style="{StaticResource Mic}" Height="40" Click="OnMic" Margin="4,0,0,0">
+            <Path Style="{StaticResource MicIcon}" />
+          </Button>
+          <TextBlock Text="{Binding Elapsed}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="4,0,0,0" />
+        </StackPanel>
+        <TextBlock Text="{Binding Headline}" ToolTip="{Binding Headline}" Style="{StaticResource HeadingText}"
+                   FontSize="{DynamicResource RailHeadingSize}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
       </DockPanel>
     </Grid>
   </Border>

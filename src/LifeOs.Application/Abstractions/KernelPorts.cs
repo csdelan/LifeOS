@@ -75,7 +75,7 @@ public interface IEventReader
 
 /// <summary>
 /// A capture as Request to Claude reads it: its kind, the source that wrote it, its text, and
-/// whether it carries a file (a note with one is a captured document, a voice note its recording).
+/// whether it carries a file (a note with one is a captured document, a voice capture its recording).
 /// </summary>
 public sealed record CaptureText(Guid Id, string Kind, string SourceId, string? Text, bool HasFile);
 

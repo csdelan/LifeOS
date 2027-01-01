@@ -34,15 +34,19 @@ internal sealed class Account : IAccount
 
     public Account(Uri server)
     {
-        HttpClient api = new() { BaseAddress = server, Timeout = TimeSpan.FromSeconds(30) };
+        HttpClient api = new() { BaseAddress = server, Timeout = Timeout.InfiniteTimeSpan }; // Web.SendAsync times each call
         PublicConfig? config = null;
         async Task<PublicConfig> ConfigAsync(CancellationToken ct) => config ??= await PublicConfig.ReadAsync(api, ct);
 
-        _session = new Session(new HttpClient { Timeout = TimeSpan.FromSeconds(30) }, ConfigAsync, new ProtectedToken(), TimeProvider.System);
-        Today = new TodayModel(new LifeOsClient(api, _session.TokenAsync, ConfigAsync, TimeProvider.System), TimeProvider.System);
+        _session = new Session(new HttpClient { Timeout = Timeout.InfiniteTimeSpan }, ConfigAsync, new ProtectedToken(), TimeProvider.System);
+        LifeOsClient lifeOs = new(api, _session.TokenAsync, ConfigAsync, TimeProvider.System);
+        Today = new TodayModel(lifeOs, TimeProvider.System);
+        Capture = new CaptureModel(lifeOs, new WindowsRecorder(Dispatcher.CurrentDispatcher), TimeProvider.System, why => Today.SetSignedIn(false, why));
     }
 
     public TodayModel Today { get; }
+
+    public CaptureModel Capture { get; }
 
     public async void Start()
     {
@@ -96,6 +100,7 @@ internal sealed class Account : IAccount
     private async void OnSecond(object? sender, EventArgs e)
     {
         Today.Tick();
+        Capture.Tick();
         if (Environment.TickCount64 - _looked < Look.TotalMilliseconds || Away())
         {
             return;

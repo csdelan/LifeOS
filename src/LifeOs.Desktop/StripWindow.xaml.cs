@@ -1,25 +1,30 @@
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Media;
 using LifeOs.Desktop.Docking;
 using LifeOs.Desktop.Live;
 
 namespace LifeOs.Desktop;
 
-/// <summary>The docked strip: the running timer or the focus at a glance, and the panel with today's tasks.</summary>
+/// <summary>The docked strip: the running timer or the focus at a glance, a Spark box, and the panel with today's tasks.</summary>
 public partial class StripWindow : Window
 {
     private readonly string _settingsPath;
     private readonly AppBar _bar;
     private readonly PanelWindow _panel;
 
-    internal StripWindow(string settingsPath, StripSettings settings, TodayModel today, IAccount account)
+    internal StripWindow(string settingsPath, StripSettings settings, TodayModel today, CaptureModel capture, IAccount account)
     {
         InitializeComponent();
         _settingsPath = settingsPath;
         Settings = settings;
         Today = today;
+        Capture = capture;
         Account = account;
         DataContext = today;
+        RailSpark.DataContext = BarSpark.DataContext = capture;
+        today.PropertyChanged += (_, _) => ShowSpark();
+        ShowSpark();
         App.UseTheme(settings.Theme);
 
         _panel = new PanelWindow(this);
@@ -32,6 +37,8 @@ public partial class StripWindow : Window
     internal StripSettings Settings { get; private set; }
 
     internal TodayModel Today { get; }
+
+    internal CaptureModel Capture { get; }
 
     internal IAccount Account { get; }
 
@@ -82,6 +89,59 @@ public partial class StripWindow : Window
     private async void OnPauseOrResume(object sender, RoutedEventArgs e) => await Today.PauseOrResumeAsync();
 
     private async void OnStop(object sender, RoutedEventArgs e) => await Today.StopAsync();
+
+    private void OnSpark(object sender, RoutedEventArgs e) => OpenSpark();
+
+    /// <summary>Records, with the panel open to show the words, or stops.</summary>
+    private async void OnMic(object sender, RoutedEventArgs e)
+    {
+        bool recording = Capture.Recording;
+        OpenSpark();
+        if (recording)
+        {
+            await _panel.StopAsync();
+        }
+        else
+        {
+            await Capture.RecordAsync(); // nothing while one waits to be checked: the panel shows it
+        }
+    }
+
+    private void OpenSpark()
+    {
+        if (!_panel.IsVisible)
+        {
+            OpenPanel();
+        }
+
+        _panel.Activate();
+        _panel.FocusSpark();
+    }
+
+    /// <summary>The top bar's box: Enter captures without opening anything, Esc lets the draft go.</summary>
+    private async void OnBarKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape)
+        {
+            e.Handled = true;
+            Capture.Discard();
+        }
+        else if (e.Key == Key.Enter)
+        {
+            e.Handled = true;
+            if (Capture.Recording)
+            {
+                OpenSpark();
+                await _panel.StopAsync();
+            }
+            else if (Capture.HasWords && !await Capture.SaveAsync())
+            {
+                OpenSpark(); // where the reason shows
+            }
+        }
+    }
+
+    private void ShowSpark() => RailSpark.Visibility = BarSpark.Visibility = Today.SignedIn ? Visibility.Visible : Visibility.Collapsed;
 
     private void OnToggle(object sender, RoutedEventArgs e) => TogglePanel();
 

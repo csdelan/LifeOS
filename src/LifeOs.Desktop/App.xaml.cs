@@ -37,7 +37,7 @@ public partial class App : Application
 
         StripSettings settings = StripSettings.Load(StripSettings.DefaultPath);
         Account account = new(settings.ServerAddress);
-        _strip = new StripWindow(StripSettings.DefaultPath, settings, account.Today, account);
+        _strip = new StripWindow(StripSettings.DefaultPath, settings, account.Today, account.Capture, account);
         _strip.Show();
         account.Start();
     }

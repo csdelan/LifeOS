@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { inboxItemTitle } from "@/lib/capture";
 import { mockReads } from "@/lib/mock/api";
 import { MOCK_AGENT_VIA } from "@/lib/mock/seed";
-import { captureNote, getState, removeInbox, resetStore } from "@/lib/mock/store";
+import { captureSpark, getState, removeInbox, resetStore } from "@/lib/mock/store";
 import { InboxPage } from "@/pages/inbox-page";
 
 const search = vi.hoisted(() => ({ current: {} as Record<string, unknown> }));
@@ -33,7 +33,7 @@ function renderInbox(view?: "resolved") {
 /** Resolves `count` fresh captures, so Resolved holds more than one page. */
 function resolveMany(count: number) {
   for (let i = 0; i < count; i++) {
-    captureNote(`note ${i}`);
+    captureSpark(`note ${i}`);
     removeInbox(getState().inbox[0].itemId);
   }
 }

@@ -285,7 +285,7 @@ public sealed class InboxItem
     /// the capture it was made from for an Idea or Problem. Null when there's none.
     /// </summary>
     public ArtifactRecord? Attachment { get; set; }
-    /// <summary>A voice note with no transcript: its audio is kept for later processing (CAP-2).</summary>
+    /// <summary>A voice capture with no transcript: its audio is kept for later processing (CAP-2).</summary>
     public bool NeedsTranscription { get; set; }
 
     /// <summary>The agent that put it in the Inbox through <c>/mcp</c>; null when Chris did.</summary>

@@ -6,7 +6,7 @@ using LifeOs.Domain;
 namespace LifeOs.Application.Subjects;
 
 /// <summary>
-/// Request to Claude (agent-access plan §6.2, AGENT-3): turns Chris's own dictation or typed note
+/// Request to Claude (agent-access plan §6.2, AGENT-3): turns Chris's own dictation or typed Spark
 /// into a Task assigned to an AI-agent Person, so it's a job like any Task he assigns. The Task is
 /// titled by the capture's first line, holds its whole text as its description and records the
 /// capture as its origin, and the capture leaves the Inbox as promoted. A capture an agent wrote,
@@ -25,7 +25,7 @@ public sealed class JobRequestService(
         if (capture.Kind is not (EventKinds.Note or EventKinds.Voice)
             || (capture.Kind == EventKinds.Note && capture.HasFile))
         {
-            throw new ArgumentException("Request to Claude takes a dictation or a typed note.");
+            throw new ArgumentException("Request to Claude takes a dictation or a typed Spark.");
         }
 
         if (capture.SourceId is not (KernelSources.Api or KernelSources.Cli))

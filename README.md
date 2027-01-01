@@ -86,7 +86,7 @@ src/
   LifeOs.Infrastructure   Npgsql + Dapper data access and the migration runner
   LifeOs.Cli              The `bsk` executable (System.CommandLine)
   LifeOs.Api              ASP.NET Core door into Application: /api, /mcp, and the SPA in prod
-  LifeOs.Desktop          The desktop strip (WPF): today's Tasks and the timer
+  LifeOs.Desktop          The desktop strip (WPF): today's Tasks, the timer and the Spark box
   LifeOs.Pilot            The WinForms app; writes by running an installed `bsk`
 web/                      React + Vite SPA (mock mode with no API configured)
 tests/

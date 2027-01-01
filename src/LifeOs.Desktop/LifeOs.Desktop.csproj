@@ -1,14 +1,15 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    The desktop strip: a slim bar docked to a screen edge, with today's tasks and their timer. It
+    The desktop strip: a slim bar docked to a screen edge, with today's tasks, their timer and the Spark box. It
     talks to the LifeOS API like the web app, never to Postgres, so it takes no reference to the
     kernel; Live/ holds what needs no window, and the tests run it against the real API.
     Windows-only (WPF); EnableWindowsTargeting lets it compile on Linux too.
   -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <!-- The Windows version names the WinRT projections WindowsRecorder uses; 19041 is Windows 10 2004. -->
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <UseWPF>true</UseWPF>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <ApplicationManifest>app.manifest</ApplicationManifest>

@@ -16,7 +16,7 @@ export function inboxItemTitle(item: InboxItem): string {
   const text = item.eventContent?.trim();
   if (text) return deriveTitle(text);
   if (item.attachment?.filename) return item.attachment.filename;
-  if (item.eventKind === "voice") return "Voice note";
+  if (item.eventKind === "voice") return "Voice capture";
   return "Untitled capture";
 }
 

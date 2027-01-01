@@ -50,6 +50,7 @@ jobs:
       - name: Print the pictures
         if: always()
         run: |
+          Get-Content strip-check/report.txt -ErrorAction Continue
           Get-ChildItem strip-check/*.png | ForEach-Object {
             "PIC $($_.Name)"
             [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName)) -split '(.{4000})' | Where-Object { $_ } | ForEach-Object { "B64 $_" }

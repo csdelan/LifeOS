@@ -21,7 +21,7 @@ import {
   archiveSubject,
   byRef,
   captureDocument,
-  captureNote,
+  captureSpark,
   captureVoice,
   completeReviewDoc,
   openReviewDoc,
@@ -555,7 +555,7 @@ export function createMockWriteClient(onChange?: () => void): LifeOsWriteClient 
 
     async capture(text, type) {
       await wait();
-      captureNote(text, type);
+      captureSpark(text, type);
       bump();
     },
 

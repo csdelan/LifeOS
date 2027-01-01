@@ -8,6 +8,9 @@
   <Geometry x:Key="IconPause">M9,6 V18 M15,6 V18</Geometry>
   <Geometry x:Key="IconStop">M7,7 H17 V17 H7 Z</Geometry>
 
+  <Geometry x:Key="IconSpark">M12,3 L14,10 L21,12 L14,14 L12,21 L10,14 L3,12 L10,10 Z</Geometry>
+  <Geometry x:Key="IconMic">M12,3 A3,3 0 0 1 15,6 V11 A3,3 0 0 1 9,11 V6 A3,3 0 0 1 12,3 M6,11 A6,6 0 0 0 18,11 M12,17 V21</Geometry>
+
   <BooleanToVisibilityConverter x:Key="Show" />
 
   <Style x:Key="Icon" TargetType="Path">
@@ -26,6 +29,16 @@
     <Style.Triggers>
       <DataTrigger Binding="{Binding Running}" Value="True">
         <Setter Property="Data" Value="{StaticResource IconPause}" />
+      </DataTrigger>
+    </Style.Triggers>
+  </Style>
+
+  <!-- The microphone, or a stop square while it records. Its DataContext is the CaptureModel. -->
+  <Style x:Key="MicIcon" TargetType="Path" BasedOn="{StaticResource Icon}">
+    <Setter Property="Data" Value="{StaticResource IconMic}" />
+    <Style.Triggers>
+      <DataTrigger Binding="{Binding Recording}" Value="True">
+        <Setter Property="Data" Value="{StaticResource IconStop}" />
       </DataTrigger>
     </Style.Triggers>
   </Style>
@@ -98,6 +111,83 @@
         <Setter Property="FontWeight" Value="SemiBold" />
       </Trigger>
     </Style.Triggers>
+  </Style>
+
+  <Style x:Key="Mic" TargetType="ButtonBase" BasedOn="{StaticResource Square}">
+    <Setter Property="IsEnabled" Value="{Binding Ready}" />
+    <Setter Property="ToolTip" Value="Record a Spark" />
+    <Setter Property="AutomationProperties.Name" Value="Record a Spark" />
+    <Style.Triggers>
+      <DataTrigger Binding="{Binding Recording}" Value="True">
+        <Setter Property="Background" Value="{DynamicResource AttentionSoft}" />
+        <Setter Property="Foreground" Value="{DynamicResource Attention}" />
+        <Setter Property="ToolTip" Value="Stop recording" />
+        <Setter Property="AutomationProperties.Name" Value="Stop recording" />
+      </DataTrigger>
+    </Style.Triggers>
+  </Style>
+
+  <!-- A text box; its Tag is what it says while empty. -->
+  <Style x:Key="Field" TargetType="TextBox">
+    <Setter Property="Background" Value="{DynamicResource Card}" />
+    <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+    <Setter Property="CaretBrush" Value="{DynamicResource Ink}" />
+    <Setter Property="SelectionBrush" Value="{DynamicResource Accent}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Padding" Value="10,8" />
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="TextBox">
+          <Border x:Name="Edge" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="9">
+            <Grid Margin="{TemplateBinding Padding}">
+              <TextBlock x:Name="Empty" Text="{TemplateBinding Tag}" Foreground="{DynamicResource Muted}" Margin="2,0" Visibility="Collapsed"
+                         VerticalAlignment="{TemplateBinding VerticalContentAlignment}" TextTrimming="CharacterEllipsis" IsHitTestVisible="False" />
+              <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" Focusable="False" />
+            </Grid>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="Text" Value="">
+              <Setter TargetName="Empty" Property="Visibility" Value="Visible" />
+            </Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+              <Setter TargetName="Edge" Property="BorderBrush" Value="{DynamicResource Accent}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <Style x:Key="Check" TargetType="CheckBox">
+    <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="CheckBox">
+          <StackPanel Orientation="Horizontal" Background="Transparent" MinHeight="34">
+            <Border x:Name="Box" Width="18" Height="18" CornerRadius="5" BorderThickness="1" BorderBrush="{DynamicResource Muted}"
+                    Background="Transparent" VerticalAlignment="Center">
+              <Path x:Name="Tick" Data="M4,9 L7.5,12 L13,5" Stroke="{DynamicResource OnAccent}" StrokeThickness="2" Visibility="Collapsed" />
+            </Border>
+            <ContentPresenter Margin="8,0,0,0" VerticalAlignment="Center" />
+          </StackPanel>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="Box" Property="Background" Value="{DynamicResource Accent}" />
+              <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Accent}" />
+              <Setter TargetName="Tick" Property="Visibility" Value="Visible" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+              <Setter Property="Opacity" Value="0.6" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
   </Style>
 
   <Style x:Key="Caption" TargetType="TextBlock">

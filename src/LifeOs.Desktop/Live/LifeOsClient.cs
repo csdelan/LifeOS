@@ -43,6 +43,12 @@ internal interface ILifeOs
     /// <summary>Gives a repeating Task the repetition it's owed by today, as the web does as it opens Tasks.</summary>
     Task SettleAsync(CancellationToken cancellationToken);
 
+    /// <summary>A typed capture for the Inbox; the same <paramref name="request"/> again finishes the first.</summary>
+    Task CaptureAsync(string text, string kind, Guid request, CancellationToken cancellationToken);
+
+    /// <summary>A spoken one, with its recording only when that's to be kept.</summary>
+    Task CaptureVoiceAsync(string transcript, string kind, VoiceRecording? keep, CancellationToken cancellationToken);
+
     /// <summary>Today in Chris's home zone, which the PC may not be in.</summary>
     Task<DateOnly> TodayAsync(CancellationToken cancellationToken);
 }
@@ -74,6 +80,31 @@ internal sealed class LifeOsClient(HttpClient http, Func<bool, CancellationToken
     public Task SettleAsync(CancellationToken cancellationToken)
         => SendAsync<JsonElement>(HttpMethod.Post, "api/tasks/settle", null, cancellationToken);
 
+    public Task CaptureAsync(string text, string kind, Guid request, CancellationToken cancellationToken)
+        => WriteAsync("api/capture", () => JsonContent.Create(new { text, type = kind, requestId = request.ToString() }, options: Json), cancellationToken);
+
+    public Task CaptureVoiceAsync(string transcript, string kind, VoiceRecording? keep, CancellationToken cancellationToken)
+        => WriteAsync(
+            "api/capture/voice",
+            () =>
+            {
+                MultipartFormDataContent form = new() { { new StringContent(kind), "type" }, { new StringContent(keep is null ? "false" : "true"), "keepAudio" } };
+                if (transcript.Length > 0)
+                {
+                    form.Add(new StringContent(transcript), "transcript");
+                }
+
+                if (keep is not null)
+                {
+                    ByteArrayContent audio = new(keep.Bytes);
+                    audio.Headers.ContentType = new MediaTypeHeaderValue(keep.ContentType);
+                    form.Add(audio, "audio", keep.Filename);
+                }
+
+                return form;
+            },
+            cancellationToken);
+
     public async Task<DateOnly> TodayAsync(CancellationToken cancellationToken)
     {
         string zone = (await config(cancellationToken)).HomeTimeZone;
@@ -81,6 +112,26 @@ internal sealed class LifeOsClient(HttpClient http, Func<bool, CancellationToken
     }
 
     private async Task<T> SendAsync<T>(HttpMethod method, string path, object? body, CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response = await AnswerAsync(
+            method, path, () => body is null ? null : JsonContent.Create(body, options: Json), cancellationToken);
+        try
+        {
+            return await response.Content.ReadFromJsonAsync<T>(Json, cancellationToken)
+                ?? throw new LifeOsException("LifeOS sent an empty answer.");
+        }
+        catch (JsonException ex)
+        {
+            throw new LifeOsException("LifeOS sent an answer this app can't read. It may need an update.", ex);
+        }
+    }
+
+    /// <summary>A write whose answer says nothing more than that it landed.</summary>
+    private async Task WriteAsync(string path, Func<HttpContent?> body, CancellationToken cancellationToken)
+        => (await AnswerAsync(HttpMethod.Post, path, body, cancellationToken)).Dispose();
+
+    /// <summary>The API's answer, or its refusal thrown. <paramref name="body"/> is made for each try: sending one uses it up.</summary>
+    private async Task<HttpResponseMessage> AnswerAsync(HttpMethod method, string path, Func<HttpContent?> body, CancellationToken cancellationToken)
     {
         // A token the API turns down is renewed once; the write it came with was never run.
         HttpResponseMessage response = await OnceAsync(renew: false);
@@ -90,33 +141,21 @@ internal sealed class LifeOsClient(HttpClient http, Func<bool, CancellationToken
             response = await OnceAsync(renew: true);
         }
 
+        if (response.IsSuccessStatusCode)
+        {
+            return response;
+        }
+
         using (response)
         {
-            if (!response.IsSuccessStatusCode)
-            {
-                throw await RefusalAsync(response, cancellationToken);
-            }
-
-            try
-            {
-                return await response.Content.ReadFromJsonAsync<T>(Json, cancellationToken)
-                    ?? throw new LifeOsException("LifeOS sent an empty answer.");
-            }
-            catch (JsonException ex)
-            {
-                throw new LifeOsException("LifeOS sent an answer this app can't read. It may need an update.", ex);
-            }
+            throw await RefusalAsync(response, cancellationToken);
         }
 
         async Task<HttpResponseMessage> OnceAsync(bool renew)
         {
             using HttpRequestMessage request = new(method, path);
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await token(renew, cancellationToken));
-            if (body is not null)
-            {
-                request.Content = JsonContent.Create(body, options: Json);
-            }
-
+            request.Content = body();
             return await Web.SendAsync(http, request, cancellationToken);
         }
     }
@@ -150,12 +189,17 @@ internal sealed class LifeOsClient(HttpClient http, Func<bool, CancellationToken
 
 internal static class Web
 {
-    /// <summary>Sends, and says a network failure in words.</summary>
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan UploadPatience = TimeSpan.FromMinutes(5);
+
+    /// <summary>Sends, and says a network failure in words. A recording gets longer to upload.</summary>
     public static async Task<HttpResponseMessage> SendAsync(HttpClient http, HttpRequestMessage request, CancellationToken cancellationToken)
     {
+        using CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        limit.CancelAfter(request.Content is MultipartContent ? UploadPatience : Patience);
         try
         {
-            return await http.SendAsync(request, cancellationToken);
+            return await http.SendAsync(request, limit.Token);
         }
         catch (HttpRequestException ex)
         {

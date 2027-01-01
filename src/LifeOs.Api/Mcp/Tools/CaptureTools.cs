@@ -18,12 +18,12 @@ public sealed class CaptureTools(McpWriteAccess access, AgentWrites writes, McpR
     [McpServerTool(Name = "capture", Title = "Capture to the Inbox", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
     [Description("""
         Adds a capture to Chris's LifeOS Inbox, for him to triage like anything he captures himself.
-        A note stays a capture. An idea or a problem becomes an Idea or Problem item now, titled by
+        A Spark, Chris's word for a quick thought, stays a capture. An idea or a problem becomes an Idea or Problem item now, titled by
         the text's first line, and that item waits in the Inbox. It changes nothing already there.
         """)]
     public async Task<CallToolResult> Capture(
         [Description("What to capture, at most 20,000 characters. Its first line titles an idea or problem.")] string text,
-        [Description("note (the default), idea or problem.")] string? kind = null,
+        [Description("spark (the default), idea or problem. A Spark used to be called a note, which still works.")] string? kind = null,
         [Description("The id or URN of an item this capture is about. Optional.")] string? concerning = null,
         [Description(RequestIdHelp)] string? request_id = null,
         CancellationToken cancellationToken = default)
@@ -35,7 +35,7 @@ public sealed class CaptureTools(McpWriteAccess access, AgentWrites writes, McpR
             ? "Already captured with this request_id; nothing new was written."
             : result.Item is { } item
                 ? $"Made the {item.Type} '{item.Title}' and put it in Chris's Inbox."
-                : "Captured a note to Chris's Inbox.";
+                : "Captured a Spark to Chris's Inbox.";
         return McpResults.Ok(stamp, summary, new
         {
             result.CaptureId,
@@ -66,7 +66,7 @@ public sealed class CaptureTools(McpWriteAccess access, AgentWrites writes, McpR
 
     [McpServerTool(Name = "dismiss", Title = "Dismiss a capture", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("""
-        Clears one raw capture (a note or a voice note, item_kind event in inbox) from Chris's Inbox
+        Clears one raw capture (a Spark or a voice capture, item_kind event in inbox) from Chris's Inbox
         once you've dealt with it, for example filed it in his notes. The capture itself stays in
         LifeOS, and flagging it again brings it back. Ideas, Problems and other items aren't yours
         to dismiss: Chris triages them. A capture already out of the Inbox is left as it is.

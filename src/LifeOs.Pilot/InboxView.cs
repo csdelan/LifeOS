@@ -24,7 +24,7 @@ internal sealed class InboxView : UserControl, IPilotView
     private readonly DataGridView _grid = new();
     private readonly RichTextBox _content = new();
     private readonly Label _status = new();
-    private readonly Button _newButton = new() { Text = "New note…", AutoSize = true };
+    private readonly Button _newButton = new() { Text = "New Spark…", AutoSize = true };
     private readonly Button _refreshButton = new() { Text = "Refresh", AutoSize = true };
     private readonly Button _promoteButton = new() { Text = "Promote…", AutoSize = true, Enabled = false };
     private readonly Button _relateButton = new() { Text = "Relate to…", AutoSize = true, Enabled = false };
@@ -269,7 +269,7 @@ internal sealed class InboxView : UserControl, IPilotView
             return;
         }
 
-        var text = InputDialog.Show(this, "New note", "Capture a note:");
+        var text = InputDialog.Show(this, "New Spark", "Capture a Spark:");
         if (text is null)
         {
             return;

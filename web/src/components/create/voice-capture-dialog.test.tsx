@@ -127,7 +127,7 @@ describe("VoiceCaptureDialog", () => {
         audioBlob: undefined,
         transcript: "A good day, and an early night.",
         keepAudio: false,
-        type: "Note",
+        type: "Spark",
         concerning: "review-1",
       }),
     );

@@ -20,7 +20,8 @@ export function inboxKindLabel(item: InboxItem): string {
   if (item.needsTranscription) return "voice · needs transcription";
   if (item.eventKind === "voice") return "voice";
   if (item.attachment) return "document";
-  return item.eventKind ?? "note";
+  // A Spark's event is still a `note` in the log.
+  return !item.eventKind || item.eventKind === "note" ? "Spark" : item.eventKind;
 }
 
 export function isResolved(item: InboxItem): item is ResolvedInboxItem {

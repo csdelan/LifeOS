@@ -36,7 +36,8 @@ internal static class SelfCheck
 
             MadeUp lifeOs = new();
             TodayModel today = new(lifeOs, TimeProvider.System);
-            StripWindow strip = new(settings, new StripSettings(), today, lifeOs);
+            CaptureModel capture = new(lifeOs, lifeOs, TimeProvider.System, _ => { });
+            StripWindow strip = new(settings, new StripSettings(), today, capture, lifeOs);
             strip.Show();
             strip.TogglePanel();
             await Task.Delay(500);
@@ -51,7 +52,8 @@ internal static class SelfCheck
             other.Show();
             other.WindowState = WindowState.Maximized;
 
-            // Left draws a timer just started and its question, Top one running, Right one paused.
+            // Left draws a timer just started and its question with a recording running, Top one running
+            // beside a typed Spark, Right one paused and a recording to check.
             await today.TimeAsync(MadeUp.Run, "start");
             Check("A started timer shows", today.Running && today.HasQuestion);
 
@@ -72,14 +74,44 @@ internal static class SelfCheck
                 Check($"{edge}: a maximized window stops at the strip", !new PixelRect(o.Left + 16, o.Top + 16, o.Right - 16, o.Bottom - 16).Overlaps(at));
 
                 strip.TogglePanel();
+                if (edge == DockEdge.Top)
+                {
+                    capture.Text = "A bench under the kitchen window";
+                }
+                else
+                {
+                    await capture.RecordAsync();
+                    if (edge == DockEdge.Right)
+                    {
+                        await capture.StopAsync();
+                    }
+                }
+
                 await Task.Delay(500);
                 Check($"{edge}: the panel opens beside the strip", strip.Panel.IsVisible && !RectOf(strip.Panel).Overlaps(at));
                 Check($"{edge}: opening it moves nothing", RectOf(other) == o && strip.CurrentScreen.WorkArea == screen.WorkArea);
                 Picture(strip, Path.Combine(folder, $"{edge}-strip.png"));
                 Picture(strip.Panel, Path.Combine(folder, $"{edge}-panel.png"));
+                Check($"{edge}: the Spark box holds its words", (edge == DockEdge.Top ? strip.BarBox : strip.Panel.SparkBox).Text == capture.Text && capture.HasWords);
+                capture.Discard();
                 strip.Panel.Hide();
                 await (edge == DockEdge.Left ? today.AnswerAsync(true) : today.PauseOrResumeAsync());
             }
+
+            // The runner has no microphone: starting one must say so in words, never crash.
+            WindowsRecorder microphone = new(strip.Dispatcher);
+            try
+            {
+                await microphone.StartAsync(_ => { }, off => report.Add($"      dictation: no words will come (setting off: {off})"));
+                await Task.Delay(1500);
+                report.Add($"      microphone: recorded {(await microphone.StopAsync())?.Bytes.Length} bytes");
+            }
+            catch (LifeOsException ex)
+            {
+                report.Add($"      microphone: {ex.Message} ({ex.InnerException?.GetType().Name} 0x{ex.InnerException?.HResult:X8} {ex.InnerException?.Message})");
+            }
+
+            microphone.Discard();
 
             Check("The choice is remembered", StripSettings.Load(settings) == strip.Settings);
             strip.Undock();
@@ -96,7 +128,7 @@ internal static class SelfCheck
     }
 
     /// <summary>A LifeOS with a few tasks and one timer, in memory.</summary>
-    private sealed class MadeUp : ILifeOs, IAccount
+    private sealed class MadeUp : ILifeOs, IAccount, IRecorder
     {
         public static readonly Guid Run = Guid.NewGuid();
 
@@ -127,6 +159,26 @@ internal static class SelfCheck
         {
             _status = status;
             return Task.CompletedTask;
+        }
+
+        public Task CaptureAsync(string text, string kind, Guid request, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task CaptureVoiceAsync(string transcript, string kind, VoiceRecording? keep, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task StartAsync(Action<string> heard, Action<bool> deaf)
+        {
+            heard("remember to ask about the gate latch before the weekend");
+            return Task.CompletedTask;
+        }
+
+        public Task<VoiceRecording?> StopAsync() => Task.FromResult<VoiceRecording?>(new VoiceRecording([1], "audio/mp4", "voice.m4a"));
+
+        public void Play()
+        {
+        }
+
+        public void Discard()
+        {
         }
 
         public Task SettleAsync(CancellationToken cancellationToken) => Task.CompletedTask;

@@ -21,7 +21,7 @@ export function QuickCaptureDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const [kind, setKind] = useState<CaptureKind>("Note");
+  const [kind, setKind] = useState<CaptureKind>("Spark");
   const [text, setText] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const writes = useWrites();
@@ -35,7 +35,7 @@ export function QuickCaptureDialog({
 
   function reset() {
     setText("");
-    setKind("Note");
+    setKind("Spark");
     setFile(null);
     setError(null);
     request.current = null;
@@ -93,9 +93,9 @@ export function QuickCaptureDialog({
         rows={5}
         value={text}
         placeholder={
-          kind === "Note" ? "A note…" : kind === "Idea" ? "An idea…" : "A problem…"
+          kind === "Spark" ? "A Spark…" : kind === "Idea" ? "An idea…" : "A problem…"
         }
-        aria-label={kind === "Note" ? "Note" : kind === "Idea" ? "Idea" : "Problem"}
+        aria-label={kind === "Spark" ? "Spark" : kind === "Idea" ? "Idea" : "Problem"}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
