@@ -55,6 +55,7 @@ public partial class PanelWindow : Window
     internal void Open(Screen screen, DockEdge edge)
     {
         _closeOnSave = false;
+        TodayPart.ScrollToTop(); // where what came back is
         ShowChoices(screen);
         Place(screen, edge);
         Show();
@@ -269,6 +270,9 @@ public partial class PanelWindow : Window
             await _strip.Today.ParkAsync(day.Day);
         }
     }
+
+    /// <summary>Opened under the last task in sight, the days would be past the list's end.</summary>
+    private void OnChoicesShown(object sender, RoutedEventArgs e) => ((FrameworkElement)sender).BringIntoView();
 
     private void OnPickParkDay(object sender, RoutedEventArgs e) => _strip.Today.PickParkDay();
 

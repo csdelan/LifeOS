@@ -58,7 +58,7 @@
 
     <!-- Where to park the item above it until. -->
     <DataTemplate DataType="{x:Type live:ParkChoices}">
-      <StackPanel Margin="0,4,0,8">
+      <StackPanel Margin="0,4,0,8" Loaded="OnChoicesShown">
         <TextBlock Text="Park until" Style="{StaticResource Caption}" Margin="0,0,0,4" />
         <StackPanel Visibility="{Binding Listing, Converter={StaticResource Show}}">
           <ItemsControl ItemsSource="{Binding Days}" Focusable="False">
@@ -98,6 +98,7 @@
     </StackPanel>
 
     <!-- PanelWindow.Arrange puts these one above the other beside a rail, or side by side under the top bar. -->
+    <!-- A title of up to two lines has a whole LineHeight: rounding otherwise leaves the second no room, and it isn't drawn. -->
     <Grid x:Name="Sections">
       <!-- The Spark box. PanelWindow gives it the CaptureModel. -->
       <StackPanel x:Name="SparkPart">
@@ -175,7 +176,7 @@
                          VerticalAlignment="Center" />
             </DockPanel>
             <TextBlock Text="{Binding TimerTitle}" ToolTip="{Binding TimerTitle}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
-                       MaxHeight="40" FontWeight="SemiBold" Margin="0,4,0,2" />
+                       LineHeight="19" MaxHeight="40" FontWeight="SemiBold" Margin="0,4,0,2" />
             <TextBlock Text="{Binding Recorded}" Style="{StaticResource Caption}" Margin="0,0,0,10" />
             <WrapPanel IsEnabled="{Binding Ready}">
               <Button Content="{Binding PauseOrResume}" Style="{StaticResource Primary}" Click="OnPauseOrResume" Margin="0,0,6,0" />
@@ -212,7 +213,7 @@
                       </Label>
                       <StackPanel>
                         <TextBlock Text="{Binding Title}" ToolTip="{Binding Title}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
-                                   MaxHeight="40" FontWeight="SemiBold" />
+                                   LineHeight="19" MaxHeight="40" FontWeight="SemiBold" />
                         <TextBlock Text="{Binding When}" FontSize="12" Foreground="{DynamicResource Attention}" TextWrapping="Wrap" />
                       </StackPanel>
                     </DockPanel>
@@ -247,7 +248,7 @@
                     </Button>
                     <TextBlock DockPanel.Dock="Right" Text="{Binding Clock}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="8,0,0,0" />
                     <StackPanel VerticalAlignment="Center">
-                      <TextBlock Text="{Binding Title}" ToolTip="{Binding Title}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="40" />
+                      <TextBlock Text="{Binding Title}" ToolTip="{Binding Title}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" LineHeight="19" MaxHeight="40" />
                       <TextBlock FontSize="12" TextWrapping="Wrap">
                         <TextBlock.Style>
                           <Style TargetType="TextBlock">
@@ -278,7 +279,7 @@
                       <Path Style="{StaticResource Icon}" Data="{StaticResource IconCheck}" />
                     </Label>
                     <TextBlock Text="{Binding Title}" ToolTip="{Binding Title}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
-                               MaxHeight="40" VerticalAlignment="Center" />
+                               LineHeight="19" MaxHeight="40" VerticalAlignment="Center" />
                   </DockPanel>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
