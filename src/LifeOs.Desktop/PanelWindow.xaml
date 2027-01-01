@@ -110,7 +110,7 @@
         </WrapPanel>
         <TextBox x:Name="SparkBox" Style="{StaticResource Field}" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}"
                  Tag="{Binding Hint}" IsReadOnly="{Binding Locked}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="62" MaxHeight="130"
-                 VerticalScrollBarVisibility="Auto" SpellCheck.IsEnabled="True" PreviewKeyDown="OnSparkKey"
+                 VerticalScrollBarVisibility="Auto" SpellCheck.IsEnabled="True" PreviewKeyDown="OnSparkKey" TextChanged="OnWords"
                  AutomationProperties.Name="{Binding Kind}" />
         <StackPanel Visibility="{Binding IsDidIt, Converter={StaticResource Show}}" IsEnabled="{Binding Ready}">
           <WrapPanel x:Name="DoneDays" Margin="-11,6,0,0">
@@ -122,8 +122,6 @@
         </StackPanel>
         <TextBlock Text="{Binding AudioNote}" Style="{StaticResource Caption}" Margin="0,6,0,0"
                    Visibility="{Binding HasAudioNote, Converter={StaticResource Show}}" />
-        <Button Content="Open Windows speech settings" Style="{StaticResource Quiet}" Click="OnSpeechSettings" HorizontalAlignment="Left"
-                Margin="-14,0,0,0" Visibility="{Binding SpeechIsOff, Converter={StaticResource Show}}" />
         <TextBlock Text="{Binding Error}" Foreground="{DynamicResource Attention}" TextWrapping="Wrap" Margin="0,6,0,0"
                    Visibility="{Binding HasError, Converter={StaticResource Show}}" AutomationProperties.LiveSetting="Assertive" />
         <DockPanel Margin="0,6,0,0" Visibility="{Binding Reviewing, Converter={StaticResource Show}}">

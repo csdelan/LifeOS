@@ -135,7 +135,7 @@ internal static class SelfCheck
             WindowsRecorder microphone = new(strip.Dispatcher);
             try
             {
-                await microphone.StartAsync(_ => { }, off => report.Add($"      dictation: no words will come (setting off: {off})"));
+                await microphone.StartAsync(_ => { }, () => report.Add("      microphone: no live words will come"));
                 await Task.Delay(1500);
                 report.Add($"      microphone: recorded {(await microphone.StopAsync())?.Bytes.Length} bytes");
             }
@@ -150,7 +150,50 @@ internal static class SelfCheck
             string speech = Path.GetFullPath(Path.Combine(folder, "speech.wav"));
             if (File.Exists(speech))
             {
-                // First into the recorder's own format, which is what it's given in earnest.
+                List<double> shown = [];
+                string live = "";
+
+                // Said at the speed of speech: the words must show before it's over.
+                float[] said = LiveTranscript.FromPcm((await SpeechToText.ToWavAsync(speech, CancellationToken.None)).ToArray().AsSpan(44));
+                using (CancellationTokenSource over = new())
+                {
+                    Stopwatch since = new();
+                    Task following = SpeechToText.FollowAsync(
+                        transcript => _ = Task.Run(async () =>
+                        {
+                            since.Start();
+                            for (int at = 0; at < said.Length; at += 1600)
+                            {
+                                while (since.Elapsed.TotalSeconds < at / (double)LiveTranscript.Rate)
+                                {
+                                    await Task.Delay(20);
+                                }
+
+                                transcript.Add(said.AsSpan(at, Math.Min(1600, said.Length - at)));
+                            }
+                        }),
+                        now =>
+                        {
+                            lock (report)
+                            {
+                                live = now;
+                                shown.Add(since.Elapsed.TotalSeconds);
+                                report.Add($"      live at {since.Elapsed.TotalSeconds:0.0} s: \"{now}\"");
+                            }
+                        },
+                        over.Token);
+                    await Task.Delay(TimeSpan.FromSeconds(said.Length / (double)LiveTranscript.Rate + 2));
+                    over.Cancel();
+                    await Task.WhenAny(following);
+                    report.Add($"      following ended: {following.Status}, {following.Exception?.InnerException?.Message}");
+                }
+
+                lock (report)
+                {
+                    Check("Words show while they're said", shown.Count > 3 && shown[0] < 10 && live.Contains("garden gate", StringComparison.OrdinalIgnoreCase));
+                }
+
+                // Then whole, in the recorder's own format.
                 StorageFile spoken = await StorageFile.GetFileFromPathAsync(speech);
                 StorageFile kept = await (await spoken.GetParentAsync()).CreateFileAsync("speech.m4a", CreationCollisionOption.ReplaceExisting);
                 await (await new MediaTranscoder().PrepareFileTranscodeAsync(spoken, kept, WindowsRecorder.Format())).TranscodeAsync();
@@ -242,7 +285,7 @@ internal static class SelfCheck
             return Task.CompletedTask;
         }
 
-        public Task StartAsync(Action<string> heard, Action<bool> deaf)
+        public Task StartAsync(Action<string> heard, Action deaf)
         {
             heard("remember to ask about the gate latch before the weekend");
             return Task.CompletedTask;

@@ -21,6 +21,7 @@
   <ItemGroup>
     <PackageReference Include="Whisper.net" />
     <PackageReference Include="Whisper.net.Runtime" />
+    <PackageReference Include="NAudio.WinMM" />
   </ItemGroup>
 
   <ItemGroup>

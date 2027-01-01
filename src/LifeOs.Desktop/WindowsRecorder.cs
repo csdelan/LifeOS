@@ -3,28 +3,27 @@ using System.IO;
 using System.Windows.Media;
 using System.Windows.Threading;
 using LifeOs.Desktop.Live;
+using NAudio.Wave;
 using Windows.Media.Capture;
 using Windows.Media.MediaProperties;
-using Windows.Media.SpeechRecognition;
 using Windows.Storage;
 
 namespace LifeOs.Desktop;
 
 /// <summary>
-/// The microphone, recorded to an .m4a while Windows' dictation writes the words (CAP-2). The two
-/// listen side by side, and the recording never waits for the words: dictation needs the network and
-/// a Windows setting, and gives nothing on some PCs without saying why. Then the words come from the
-/// recording once it stops (<see cref="SpeechToText"/>).
+/// The microphone, recorded to an .m4a while a speech model on this computer writes the words as
+/// they're said (CAP-2). The recording never waits for those: once it stops, a better model writes
+/// down the whole of it (<see cref="SpeechToText"/>). Windows' own dictation isn't used: it heard
+/// nothing on Chris's PC, and it sends the audio to Microsoft.
 /// </summary>
 internal sealed class WindowsRecorder(Dispatcher ui) : IRecorder
 {
     private const int NoMicrophone = unchecked((int)0xC00DABE0);
-    private const int SpeechPrivacyOff = unchecked((int)0x80045509);
 
     private static readonly string Folder = Path.Combine(Path.GetTempPath(), "LifeOs.Strip");
 
     private MediaCapture? _microphone;
-    private Dictation? _dictation;
+    private Ears? _ears;
     private MediaPlayer? _player;
     private string? _file;
     private int _take;
@@ -37,7 +36,7 @@ internal sealed class WindowsRecorder(Dispatcher ui) : IRecorder
         return profile;
     }
 
-    public async Task StartAsync(Action<string> heard, Action<bool> deaf)
+    public async Task StartAsync(Action<string> heard, Action deaf)
     {
         Discard();
         int take = _take;
@@ -74,9 +73,8 @@ internal sealed class WindowsRecorder(Dispatcher ui) : IRecorder
                 ex);
         }
 
-        Dictation dictation = new(ui, heard, deaf);
-        _dictation = dictation;
-        await dictation.StartAsync();
+        _ears = new Ears(ui, heard, deaf);
+        _ears.Start();
     }
 
     public async Task<VoiceRecording?> StopAsync()
@@ -86,16 +84,13 @@ internal sealed class WindowsRecorder(Dispatcher ui) : IRecorder
             return null;
         }
 
-        if (_dictation is { } dictation)
-        {
-            _dictation = null;
-            await dictation.FinishAsync();
-        }
-
-        _microphone = null;
+        Ears? ears = _ears;
+        (_microphone, _ears) = (null, null);
+        await Task.Delay(250); // stopping at once cuts off the last word
         try
         {
             await microphone.StopRecordAsync();
+            await (ears?.StopAsync() ?? Task.CompletedTask);
             byte[] bytes = await File.ReadAllBytesAsync(file);
             return bytes.Length == 0 ? null : new VoiceRecording(bytes, "audio/mp4", "voice.m4a");
         }
@@ -105,6 +100,7 @@ internal sealed class WindowsRecorder(Dispatcher ui) : IRecorder
         }
         finally
         {
+            _ = ears?.StopAsync();
             microphone.Dispose();
         }
     }
@@ -127,8 +123,8 @@ internal sealed class WindowsRecorder(Dispatcher ui) : IRecorder
     public void Discard()
     {
         _take++;
-        _dictation?.Cancel();
-        _dictation = null;
+        _ = _ears?.StopAsync();
+        _ears = null;
         _player?.Close();
         _player = null;
         MediaCapture? microphone = _microphone;
@@ -168,144 +164,66 @@ internal sealed class WindowsRecorder(Dispatcher ui) : IRecorder
         }
     }
 
-    /// <summary>Windows' continuous dictation for one recording. Its events come on other threads.</summary>
-    private sealed class Dictation(Dispatcher ui, Action<string> heard, Action<bool> deaf)
+    /// <summary>
+    /// The live words of one recording. It listens through a second opening of the microphone, since
+    /// Windows gives the recording's own sound only once it's finished.
+    /// </summary>
+    private sealed class Ears(Dispatcher ui, Action<string> heard, Action deaf)
     {
-        private SpeechRecognizer? _ears;
-        private string _words = "";
-        private long _started;
-        private bool _finishing;
-        private bool _over;
+        private readonly CancellationTokenSource _stop = new();
+        private WaveInEvent? _microphone;
+        private Task _listening = Task.CompletedTask;
 
-        public async Task StartAsync()
+        public void Start() => _listening = ListenAsync();
+
+        private async Task ListenAsync()
         {
             try
             {
-                SpeechRecognizer ears = new();
-                _ears = ears;
-                ears.Constraints.Add(new SpeechRecognitionTopicConstraint(SpeechRecognitionScenario.Dictation, "dictation"));
-                SpeechRecognitionCompilationResult compiled = await ears.CompileConstraintsAsync();
-                if (compiled.Status != SpeechRecognitionResultStatus.Success)
-                {
-                    GiveUp(settingOff: false);
-                    return;
-                }
-
-                ears.HypothesisGenerated += (_, e) => Say(e.Hypothesis.Text, final: false);
-                ears.ContinuousRecognitionSession.ResultGenerated += (_, e) => Say(e.Result.Text, final: true);
-                ears.ContinuousRecognitionSession.Completed += (_, e) => ui.BeginInvoke(() => OnCompleted(e.Status));
-                if (!_over)
-                {
-                    await ListenAsync(ears);
-                }
+                await SpeechToText.FollowAsync(Open, words => ui.BeginInvoke(() => heard(words)), _stop.Token);
+            }
+            catch (OperationCanceledException) when (_stop.IsCancellationRequested)
+            {
+                // The recording stopped.
             }
             catch (Exception ex)
             {
                 // Any failure here only costs the live words; the recording goes on.
-                GiveUp(ex.HResult == SpeechPrivacyOff);
+                Trace.TraceWarning(ex.ToString());
+                deaf();
             }
-        }
-
-        /// <summary>Waits for the last words, but not for long.</summary>
-        public async Task FinishAsync()
-        {
-            if (_ears is not { } ears || _over)
+            finally
             {
-                return;
-            }
-
-            _finishing = true;
-            try
-            {
-                await Task.Delay(250); // stopping at once cuts off the last word
-                if (ears.State != SpeechRecognizerState.Idle)
+                if (_microphone is { } microphone)
                 {
-                    await ears.ContinuousRecognitionSession.StopAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(4));
+                    // It closes on its own thread, which must be done with it before it's let go.
+                    TaskCompletionSource closed = new();
+                    microphone.RecordingStopped += (_, _) => closed.TrySetResult();
+                    microphone.StopRecording();
+                    await Task.WhenAny(closed.Task, Task.Delay(1000));
+                    microphone.Dispose();
                 }
-
-                await ui.InvokeAsync(() => { }, DispatcherPriority.Background);
-            }
-            catch (Exception)
-            {
-                // What was heard so far stands.
-            }
-
-            Close();
-        }
-
-        public void Cancel() => Close();
-
-        private async Task ListenAsync(SpeechRecognizer ears)
-        {
-            _started = Stopwatch.GetTimestamp();
-            ears.ContinuousRecognitionSession.AutoStopSilenceTimeout = TimeSpan.FromMinutes(5);
-            await ears.ContinuousRecognitionSession.StartAsync();
-        }
-
-        /// <summary>Windows ends a session after a silence, or when it likes: listen again while the recording runs.</summary>
-        private async void OnCompleted(SpeechRecognitionResultStatus status)
-        {
-            if (_over || _finishing || _ears is not { } ears)
-            {
-                return;
-            }
-
-            bool again = status is SpeechRecognitionResultStatus.Success or SpeechRecognitionResultStatus.TimeoutExceeded
-                or SpeechRecognitionResultStatus.PauseLimitExceeded or SpeechRecognitionResultStatus.UserCanceled;
-            if (!again || Stopwatch.GetElapsedTime(_started) < TimeSpan.FromSeconds(2))
-            {
-                GiveUp(settingOff: false);
-                return;
-            }
-
-            try
-            {
-                await ListenAsync(ears);
-            }
-            catch (Exception ex)
-            {
-                GiveUp(ex.HResult == SpeechPrivacyOff);
             }
         }
 
-        private void Say(string text, bool final) => ui.BeginInvoke(() =>
+        private void Open(LiveTranscript live)
         {
-            if (_over || string.IsNullOrWhiteSpace(text))
+            WaveInEvent microphone = new()
             {
-                return;
-            }
-
-            string all = _words.Length == 0 ? text.Trim() : $"{_words} {text.Trim()}";
-            if (final)
-            {
-                _words = all;
-            }
-
-            heard(all);
-        });
-
-        private void GiveUp(bool settingOff)
-        {
-            if (!_over)
-            {
-                Close();
-                deaf(settingOff);
-            }
+                DeviceNumber = -1, // the one Windows uses by default
+                WaveFormat = new WaveFormat(LiveTranscript.Rate, 16, 1),
+                BufferMilliseconds = 100,
+            };
+            microphone.DataAvailable += (_, e) => live.Add(LiveTranscript.FromPcm(e.Buffer.AsSpan(0, e.BytesRecorded)));
+            microphone.StartRecording();
+            _microphone = microphone;
         }
 
-        private void Close()
+        /// <summary>Stops, and waits until the processor is free for the whole recording.</summary>
+        public Task StopAsync()
         {
-            _over = true;
-            SpeechRecognizer? ears = _ears;
-            _ears = null;
-            try
-            {
-                ears?.Dispose();
-            }
-            catch (Exception)
-            {
-                // It was already failing.
-            }
+            _stop.Cancel();
+            return _listening;
         }
     }
 }

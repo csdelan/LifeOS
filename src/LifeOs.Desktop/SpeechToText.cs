@@ -14,27 +14,51 @@ using Windows.Storage.Streams;
 namespace LifeOs.Desktop;
 
 /// <summary>
-/// Writes down a finished recording on this computer, with the Whisper speech model: no account, no
-/// Windows setting, and the audio goes nowhere. The model is downloaded once, the first time.
+/// Speech to words on this computer, with the Whisper speech models: no account, no Windows setting,
+/// and the audio goes nowhere. A small model keeps up with someone talking, and a larger one, which
+/// makes fewer mistakes, writes down the whole recording once it stops. Each is downloaded once, the
+/// first time it's needed.
 /// </summary>
 internal static partial class SpeechToText
 {
-    // whisper.cpp's small English model, compressed. A changed file fails the hash below.
-    private const string Name = "ggml-small.en-q5_1.bin";
-    private const string Sha256 = "bfdff4894dcb76bbf647d56263ea2a96645423f1669176f4844a1bf8e478ad30";
-    private static readonly Uri Source = new($"https://huggingface.co/ggerganov/whisper.cpp/resolve/main/{Name}");
-    private static readonly string ModelFile = Path.Combine(Path.GetDirectoryName(StripSettings.DefaultPath)!, "models", Name);
+    private static readonly Model Quick = new("ggml-base.en-q5_1.bin", "4baf70dd0d7c4247ba2b81fafd9c01005ac77c2f9ef064e00dcf195d0e2fdd2f");
+    private static readonly Model Careful = new("ggml-small.en-q5_1.bin", "bfdff4894dcb76bbf647d56263ea2a96645423f1669176f4844a1bf8e478ad30");
 
-    /// <summary><paramref name="downloading"/> is told the percentage while the model downloads.</summary>
+    private static int Threads => Math.Clamp(Environment.ProcessorCount / 2, 2, 8);
+
+    /// <summary>Tells <paramref name="heard"/> the words of <paramref name="sound"/>'s recording as they're said, until it's cancelled.</summary>
+    /// <param name="sound">Is given the transcript to add its sound to.</param>
+    public static async Task FollowAsync(Action<LiveTranscript> sound, Action<string> heard, CancellationToken cancellationToken)
+    {
+        WhisperFactory? model = null;
+        LiveTranscript live = new((samples, stop) => ListenAsync(model!, samples, stop), heard);
+        sound(live);
+        await Quick.GetAsync(_ => { }, cancellationToken);
+        using WhisperFactory loaded = await Task.Run(Quick.Load, cancellationToken);
+        model = loaded;
+        await Task.Run(() => live.RunAsync(cancellationToken), cancellationToken);
+    }
+
+    private static async Task<IReadOnlyList<Heard>> ListenAsync(WhisperFactory model, ReadOnlyMemory<float> samples, CancellationToken cancellationToken)
+    {
+        // The model reads 30 seconds however short the sound is, unless it's told to read less: 50 a second, and some room.
+        int context = Math.Clamp(samples.Length * 50 / LiveTranscript.Rate + 64, 256, 1500);
+        await using WhisperProcessor ears = model.CreateBuilder().WithLanguage("en").WithThreads(Threads).WithAudioContextSize(context).Build();
+        List<Heard> pieces = [];
+        await foreach (SegmentData piece in ears.ProcessAsync(samples, cancellationToken))
+        {
+            pieces.Add(new Heard(Clean(piece.Text), piece.Start.TotalSeconds));
+        }
+
+        return pieces;
+    }
+
+    /// <summary>Writes down a finished recording. <paramref name="downloading"/> is told the percentage while the model downloads.</summary>
     public static async Task<string> WriteDownAsync(string audioFile, Action<int> downloading, CancellationToken cancellationToken)
     {
         try
         {
-            if (!File.Exists(ModelFile))
-            {
-                await DownloadAsync(downloading, cancellationToken);
-            }
-
+            await Careful.GetAsync(downloading, cancellationToken);
             using MemoryStream wav = await ToWavAsync(audioFile, cancellationToken);
             return await Task.Run(() => ListenAsync(wav, cancellationToken), cancellationToken);
         }
@@ -54,59 +78,8 @@ internal static partial class SpeechToText
         }
     }
 
-    private static async Task DownloadAsync(Action<int> downloading, CancellationToken cancellationToken)
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(ModelFile)!);
-        string part = ModelFile + ".part";
-        using (HttpClient http = new() { Timeout = Timeout.InfiniteTimeSpan })
-        using (HttpResponseMessage answer = await http.GetAsync(Source, HttpCompletionOption.ResponseHeadersRead, cancellationToken))
-        {
-            answer.EnsureSuccessStatusCode();
-            long size = answer.Content.Headers.ContentLength ?? 0;
-            using Stream from = await answer.Content.ReadAsStreamAsync(cancellationToken);
-            using FileStream to = File.Create(part);
-            byte[] buffer = new byte[1 << 17];
-            long done = 0;
-            int said = -1;
-            while (true)
-            {
-                // A connection that goes quiet is a failure to say, not a wait for ever.
-                using CancellationTokenSource quiet = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-                quiet.CancelAfter(TimeSpan.FromSeconds(30));
-                int read = await from.ReadAsync(buffer, quiet.Token);
-                if (read == 0)
-                {
-                    break;
-                }
-
-                await to.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
-                done += read;
-                int percent = size > 0 ? (int)(done * 100 / size) : 0;
-                if (percent != said)
-                {
-                    said = percent;
-                    downloading(percent);
-                }
-            }
-        }
-
-        string hash;
-        using (FileStream file = File.OpenRead(part))
-        {
-            hash = Convert.ToHexStringLower(await SHA256.HashDataAsync(file, cancellationToken));
-        }
-
-        if (hash != Sha256)
-        {
-            File.Delete(part);
-            throw new InvalidDataException($"the speech model isn't the one expected ({hash}).");
-        }
-
-        File.Move(part, ModelFile, overwrite: true);
-    }
-
     /// <summary>Any audio Windows plays, as the 16 kHz mono WAV the model takes.</summary>
-    private static async Task<MemoryStream> ToWavAsync(string audioFile, CancellationToken cancellationToken)
+    internal static async Task<MemoryStream> ToWavAsync(string audioFile, CancellationToken cancellationToken)
     {
         MediaEncodingProfile profile = MediaEncodingProfile.CreateWav(AudioEncodingQuality.Low);
         profile.Audio = AudioEncodingProperties.CreatePcm(16000, 1, 16);
@@ -130,10 +103,10 @@ internal static partial class SpeechToText
     private static async Task<string> ListenAsync(Stream wav, CancellationToken cancellationToken)
     {
         // Loaded for each recording: it holds a few hundred MB, which the strip shouldn't keep all day.
-        using WhisperFactory model = WhisperFactory.FromPath(ModelFile);
+        using WhisperFactory model = Careful.Load();
         await using WhisperProcessor ears = model.CreateBuilder()
             .WithLanguage("en")
-            .WithThreads(Math.Clamp(Environment.ProcessorCount / 2, 2, 8))
+            .WithThreads(Threads)
             .Build();
         StringBuilder words = new();
         await foreach (SegmentData piece in ears.ProcessAsync(wav, cancellationToken))
@@ -141,8 +114,10 @@ internal static partial class SpeechToText
             words.Append(piece.Text);
         }
 
-        return Spaces().Replace(NotWords().Replace(words.ToString(), " "), " ").Trim();
+        return Clean(words.ToString());
     }
+
+    private static string Clean(string words) => Spaces().Replace(NotWords().Replace(words, " "), " ").Trim();
 
     /// <summary>What it writes for a sound that isn't speech, such as [BLANK_AUDIO] or (wind).</summary>
     [GeneratedRegex(@"\[[^\]]*\]|\([^)]*\)")]
@@ -150,4 +125,81 @@ internal static partial class SpeechToText
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex Spaces();
+
+    private sealed class Model(string name, string sha256)
+    {
+        private readonly string _file = Path.Combine(Path.GetDirectoryName(StripSettings.DefaultPath)!, "models", name);
+        private readonly Uri _source = new($"https://huggingface.co/ggerganov/whisper.cpp/resolve/main/{name}");
+        private readonly SemaphoreSlim _one = new(1);
+
+        public WhisperFactory Load() => WhisperFactory.FromPath(_file);
+
+        /// <summary>Downloads it if it isn't here, one download at a time.</summary>
+        public async Task GetAsync(Action<int> downloading, CancellationToken cancellationToken)
+        {
+            await _one.WaitAsync(cancellationToken);
+            try
+            {
+                if (!File.Exists(_file))
+                {
+                    await DownloadAsync(downloading, cancellationToken);
+                }
+            }
+            finally
+            {
+                _one.Release();
+            }
+        }
+
+        private async Task DownloadAsync(Action<int> downloading, CancellationToken cancellationToken)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(_file)!);
+            string part = _file + ".part";
+            using (HttpClient http = new() { Timeout = Timeout.InfiniteTimeSpan })
+            using (HttpResponseMessage answer = await http.GetAsync(_source, HttpCompletionOption.ResponseHeadersRead, cancellationToken))
+            {
+                answer.EnsureSuccessStatusCode();
+                long size = answer.Content.Headers.ContentLength ?? 0;
+                using Stream from = await answer.Content.ReadAsStreamAsync(cancellationToken);
+                using FileStream to = File.Create(part);
+                byte[] buffer = new byte[1 << 17];
+                long done = 0;
+                int said = -1;
+                while (true)
+                {
+                    // A connection that goes quiet is a failure to say, not a wait for ever.
+                    using CancellationTokenSource quiet = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                    quiet.CancelAfter(TimeSpan.FromSeconds(30));
+                    int read = await from.ReadAsync(buffer, quiet.Token);
+                    if (read == 0)
+                    {
+                        break;
+                    }
+
+                    await to.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+                    done += read;
+                    int percent = size > 0 ? (int)(done * 100 / size) : 0;
+                    if (percent != said)
+                    {
+                        said = percent;
+                        downloading(percent);
+                    }
+                }
+            }
+
+            string hash;
+            using (FileStream file = File.OpenRead(part))
+            {
+                hash = Convert.ToHexStringLower(await SHA256.HashDataAsync(file, cancellationToken));
+            }
+
+            if (hash != sha256)
+            {
+                File.Delete(part);
+                throw new InvalidDataException($"the speech model isn't the one expected ({hash}).");
+            }
+
+            File.Move(part, _file, overwrite: true);
+        }
+    }
 }

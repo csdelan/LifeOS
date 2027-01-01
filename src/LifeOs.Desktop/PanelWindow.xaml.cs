@@ -202,8 +202,14 @@ public partial class PanelWindow : Window
         }
     }
 
-    private void OnSpeechSettings(object sender, RoutedEventArgs e)
-        => Process.Start(new ProcessStartInfo("ms-settings:privacy-speech") { UseShellExecute = true })?.Dispose();
+    /// <summary>Keeps the newest words in sight while they're being said.</summary>
+    private void OnWords(object sender, TextChangedEventArgs e)
+    {
+        if (_strip.Capture.Recording)
+        {
+            SparkBox.ScrollToEnd();
+        }
+    }
 
     /// <summary>Stops, with the cursor in the words to check.</summary>
     internal async Task StopAsync()

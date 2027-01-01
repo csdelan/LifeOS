@@ -79,9 +79,10 @@ LifeOS is Chris's personal life tracker, and his real life data lives in it.
   in with Google in the browser, back to `http://localhost:5173`. `Live/` holds the client, the
   session, and the timer's, the Spark box's and parking's rules (the web's, TASKS-1/2, CAP-1/2/7 and INBOX-5) with no WPF
   in it, so `DesktopTodayTests` and `DesktopCaptureTests` run it on Linux against the real API. The
-  microphone and Windows' dictation are `WindowsRecorder`, which no test or
-  CI machine can hear; when dictation gives no words, as on Chris's PC, `SpeechToText` writes the
-  recording down there with a Whisper model it downloads once to `.lifeos\models`. Only Windows can check docking:
+  microphone is `WindowsRecorder`, which no test or CI machine can hear. The words come from
+  Whisper models on the PC (`SpeechToText`, downloaded once to `.lifeos\models`): a small one while
+  he talks (`LiveTranscript` decides what it hears again and what's settled) and a careful one over
+  the whole recording after. Only Windows can check docking:
   `LifeOs.Desktop.exe --check <folder>` does, on made-up tasks, and `desktop.yml` runs it on a
   Windows machine.
 - `docs/ontology.md` is the model. `docs/pilot/ui-requirements.md` is the living spec, with the

@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using LifeOs.Desktop.Docking;
@@ -117,6 +118,16 @@ public partial class StripWindow : Window
 
         _panel.Activate();
         _panel.FocusSpark();
+    }
+
+    /// <summary>Keeps the newest words in sight while they're being said.</summary>
+    private void OnBarWords(object sender, TextChangedEventArgs e)
+    {
+        if (Capture.Recording)
+        {
+            BarBox.UpdateLayout();
+            BarBox.ScrollToHorizontalOffset(BarBox.ExtentWidth);
+        }
     }
 
     /// <summary>The top bar's box: Enter captures without opening anything, Esc lets the draft go.</summary>

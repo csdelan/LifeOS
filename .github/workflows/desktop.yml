@@ -46,7 +46,7 @@ jobs:
           Add-Type -AssemblyName System.Speech
           $voice = New-Object System.Speech.Synthesis.SpeechSynthesizer
           $voice.SetOutputToWaveFile((Join-Path $PWD 'strip-check/speech.wav'))
-          $voice.Speak('Remember to fix the latch on the garden gate before the windy weekend, and ask Sam about the lumber.')
+          $voice.Speak('Remember to fix the latch on the garden gate before the windy weekend, and ask Sam about the lumber. Then sweep the garage, order new running shoes, and book the dentist for sometime in the second week of the month.')
           $voice.Dispose()
           $app = Start-Process strip/LifeOs.Desktop.exe -ArgumentList '--check', 'strip-check' -PassThru
           $handle = $app.Handle # or ExitCode is empty
