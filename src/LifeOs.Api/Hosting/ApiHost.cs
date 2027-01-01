@@ -180,6 +180,7 @@ public static class ApiHost
         app.MapEnvironmentEndpoints();
         app.MapMeasurementEndpoints();
         app.MapReviewEndpoints();
+        app.MapDoneEndpoints();
         app.MapFocusEndpoints();
         app.MapArtifactEndpoints();
         app.MapOuraEndpoints();

@@ -64,6 +64,32 @@ public sealed class CaptureTools(McpWriteAccess access, AgentWrites writes, McpR
             new { result.EntryId, result.Item, AlreadyDone = result.AlreadyDone ? true : (bool?)null });
     }
 
+    [McpServerTool(Name = "log_done", Title = "Log something done", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
+    [Description("""
+        Logs something Chris did that was never a Task, for the record of his life: "Fixed the side
+        gate latch". It goes straight into his record, not his Inbox, and earns nothing. If an open
+        Task says the same thing, complete that Task (set_status) and don't log it too. Use his words.
+        """)]
+    public async Task<CallToolResult> LogDone(
+        [Description("What he did, at most 20,000 characters; a line is best.")] string text,
+        [Description("The day he did it, yyyy-MM-dd, today or earlier. Leave out for today.")] string? on = null,
+        [Description("The ids or URNs of items it's about, such as a goal, project or person. Optional.")] string[]? about = null,
+        [Description(RequestIdHelp)] string? request_id = null,
+        CancellationToken cancellationToken = default)
+    {
+        var agent = await access.CurrentAsync(cancellationToken);
+        var result = await writes.LogDoneAsync(agent, text, on, about, request_id, cancellationToken);
+        var stamp = await reads.NowAsync(cancellationToken);
+        return McpResults.Ok(stamp,
+            result.AlreadyDone ? "Already logged with this request_id; nothing new was written." : "Logged it in Chris's record.",
+            new
+            {
+                result.EntryId,
+                About = result.About.Count > 0 ? result.About : null,
+                AlreadyDone = result.AlreadyDone ? true : (bool?)null,
+            });
+    }
+
     [McpServerTool(Name = "dismiss", Title = "Dismiss a capture", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("""
         Clears one raw capture (a Spark or a voice capture, item_kind event in inbox) from Chris's Inbox

@@ -144,6 +144,8 @@ public sealed class EventIndexTests(ClassDatabase classDb) : IClassFixture<Class
         new("one task's timer",
             LifeOs.Pilot.Reader.SubjectReader.TimerByIdSql.Replace("@subjectKey", $"'{Id}'", StringComparison.Ordinal),
             "event_timer_subject_idx", true),
+        // INBOX-5 (migration 0080): what's parked until a day still ahead, by that day.
+        new("what's parked", "SELECT * FROM bsk.v_parked;", "event_triage_parked_idx", true),
         // Code review CR63: a capture sent again asks whether it was ever triaged.
         new("whether an item was ever triaged",
             NpgsqlEventReader.EverTriagedSql.Replace("@item", $"'{Id}'", StringComparison.Ordinal), "event_triage_item", true),
@@ -183,6 +185,7 @@ public sealed class EventIndexTests(ClassDatabase classDb) : IClassFixture<Class
         ["bsk.v_metric"] = Bounded("whether each metric is archived"),
         ["bsk.v_metric_reading"] = Bounded("one metric reading"),
         ["bsk.v_oura_tag"] = Whole("folded by Oura's id and read by day, so a range folds every tag: a few a month"),
+        ["bsk.v_parked"] = Bounded("what's parked"),
         ["bsk.v_readiness_day"] = Bounded("a week of Oura readiness days"),
         ["bsk.v_review"] = Bounded("one review"),
         ["bsk.v_reward"] = Bounded("a Reward's redeems"),

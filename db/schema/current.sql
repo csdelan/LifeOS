@@ -1,4 +1,4 @@
--- The LifeOS schema as migrations 0001 to 0079 leave it. GENERATED: don't edit it.
+-- The LifeOS schema as migrations 0001 to 0080 leave it. GENERATED: don't edit it.
 -- Change the schema with a new migration in db/migrations, then run
 -- ./scripts/update-schema.ps1 to regenerate this file. CI fails while it is stale.
 --
@@ -81,7 +81,8 @@ CREATE TABLE bsk.event (
     CONSTRAINT event_pkey PRIMARY KEY (id),
     CONSTRAINT event_provenance_check CHECK ((provenance = ANY (ARRAY['declared'::text, 'observed'::text, 'derived'::text]))),
     CONSTRAINT event_timer_subject_id_check CHECK (((kind <> 'activity'::text) OR (NOT jsonb_exists(payload, 'timer'::text)) OR bsk.is_uuid_text((payload ->> 'subject_id'::text)))) NOT VALID,
-    CONSTRAINT event_triage_item_id_check CHECK (((kind <> 'triage'::text) OR bsk.is_uuid_text((payload ->> 'item_id'::text)))) NOT VALID
+    CONSTRAINT event_triage_item_id_check CHECK (((kind <> 'triage'::text) OR bsk.is_uuid_text((payload ->> 'item_id'::text)))) NOT VALID,
+    CONSTRAINT event_triage_parked_until_check CHECK (((kind <> 'triage'::text) OR ((payload ->> 'state'::text) IS DISTINCT FROM 'parked'::text) OR COALESCE(bsk.is_iso_date_text((payload ->> 'until'::text)), false))) NOT VALID
 );
 
 -- GEN-1: universal tags on items (subjects or events). Classification, distinct from relations. Mutable (add=insert, remove=delete).
@@ -265,6 +266,7 @@ CREATE INDEX event_space_rating_idx ON bsk.event USING btree ((((payload -> 'spa
 CREATE INDEX event_state_change_subject ON bsk.event USING btree (((payload ->> 'subject_id'::text)), occurred_at DESC) WHERE (kind = 'state_change'::text);
 CREATE INDEX event_timer_subject_idx ON bsk.event USING btree (((payload ->> 'subject_id'::text)), occurred_at) WHERE ((kind = 'activity'::text) AND jsonb_exists(payload, 'timer'::text));
 CREATE INDEX event_triage_item ON bsk.event USING btree (((payload ->> 'item_id'::text)), occurred_at DESC) WHERE (kind = 'triage'::text);
+CREATE INDEX event_triage_parked_idx ON bsk.event USING btree (((payload ->> 'until'::text))) WHERE ((kind = 'triage'::text) AND ((payload ->> 'state'::text) = 'parked'::text));
 CREATE INDEX event_workout_note_idx ON bsk.event USING btree ((((payload -> 'workout_note'::text) ->> 'workout'::text)), recorded_at) WHERE ((kind = 'note'::text) AND jsonb_exists(payload, 'workout_note'::text));
 CREATE UNIQUE INDEX item_tag_event_key ON bsk.item_tag USING btree (event_id, tag) WHERE (event_id IS NOT NULL);
 CREATE UNIQUE INDEX item_tag_subject_key ON bsk.item_tag USING btree (subject_id, tag) WHERE (subject_id IS NOT NULL);
@@ -711,14 +713,15 @@ CREATE VIEW bsk.v_habit_streak AS
    FROM concluded c
   GROUP BY habit_id, habit_urn;
 
--- INBOX-1: items whose newest triage marker is `flagged`, minus archived (D9) and terminal-status (D7) subjects. Attention only; resolution lives in the Status field. See docs/pilot/inbox-attention-vs-status.md.
+-- INBOX-1, INBOX-5: items whose newest triage marker is `flagged`, or `parked` until a day that has come (came_back_on says which day), minus archived (D9) and terminal-status (D7) subjects. Attention only; resolution lives in the Status field. See docs/pilot/inbox-attention-vs-status.md.
 CREATE VIEW bsk.v_inbox AS
  WITH latest_triage AS (
          SELECT DISTINCT ON ((e.payload ->> 'item_id'::text)) e.payload ->> 'item_id'::text AS item_id,
             e.payload ->> 'item_kind'::text AS item_kind,
             e.payload ->> 'state'::text AS state,
             e.id AS triage_event_id,
-            e.occurred_at AS triaged_at
+            e.occurred_at AS triaged_at,
+            bsk.try_to_date(e.payload ->> 'until'::text) AS until
            FROM bsk.event e
           WHERE e.kind = 'triage'::text
           ORDER BY (e.payload ->> 'item_id'::text), e.occurred_at DESC, e.recorded_at DESC, e.id DESC
@@ -731,15 +734,19 @@ CREATE VIEW bsk.v_inbox AS
     s.type AS subject_type,
     s.title AS subject_title,
     ev.kind AS event_kind,
-    a.content AS event_content
+    a.content AS event_content,
+        CASE
+            WHEN lt.state = 'parked'::text THEN lt.until
+            ELSE NULL::date
+        END AS came_back_on
    FROM latest_triage lt
      LEFT JOIN bsk.subject s ON lt.item_kind = 'subject'::text AND s.id = lt.item_id::uuid
      LEFT JOIN bsk.event ev ON lt.item_kind = 'event'::text AND ev.id = lt.item_id::uuid
      LEFT JOIN bsk.artifact a ON a.id = ev.artifact_id
      LEFT JOIN bsk_derived.subject_current_source sc ON lt.item_kind = 'subject'::text AND sc.subject_id = lt.item_id::uuid
-  WHERE lt.state = 'flagged'::text AND (s.id IS NULL OR NOT bsk.is_archived(s.id)) AND NOT bsk.is_terminal_status(sc.status);
+  WHERE (lt.state = 'flagged'::text OR lt.state = 'parked'::text AND lt.until <= (( SELECT bsk.home_today() AS home_today))) AND (s.id IS NULL OR NOT bsk.is_archived(s.id)) AND NOT bsk.is_terminal_status(sc.status);
 
--- Items that were triaged and have left the inbox (dismissed, promoted, or a terminal Status), minus archived subjects (D9). The complement of v_inbox; drives the web Inbox's Resolved view and Back to Inbox.
+-- Items that were triaged and have left the inbox (dismissed, promoted, or a terminal Status), minus archived subjects (D9) and what is parked (INBOX-5, v_parked). Drives the web Inbox's Resolved view and Back to Inbox.
 CREATE VIEW bsk.v_inbox_resolved AS
  WITH latest_triage AS (
          SELECT DISTINCT ON ((e.payload ->> 'item_id'::text)) e.payload ->> 'item_id'::text AS item_id,
@@ -756,11 +763,11 @@ CREATE VIEW bsk.v_inbox_resolved AS
     lt.triage_event_id,
     lt.triaged_at,
         CASE
-            WHEN lt.state = 'flagged'::text THEN 'status'::text
+            WHEN lt.state = ANY (ARRAY['flagged'::text, 'parked'::text]) THEN 'status'::text
             ELSE lt.state
         END AS resolution,
         CASE
-            WHEN lt.state = 'flagged'::text THEN GREATEST(lt.triaged_at, sc.status_occurred_at)
+            WHEN lt.state = ANY (ARRAY['flagged'::text, 'parked'::text]) THEN GREATEST(lt.triaged_at, sc.status_occurred_at)
             ELSE lt.triaged_at
         END AS resolved_at,
     sc.status AS subject_status,
@@ -775,7 +782,7 @@ CREATE VIEW bsk.v_inbox_resolved AS
      LEFT JOIN bsk.event ev ON lt.item_kind = 'event'::text AND ev.id = lt.item_id::uuid
      LEFT JOIN bsk.artifact a ON a.id = ev.artifact_id
      LEFT JOIN bsk_derived.subject_current_source sc ON lt.item_kind = 'subject'::text AND sc.subject_id = lt.item_id::uuid
-  WHERE (s.id IS NULL OR NOT bsk.is_archived(s.id)) AND (lt.state <> 'flagged'::text OR bsk.is_terminal_status(sc.status));
+  WHERE (s.id IS NULL OR NOT bsk.is_archived(s.id)) AND ((lt.state <> ALL (ARRAY['flagged'::text, 'parked'::text])) OR bsk.is_terminal_status(sc.status));
 
 CREATE VIEW bsk.v_item_tag AS
  SELECT it.id,
@@ -1059,6 +1066,36 @@ CREATE VIEW bsk.v_oura_tag AS
     event_id
    FROM version v
   WHERE rn = 1 AND COALESCE(t ->> 'voided'::text, 'false'::text) <> 'true'::text AND bsk.try_to_date(t ->> 'day'::text) IS NOT NULL AND jsonb_typeof(t -> 'start'::text) = 'string'::text AND bsk.try_to_timestamptz(t ->> 'start'::text) IS NOT NULL;
+
+-- INBOX-5: items parked until a day still ahead (parked_until), which is when v_inbox shows them again; minus archived and terminal-status subjects. Focus leaves these Tasks out.
+CREATE VIEW bsk.v_parked AS
+ WITH marker AS (
+         SELECT e.payload ->> 'item_id'::text AS item_id,
+            e.payload ->> 'item_kind'::text AS item_kind,
+            e.id AS triage_event_id,
+            e.occurred_at AS triaged_at,
+            bsk.try_to_date(e.payload ->> 'until'::text) AS parked_until
+           FROM bsk.event e
+          WHERE e.kind = 'triage'::text AND (e.payload ->> 'state'::text) = 'parked'::text AND (e.payload ->> 'until'::text) > (( SELECT to_char(bsk.home_today()::timestamp with time zone, 'YYYY-MM-DD'::text) AS to_char)) AND NOT (EXISTS ( SELECT 1
+                   FROM bsk.event n
+                  WHERE n.kind = 'triage'::text AND (n.payload ->> 'item_id'::text) = (e.payload ->> 'item_id'::text) AND ((ROW(n.occurred_at, n.recorded_at, n.id) > ROW(e.occurred_at, e.recorded_at, e.id)))))
+        )
+ SELECT m.item_id::uuid AS item_id,
+    m.item_kind,
+    m.triage_event_id,
+    m.triaged_at,
+    s.urn AS subject_urn,
+    s.type AS subject_type,
+    s.title AS subject_title,
+    ev.kind AS event_kind,
+    a.content AS event_content,
+    m.parked_until
+   FROM marker m
+     LEFT JOIN bsk.subject s ON m.item_kind = 'subject'::text AND s.id = m.item_id::uuid
+     LEFT JOIN bsk.event ev ON m.item_kind = 'event'::text AND ev.id = m.item_id::uuid
+     LEFT JOIN bsk.artifact a ON a.id = ev.artifact_id
+     LEFT JOIN bsk_derived.subject_current_source sc ON m.item_kind = 'subject'::text AND sc.subject_id = m.item_id::uuid
+  WHERE (s.id IS NULL OR NOT bsk.is_archived(s.id)) AND NOT bsk.is_terminal_status(sc.status);
 
 -- Flattened People-association links (attributes.people): which Person is involved in which subject, and in what role. A property, not an alignment edge.
 CREATE VIEW bsk.v_person_association AS

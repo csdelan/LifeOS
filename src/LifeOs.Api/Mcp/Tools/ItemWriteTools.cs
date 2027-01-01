@@ -13,7 +13,7 @@ namespace LifeOs.Api.Mcp.Tools;
 /// so only <c>create_item</c> takes a request id.
 /// </summary>
 [McpServerToolType]
-public sealed class ItemWriteTools(McpWriteAccess access, AgentItemWrites writes, McpReads reads)
+public sealed class ItemWriteTools(McpWriteAccess access, AgentItemWrites writes, AgentWrites captures, McpReads reads)
 {
     private const string ItemHelp = "The item's id or URN, from find_items, list_items or get_item. Not its title.";
     private const string ClearHelp = " \"\" clears it; leave out to keep it.";
@@ -48,6 +48,34 @@ public sealed class ItemWriteTools(McpWriteAccess access, AgentItemWrites writes
                 Earned = result.Earned.Count > 0 ? result.Earned : null,
                 Repetitions = result.Repetitions.Count > 0 ? result.Repetitions : null,
             });
+    }
+
+    [McpServerTool(Name = "park", Title = "Park until a day", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
+    [Description("""
+        Parks an item or a raw capture until a day after today: it leaves Chris's Inbox, and his
+        Focus when it's a Task, and is in his Inbox again that day. Its status and dates stay as they
+        are. Parking it again changes the day, and "" brings it back to the Inbox now. A repeating
+        Task's series can't be parked, only one of its repetitions, and a Review stays Chris's.
+        """)]
+    public async Task<CallToolResult> Park(
+        [Description("The item's id or URN, or a capture's item_id from inbox.")] string item,
+        [Description("The day it comes back, yyyy-MM-dd, after today. \"\" brings it back now.")] string until,
+        CancellationToken cancellationToken = default)
+    {
+        var agent = await access.CurrentAsync(cancellationToken);
+        var result = await captures.ParkAsync(agent, item, until, cancellationToken);
+        var stamp = await reads.NowAsync(cancellationToken);
+        var what = result.Item is { } it ? $"{it.Type} '{it.Title}'" : "the capture";
+        var day = result.Until?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        return McpResults.Ok(stamp,
+            (day, result.Written) switch
+            {
+                (null, true) => $"Brought {what} back to Chris's Inbox.",
+                (null, false) => $"Nothing to bring back: {what} isn't parked.",
+                (_, true) => $"Parked {what} until {day}.",
+                _ => $"Already parked until {day}; nothing was written.",
+            },
+            new { result.ItemId, result.Item, Until = day, result.Written });
     }
 
     [McpServerTool(Name = "update_item", Title = "Update an item", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]

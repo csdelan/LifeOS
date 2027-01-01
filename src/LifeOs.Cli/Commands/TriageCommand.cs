@@ -1,4 +1,5 @@
 using System.CommandLine;
+using LifeOs.Application.Abstractions;
 using LifeOs.Application.Subjects;
 using LifeOs.Domain;
 using LifeOs.Infrastructure;
@@ -29,6 +30,48 @@ internal static class TriageCommand
     public static Command CreateDismiss(Option<string?> connectionOption, Option<bool> jsonOption)
         => Build("dismiss", "Dismiss an inbox item attention-only, with no status change.",
             (service, item, ct) => service.DismissAsync(item, ct), connectionOption, jsonOption);
+
+    /// <summary><c>bsk park &lt;item&gt; --until &lt;day&gt;</c> (INBOX-5): out of the Inbox and Focus until then.</summary>
+    public static Command CreatePark(Option<string?> connectionOption, Option<bool> jsonOption)
+    {
+        var itemArgument = new Argument<string>("item") { Description = "The item: a subject (urn, short id, or title) or a capture's event id." };
+        var untilOption = new Option<string>("--until") { Description = "The day it comes back to the Inbox, yyyy-MM-dd, after today.", Required = true };
+        var command = new Command("park", "Park an item until a day, when it's in the inbox again. bsk flag brings it back sooner.");
+        command.Arguments.Add(itemArgument);
+        command.Options.Add(untilOption);
+        command.SetAction((parseResult, cancellationToken) =>
+        {
+            var connectionString = KernelConnectionString.Resolve(parseResult.GetValue(connectionOption));
+            var asJson = parseResult.GetValue(jsonOption);
+            return Cli.RunAsync(asJson, async () =>
+            {
+                await using var provider = Cli.BuildServices(connectionString);
+                var today = await provider.GetRequiredService<IHomeCalendar>().TodayAsync(cancellationToken);
+                var until = DomainsExceptionCommand.ParseDay(parseResult.GetValue(untilOption)!, today);
+                var result = await provider.GetRequiredService<TriageService>()
+                    .ParkAsync(parseResult.GetValue(itemArgument)!, until, cancellationToken);
+                if (asJson)
+                {
+                    Cli.WriteJson(new
+                    {
+                        eventId = result.EventId,
+                        item = new { kind = result.Item.IsEvent ? "event" : "subject", id = result.Item.Id },
+                        state = TriageStates.Parked,
+                        until = result.Until,
+                    });
+                }
+                else
+                {
+                    Console.WriteLine(result.EventId is null
+                        ? $"{result.Item.Label} is already parked until {result.Until:yyyy-MM-dd}."
+                        : $"Parked {result.Item.Label} until {result.Until:yyyy-MM-dd} (triage {result.EventId}).");
+                }
+
+                return 0;
+            });
+        });
+        return command;
+    }
 
     private static Command Build(
         string name, string description,

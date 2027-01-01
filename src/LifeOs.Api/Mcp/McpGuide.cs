@@ -41,11 +41,11 @@ public sealed class McpGuide
     private const string Writing = """
 
 
-        Writing: Chris may allow you to write. If capture, add_journal_entry, dismiss and
-        link_reflection are in your tools, you can add to his Inbox and his journals, clear a raw
-        capture you've dealt with from the Inbox, and link a review to the reflection note that
-        answers it. If set_status, update_item, create_item, tag and link are there too, you can
-        also change his items and make new ones. Nothing deletes anything. Write only what he
+        Writing: Chris may allow you to write. If capture, add_journal_entry, log_done, dismiss and
+        link_reflection are in your tools, you can add to his Inbox and his journals, log things he
+        did, clear a raw capture you've dealt with from the Inbox, and link a review to the
+        reflection note that answers it. If set_status, update_item, create_item, tag, link and park
+        are there too, you can also change his items, make new ones and park one until a day. Nothing deletes anything. Write only what he
         asked for or agreed to, and name items by id or URN, never by title. Send a new UUID as
         request_id with each write that takes one, and the same one if you retry it; the others
         write nothing when said again.
@@ -63,7 +63,7 @@ public sealed class McpGuide
         ## Writing
 
         When Chris has allowed your agent to write, more tools are listed, as many as the level
-        he set it at. At the capture level there are four. Each one adds, clears a capture from
+        he set it at. At the capture level there are five. Each one adds, clears a capture from
         the Inbox, or links a review to its reflection; none changes or removes anything else.
 
         - capture: a Spark (a quick thought), idea or problem in his Inbox, for him to triage like
@@ -71,6 +71,8 @@ public sealed class McpGuide
           recent_changes call it.
           An idea or problem becomes an Idea or Problem item at once, titled by the first line.
         - add_journal_entry: an entry in an item's journal.
+        - log_done: something he did that was never a Task, on the day he did it, in his record and
+          not his Inbox. If an open Task says the same thing, complete the Task instead.
         - dismiss: clears one raw capture (item_kind event, a Spark or voice capture) from the Inbox
           once you've dealt with it. The capture stays in LifeOS; flagging it again brings it back.
         - link_reflection: links a daily or weekly review to the note in his notes vault that
@@ -79,7 +81,7 @@ public sealed class McpGuide
           otherwise name the review by kind and day, which opens it if it isn't yet. Linking again
           replaces the link. It never completes the review: Chris does that.
 
-        At the full level, five more change his items as he does on their pages:
+        At the full level, six more change his items as he does on their pages:
 
         - set_status: a status from the item's type (the table above). Completing pays what the
           item earns, as it would for Chris; moving it off Completed takes that back. A Task
@@ -95,6 +97,8 @@ public sealed class McpGuide
           An Appointment needs its date. A Problem or Idea also waits in his Inbox.
         - tag: adds or removes an item's tags.
         - link: links one item to another (serves, results_in, supersedes), or removes the link.
+        - park: takes an item or a raw capture out of his Inbox and Focus until a day, when it's in
+          the Inbox again. Its status and dates stay as they are; "" brings it back now.
 
         A repeating Task's series (its pattern, whether it repeats, its dates) and a Review are
         his: change one repetition instead, and link a review with link_reflection. When a
@@ -102,7 +106,7 @@ public sealed class McpGuide
         deleting, rewards and covers have no tool.
 
         Everything you write is marked as your agent's and the Person it acts as. Send a new UUID
-        as request_id with each capture, journal entry, reflection link and new item; a retry
+        as request_id with each capture, journal entry, thing done, reflection link and new item; a retry
         with the same one writes nothing new and answers already_done. The other writes take
         none: a status, title, field, tag or link set to what it already is writes nothing.
 

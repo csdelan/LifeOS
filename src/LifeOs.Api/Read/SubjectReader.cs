@@ -720,29 +720,58 @@ public sealed class SubjectReader(NpgsqlDataSource dataSource, KernelSettings se
     /// <summary>
     /// What waits in the Inbox, newest first, cut in SQL (code review CR54): at most
     /// <paramref name="limit"/> items, only <paramref name="itemId"/> when given, and none of a
-    /// type in <paramref name="hiddenTypes"/>. Each says the agent that put it there, by
-    /// <paramref name="agents"/> (step 2.4): the flag's source, and the Person a capture names.
+    /// type in <paramref name="hiddenTypes"/>. One that was parked counts from the day it came back
+    /// (INBOX-5). Each says the agent that put it there, by <paramref name="agents"/> (step 2.4):
+    /// the flag's source, and the Person a capture names.
     /// </summary>
-    public async Task<IReadOnlyList<InboxItem>> GetInboxAsync(
+    public Task<IReadOnlyList<InboxItem>> GetInboxAsync(
         int? limit = null, Guid? itemId = null, IReadOnlyCollection<string>? hiddenTypes = null,
         AgentSources? agents = null, CancellationToken cancellationToken = default)
+        => ListInboxAsync(
+            "bsk.v_inbox", "to_char(i.came_back_on, 'YYYY-MM-DD') AS came_back_on",
+            "coalesce(i.came_back_on::timestamp AT TIME ZONE bsk.home_zone(), i.triaged_at) DESC, i.triaged_at DESC",
+            limit, itemId, hiddenTypes, agents, cancellationToken);
+
+    /// <summary>
+    /// What's parked until a day still ahead (INBOX-5, <c>bsk.v_parked</c>), the soonest back first,
+    /// cut and hidden as <see cref="GetInboxAsync"/>.
+    /// </summary>
+    public Task<IReadOnlyList<InboxItem>> GetParkedAsync(
+        int? limit = null, IReadOnlyCollection<string>? hiddenTypes = null,
+        AgentSources? agents = null, CancellationToken cancellationToken = default)
+        => ListInboxAsync(
+            "bsk.v_parked", "to_char(i.parked_until, 'YYYY-MM-DD') AS parked_until", "i.parked_until, i.triaged_at DESC",
+            limit, itemId: null, hiddenTypes, agents, cancellationToken);
+
+    /// <summary>The items parked until a day still ahead, which Focus leaves out (INBOX-5).</summary>
+    public async Task<IReadOnlySet<Guid>> ParkedItemsAsync(CancellationToken cancellationToken = default)
+    {
+        await using var db = await OpenAsync(cancellationToken);
+        return (await db.QueryAsync<Guid>(new CommandDefinition(
+            "SELECT item_id FROM bsk.v_parked WHERE item_kind = 'subject';", cancellationToken: cancellationToken))).ToHashSet();
+    }
+
+    private async Task<IReadOnlyList<InboxItem>> ListInboxAsync(
+        string view, string dayColumn, string order, int? limit, Guid? itemId, IReadOnlyCollection<string>? hiddenTypes,
+        AgentSources? agents, CancellationToken cancellationToken)
     {
         await using var db = await OpenAsync(cancellationToken);
         return (await db.QueryAsync<InboxItem, ArtifactRecord?, AgentVia?, InboxItem>(new CommandDefinition($"""
             SELECT i.item_id, i.item_kind, i.triaged_at,
                    i.subject_urn, i.subject_type, i.subject_title,
                    i.event_kind, i.event_content,
+                   {dayColumn},
                    ARRAY(SELECT t.tag FROM bsk.v_item_tag t
                          WHERE t.item_kind = i.item_kind AND t.item_id = i.item_id
                          ORDER BY t.tag) AS tags,
                    {AttachmentColumns},
                    {AgentSources.Columns}
-            FROM bsk.v_inbox i
+            FROM {view} i
             {AttachmentJoin("i")}
             {FlaggedBy("i", "i.triage_event_id")}
             WHERE (@itemId::uuid IS NULL OR i.item_id = @itemId)
               AND (i.subject_type IS NULL OR NOT (i.subject_type = ANY(@hidden)))
-            ORDER BY i.triaged_at DESC
+            ORDER BY {order}
             LIMIT @limit
             """,
             (agents ?? AgentSources.None).AddTo(new DynamicParameters(new { limit, itemId, hidden = (hiddenTypes ?? []).ToArray() })),

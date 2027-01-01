@@ -1104,6 +1104,7 @@ lifeos-mz55-staging` shows it.
 |---|---|---|
 | `capture(text, kind = spark \| idea \| problem, concerning?)` | An Inbox capture (CAP-1), which Chris triages like any other. A Spark (once called a note, which still works) is the capture, flagged; an idea or problem is made at once, titled by the first line, and flagged, as a voice or document capture does (D4) | the service behind `POST /api/capture`, and `InboxFilingService.FileAsync` |
 | `add_journal_entry(item, text)` | Appends to an item's journal (JOURNAL-1) | `POST /api/journal` |
+| `log_done(text, on?, about?, request_id?)` | Logs something Chris did that was never a Task, on its day (CAP-7, added 2027-01-01). It goes in his record, not his Inbox, and earns nothing | `POST /api/done`'s `ActivityService` |
 | `dismiss(item_id)` | Clears a raw capture (a Spark or voice capture) from the Inbox, attention-only: it stays in LifeOS, and flagging it again undoes it. Ideas, Problems and other items are refused, and one already out of the Inbox is left alone (notes plan N7) | `POST /api/dismiss`'s `TriageService` |
 | `link_reflection(path, vault, summary, review? \| kind + day, request_id?)` | Links a daily or weekly review to the vault note that answers it: an `observation` event concerning the Review, the newest winning. Named by kind and day, the review is opened if it isn't yet. It never completes the review (reviews plan §4.1, notes plan N8) | `ReflectionService`, and `ReviewService.OpenAsync` as `POST /api/reviews/open` calls it |
 
@@ -1119,6 +1120,7 @@ dictation from the Reviews page answers.
 | `create_item(type, title, parent?, relation?, fields..., request_id?)` | A Task, Project, Problem, Idea or Decision, optionally under a parent, with the same fields. A Problem or Idea is flagged for the Inbox, and a Problem titled like one already there is that one | `POST /api/subjects`' `SubjectCreationService` |
 | `tag(item, add?, remove?)` | Adds and removes an item's tags | `POST /api/tag`'s `TagService` |
 | `link(from, relation, to, remove?)` | Links one item to another (`serves`, `results_in`, `supersedes`) or removes the link, under the kernel's rules: nothing serves a Task, no loops, a Habit keeps its last parent | `POST /api/link`'s `RelationService` |
+| `park(item, until)` | Parks an item or a raw capture until a day, out of the Inbox and Focus; `""` brings it back now (INBOX-5, added 2027-01-01). `inbox(parked: true)` lists what's away. Reviews are refused | `POST /api/park`'s `TriageService` |
 
 Step 2.6 adds, after a week of these:
 
@@ -1194,8 +1196,8 @@ access log (§4.5) is the record of which agent did it, kept 90 days.
 ### 5.4 Safety details
 
 - **Annotations.** Write tools are `readOnlyHint: false`. The ones that only add (`capture`,
-  `add_journal_entry`, `dismiss`, `link_reflection`, `create_item`) are `destructiveHint: false`;
-  the ones that change what's there (`set_status`, `update_item`, `tag`, `link`) are
+  `add_journal_entry`, `log_done`, `dismiss`, `link_reflection`, `create_item`) are `destructiveHint: false`;
+  the ones that change what's there (`set_status`, `update_item`, `tag`, `link`, `park`) are
   `destructiveHint: true` and `idempotentHint: true`, since saying the same thing again changes
   nothing. Clients like Claude ask Chris before using a tool that isn't read-only, unless he has
   allowed it.
@@ -1214,7 +1216,7 @@ access log (§4.5) is the record of which agent did it, kept 90 days.
   both see the capture with nothing filed yet, and nothing ties an Idea to one capture. A
   Problem can't be filed twice, since its title is unique (migration 0006) and the loser files
   the winner's.
-- **Retries at `full` (step 2.2).** `set_status`, `update_item`, `tag` and `link` take no
+- **Retries at `full` (step 2.2).** `set_status`, `update_item`, `tag`, `link` and `park` take no
   `request_id`, since saying the same thing again writes nothing: a status set to the one the
   item already has records nothing and pays nothing (`StatusService`, `Unchanged`), and a title
   or field set to its value writes no event. A Task with no status yet still records its first

@@ -25,6 +25,7 @@ public sealed class ReaderKernel : IAsyncDisposable, IDisposable
         typeof(ChangeReader),
         typeof(EnvironmentReader),
         typeof(FocusReader),
+        typeof(DoneReader),
         typeof(FoodReader),
         typeof(MeasurementReader),
         typeof(McpReads),

@@ -228,6 +228,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inbox/parked": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetParked"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inbox/count": {
         parameters: {
             query?: never;
@@ -590,6 +606,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["Flag"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/park": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["Park"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1790,6 +1822,22 @@ export interface paths {
         get: operations["GetReviewRecap"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/done": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetDone"];
+        put?: never;
+        post: operations["LogDone"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3005,6 +3053,23 @@ export interface components {
             today: string;
             domains: components["schemas"]["DomainRow"][];
         };
+        DoneAbout: {
+            /** Format: uuid */
+            id: string;
+            type: string;
+            title: string;
+        };
+        DoneItem: {
+            /** Format: uuid */
+            id: string;
+            kind: string;
+            title: string;
+            day: string;
+            /** Format: date-time */
+            doneAt: string;
+            about: components["schemas"]["DoneAbout"][];
+            via?: null | components["schemas"]["AgentVia"];
+        };
         DrinkDayRow: {
             day: string;
             /** Format: int32 */
@@ -3404,6 +3469,8 @@ export interface components {
             attachment?: null | components["schemas"]["ArtifactRecord"];
             needsTranscription: boolean;
             via?: null | components["schemas"]["AgentVia"];
+            cameBackOn?: null | string;
+            parkedUntil?: null | string;
         };
         InvolveBody: {
             subject?: string;
@@ -3521,6 +3588,12 @@ export interface components {
             relation?: string;
             to?: string;
             remove?: boolean;
+        };
+        LogDoneBody: {
+            text?: string;
+            on?: null | string;
+            about?: null | string[];
+            requestId?: null | string;
         };
         MaterializeBody: {
             through?: null | string;
@@ -3748,6 +3821,10 @@ export interface components {
             lastSyncError?: null | string;
             historyFrom?: null | string;
             historyDone: boolean;
+        };
+        ParkBody: {
+            item?: string;
+            until?: string;
         };
         PersonPhotoRead: {
             person: components["schemas"]["CreatedSubject"];
@@ -4776,6 +4853,26 @@ export interface operations {
             };
         };
     };
+    GetParked: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboxItem"][];
+                };
+            };
+        };
+    };
     CountInbox: {
         parameters: {
             query?: never;
@@ -5415,6 +5512,37 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ItemBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Park: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ParkBody"];
             };
         };
         responses: {
@@ -8157,6 +8285,78 @@ export interface operations {
             };
             /** @description Bad Request */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    GetDone: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DoneItem"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    LogDone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LogDoneBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

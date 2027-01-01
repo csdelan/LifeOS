@@ -290,6 +290,15 @@ public sealed class InboxItem
 
     /// <summary>The agent that put it in the Inbox through <c>/mcp</c>; null when Chris did.</summary>
     public AgentVia? Via { get; set; }
+
+    /// <summary>
+    /// The day it came back (<c>yyyy-MM-dd</c>) when it's here because it was parked until then
+    /// (INBOX-5); <see cref="TriagedAt"/> is when it was parked. Null otherwise.
+    /// </summary>
+    public string? CameBackOn { get; set; }
+
+    /// <summary>The day it comes back (<c>yyyy-MM-dd</c>), in the Parked list; null in the Inbox.</summary>
+    public string? ParkedUntil { get; set; }
 }
 
 /// <summary>

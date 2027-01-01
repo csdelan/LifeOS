@@ -22,7 +22,7 @@ namespace LifeOs.Tests;
 /// </summary>
 public sealed class McpWriteTests(PostgresFixture postgres)
 {
-    private const string Writer = "agent-writer-1";
+    internal const string Writer = "agent-writer-1";
     private const string Other = "agent-other-1";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -595,7 +595,7 @@ public sealed class McpWriteTests(PostgresFixture postgres)
         return host.Client.PostAsync("api/capture/voice", form, Ct);
     }
 
-    private static Dictionary<string, string?> Settings(string? writes) => new()
+    internal static Dictionary<string, string?> Settings(string? writes) => new()
     {
         [McpOptions.EnabledKey] = "true",
         [HomeZone.ConfigurationKey] = DomainTestDatabase.Zone,

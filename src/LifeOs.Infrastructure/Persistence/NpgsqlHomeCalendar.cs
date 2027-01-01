@@ -39,6 +39,18 @@ public sealed class NpgsqlHomeCalendar(NpgsqlDataSource dataSource, IClock clock
         }
     }
 
+    public async Task<DateTimeOffset> NoonAsync(DateOnly day, CancellationToken cancellationToken = default)
+    {
+        await using var connection = dataSource.CreateConnection();
+        await connection.OpenAsync(cancellationToken);
+        var noon = await connection.QuerySingleAsync<(DateTime Noon, string Zone)>(new CommandDefinition(
+            "SELECT (@day::date + time '12:00') AT TIME ZONE bsk.home_zone(), bsk.home_zone();",
+            new { day = day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) },
+            cancellationToken: cancellationToken));
+        HomeZoneCheck.Ensure(homeTimeZone, noon.Zone);
+        return new DateTimeOffset(DateTime.SpecifyKind(noon.Noon, DateTimeKind.Utc));
+    }
+
     /// <summary>The error for a home zone Postgres doesn't know, naming the setting to fix.</summary>
     internal static InvalidOperationException UnknownZone(string homeTimeZone, PostgresException e)
         => new(

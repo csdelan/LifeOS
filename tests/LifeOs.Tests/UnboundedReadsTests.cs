@@ -23,6 +23,7 @@ public sealed partial class UnboundedReadsTests
         ["ReadEndpoints.cs /areas"] = "Areas: a handful Chris makes by hand.",
         ["ReadEndpoints.cs /habits"] = "Every live habit, for the Habits page and a review; a detail reads its own (GET /api/habits/{id}).",
         ["ReadEndpoints.cs /inbox"] = "What waits to be triaged: the Inbox page lists it all, and it empties as Chris works it; the badge reads /inbox/count.",
+        ["ReadEndpoints.cs /inbox/parked"] = "What Chris has parked until a day ahead: the Parked list shows it all, and each leaves it on its day.",
         ["ReadEndpoints.cs /people"] = "Everyone Chris has added, for the People page and the person pickers: a few hundred at most.",
         ["ReadEndpoints.cs /tags"] = "Every tag with its count, for the tag pickers: words Chris picks, a few hundred at most.",
         ["ReadEndpoints.cs /timers"] = "With neither active nor status, every timed Task's timer; the web always asks for one (scoped-reads.test.ts).",

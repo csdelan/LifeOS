@@ -36,8 +36,11 @@ public sealed class FocusReader(SubjectReader subjects, IHomeCalendar calendar, 
         var open = await subjects.ListSubjectsAsync(
             new SubjectFilter { Types = Types, Status = SubjectFilter.Open, HiddenTypes = hiddenTypes ?? [] }, cancellationToken);
 
+        // A parked Task is out of sight until its day, due or not (INBOX-5).
+        var parked = await subjects.ParkedItemsAsync(cancellationToken);
+
         // TASKS-1: due today or late, or its do-date has come (the Tasks page's Overdue and Today).
-        var openTasks = open.Where(s => s.Type == SubjectTypes.Task && !StatusVocabulary.IsTerminal(s.Status)).ToList();
+        var openTasks = open.Where(s => s.Type == SubjectTypes.Task && !StatusVocabulary.IsTerminal(s.Status) && !parked.Contains(s.Id)).ToList();
         var due = openTasks
             .Where(s => IsOnOrBefore(s.Due, day) || IsOnOrBefore(s.Scheduled, day))
             .OrderBy(s => s.Due ?? s.Scheduled, StringComparer.Ordinal)

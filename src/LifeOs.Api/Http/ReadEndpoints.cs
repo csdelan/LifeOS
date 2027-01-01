@@ -46,6 +46,8 @@ public static class ReadEndpoints
             .Produces<IReadOnlyList<InboxItem>>();
         api.MapGet("/inbox/resolved", GetResolvedInbox).WithName("GetResolvedInbox")
             .Produces<IReadOnlyList<ResolvedInboxItem>>();
+        api.MapGet("/inbox/parked", GetParked).WithName("GetParked")
+            .Produces<IReadOnlyList<InboxItem>>();
         api.MapGet("/inbox/count", CountInbox).WithName("CountInbox")
             .Produces<InboxCount>();
         api.MapGet("/focus", GetFocus).WithName("GetFocus")
@@ -208,6 +210,11 @@ public static class ReadEndpoints
         SubjectReader reader, AgentAccessStore agents, CancellationToken cancellationToken, int limit = 50)
         => Results.Ok(await reader.GetResolvedInboxAsync(
             Math.Clamp(limit, 1, 1000), await agents.SourcesAsync(cancellationToken), cancellationToken));
+
+    /// <summary>What's parked until a day still ahead (INBOX-5), the soonest back first.</summary>
+    private static async Task<IResult> GetParked(SubjectReader reader, AgentAccessStore agents, CancellationToken cancellationToken)
+        => Results.Ok(await reader.GetParkedAsync(
+            agents: await agents.SourcesAsync(cancellationToken), cancellationToken: cancellationToken));
 
     /// <summary>How many items wait in the Inbox: Focus shows the number, not the rows (code review CR76).</summary>
     private static async Task<IResult> CountInbox(SubjectReader reader, CancellationToken cancellationToken)

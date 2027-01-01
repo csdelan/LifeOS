@@ -40,6 +40,9 @@ public interface IHomeCalendar
     /// a test can't move.
     /// </summary>
     Task<DateOnly> TodayAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Noon of <paramref name="day"/> in the home zone: when something known only by its day happened.</summary>
+    Task<DateTimeOffset> NoonAsync(DateOnly day, CancellationToken cancellationToken = default);
 }
 
 /// <summary>Appends events to the source stream. The only write path for events.</summary>

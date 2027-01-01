@@ -37,10 +37,12 @@ public sealed class HomeZoneDateTests(PostgresFixture postgres)
         "bsk.v_fast",
         "bsk.v_food_day",
         "bsk.v_habit_establishment",
+        "bsk.v_inbox",
         "bsk.v_lab_visit",
         "bsk.v_meal",
         "bsk.v_metric",
         "bsk.v_metric_reading",
+        "bsk.v_parked",
         "bsk.v_review",
         "bsk.v_space",
         "bsk.v_task_repetition",
@@ -96,6 +98,13 @@ public sealed class HomeZoneDateTests(PostgresFixture postgres)
         var meal = (await food.LogAsync(new FoodEntryInput("Oatmeal", 4, 400, at), cancellationToken: Ct)).Meal!;
         var fast = (await food.RecordFastAsync(at.AddMinutes(-90), at, Ct)).Fast!;
 
+        // INBOX-5: one parked until today at UTC+14, so it's back, and one until two days on.
+        var backOn = TodayAtPlusFourteen();
+        var back = await subjects.CreateAsync(SubjectTypes.Idea, $"zone back {Guid.NewGuid():N}", "{}", cancellationToken: Ct);
+        var away = await subjects.CreateAsync(SubjectTypes.Idea, $"zone away {Guid.NewGuid():N}", "{}", cancellationToken: Ct);
+        await Get<TriageService>().ParkAsync(back.Urn, backOn, Ct);
+        await Get<TriageService>().ParkAsync(away.Urn, backOn.AddDays(2), Ct);
+
         // The kernel's own dates, in its zone, at that instant.
         var credit = Get<IDomainCreditReader>();
         var domainDays = await credit.GetDomainDaysAsync([Currencies.EnvironmentXp], Ct);
@@ -120,6 +129,8 @@ public sealed class HomeZoneDateTests(PostgresFixture postgres)
         var (habitId, mealKey) = (new { id = habit.Id }, new { key = meal.Id.ToString() });
         var reads = new HomeDate[]
         {
+            new("bsk.v_inbox", "came_back_on", "SELECT string_agg(to_char(came_back_on, 'YYYY-MM-DD'), ',') FROM bsk.v_inbox WHERE came_back_on IS NOT NULL", new { }, Iso(backOn)),
+            new("bsk.v_parked", "parked_until", "SELECT string_agg(to_char(parked_until, 'YYYY-MM-DD'), ',') FROM bsk.v_parked", new { }, Iso(backOn.AddDays(2))),
             new("bsk.v_meal", "eaten_on", "SELECT to_char(eaten_on, 'YYYY-MM-DD') FROM bsk.v_meal WHERE meal_key = @key", mealKey, Iso(day)),
             new("bsk.v_meal", "eaten_local", "SELECT to_char(eaten_local, 'YYYY-MM-DD HH24:MI') FROM bsk.v_meal WHERE meal_key = @key", mealKey, local),
             new("bsk.v_meal", "eaten_on, now", "SELECT to_char(eaten_on, 'YYYY-MM-DD') FROM bsk.v_meal WHERE meal_key = @key", new { key = apple.Id.ToString() }, today),

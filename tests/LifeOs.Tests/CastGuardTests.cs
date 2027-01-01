@@ -41,6 +41,7 @@ public sealed class CastGuardTests(PostgresFixture postgres, ClassDatabase class
         ["bsk.v_ledger uuid NULLIF(e.payload->>'subject_id','')"] = "event_ledger_subject_id_check",
         ["bsk.v_inbox uuid lt.item_id"] = "event_triage_item_id_check",
         ["bsk.v_inbox_resolved uuid lt.item_id"] = "event_triage_item_id_check",
+        ["bsk.v_parked uuid m.item_id"] = "event_triage_item_id_check",
         ["bsk.v_task_timer uuid l.subject_key"] = "event_timer_subject_id_check",
         ["bsk.v_metric boolean e.payload->>'archived'"] = "event_archive_change_archived_check",
         ["bsk.v_space boolean e.payload->>'archived'"] = "event_archive_change_archived_check",

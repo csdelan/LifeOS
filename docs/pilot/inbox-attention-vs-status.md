@@ -153,6 +153,12 @@ Done (web Resolved view, migration [0023](../../db/migrations/0023__inbox_resolv
 - [x] Inbox rows carry the item's own tags (event tags for a raw capture), so tagging during
   triage is visible, and promotion copies the source's tags onto the new subject.
 
+Done (parking, INBOX-5, migration [0080](../../db/migrations/0080__parking.sql)):
+
+- [x] A marker can also be `parked` with the day it comes back. It's still attention only: the
+  item is out of the Inbox and Focus until then, and its Status and dates don't change. `v_inbox`
+  shows it from that day, and `v_parked` lists what's still away.
+
 All follow-ups from this note are now built. Related docs updated to match: `ui-refactor-plan.md`
 (verb table, `v_inbox`, current-state), `ui-requirements.md` (INBOX-1/INBOX-4 update notes),
 `kernel-build-plan.md` (INBOX-1 refinement note).

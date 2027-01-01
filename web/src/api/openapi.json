@@ -585,6 +585,29 @@
         }
       }
     },
+    "/api/inbox/parked": {
+      "get": {
+        "tags": [
+          "Reads"
+        ],
+        "operationId": "GetParked",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InboxItem"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/inbox/count": {
       "get": {
         "tags": [
@@ -1454,6 +1477,39 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ItemBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/park": {
+      "post": {
+        "tags": [
+          "Writes"
+        ],
+        "operationId": "Park",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ParkBody"
               }
             }
           },
@@ -5099,6 +5155,96 @@
           },
           "400": {
             "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/done": {
+      "get": {
+        "tags": [
+          "Done"
+        ],
+        "operationId": "GetDone",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DoneItem"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Done"
+        ],
+        "operationId": "LogDone",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LogDoneBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -9278,6 +9424,72 @@
           }
         }
       },
+      "DoneAbout": {
+        "required": [
+          "id",
+          "type",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "DoneItem": {
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "day",
+          "doneAt",
+          "about"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "day": {
+            "type": "string"
+          },
+          "doneAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "about": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DoneAbout"
+            }
+          },
+          "via": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AgentVia"
+              }
+            ]
+          }
+        }
+      },
       "DrinkDayRow": {
         "required": [
           "day",
@@ -10801,6 +11013,18 @@
                 "$ref": "#/components/schemas/AgentVia"
               }
             ]
+          },
+          "cameBackOn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "parkedUntil": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -11222,6 +11446,35 @@
           },
           "remove": {
             "type": "boolean"
+          }
+        }
+      },
+      "LogDoneBody": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "on": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "about": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "requestId": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -12075,6 +12328,17 @@
           },
           "historyDone": {
             "type": "boolean"
+          }
+        }
+      },
+      "ParkBody": {
+        "type": "object",
+        "properties": {
+          "item": {
+            "type": "string"
+          },
+          "until": {
+            "type": "string"
           }
         }
       },
@@ -14516,6 +14780,9 @@
     },
     {
       "name": "Reviews"
+    },
+    {
+      "name": "Done"
     },
     {
       "name": "Focus"

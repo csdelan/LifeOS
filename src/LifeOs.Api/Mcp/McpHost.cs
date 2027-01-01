@@ -165,6 +165,7 @@ public static class McpHost
                 sp.GetRequiredService<IHomeCalendar>(),
                 sp.GetRequiredService<IClock>(),
                 sp.GetRequiredService<SubjectReader>(),
+                sp.GetRequiredService<IEventReader>(),
                 options));
             services.AddSingleton(sp => new AgentItemWrites(
                 sp.GetRequiredService<SourceKernels>(), sp.GetRequiredService<SubjectReader>(), options));
