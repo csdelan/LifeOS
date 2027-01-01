@@ -7,7 +7,7 @@ namespace LifeOs.Application.Capture;
 /// The write path for binary captures — a document/attachment (CAP-4) or a voice
 /// note (CAP-2). Both are one immutable event whose artifact carries the binary
 /// payload (bytes + metadata) and, optionally, a text sidecar (a description for a
-/// document, a transcript for a voice note). Transport-neutral: it knows nothing of
+/// document, a transcript for a voice capture). Transport-neutral: it knows nothing of
 /// the CLI, and transcription itself is out of scope — the kernel stores the audio
 /// and whatever transcript it is given.
 ///
@@ -32,7 +32,7 @@ public sealed class AttachmentService(
         => CaptureAsync(EventKinds.Note, bytes, filename, contentType, description, cancellationToken);
 
     /// <summary>
-    /// Captures a voice note as one <c>voice</c> event with an audio artifact (CAP-2) —
+    /// Captures a voice capture as one <c>voice</c> event with an audio artifact (CAP-2) —
     /// closing the previously unreachable <c>voice</c> event kind. <paramref name="transcript"/>
     /// is stored as the artifact's text sidecar (empty when transcript-only failed or was
     /// skipped); the audio bytes are always retained here (the app decides whether to keep

@@ -10,9 +10,9 @@ using Microsoft.AspNetCore.Mvc;
 namespace LifeOs.Api.Http;
 
 /// <summary>
-/// Captures that carry a file: a document (CAP-4, the twin of <c>bsk attach</c>) and a voice note
+/// Captures that carry a file: a document (CAP-4, the twin of <c>bsk attach</c>) and a recording
 /// (CAP-2, the twin of <c>bsk voice</c>). Each is <c>multipart/form-data</c> and lands in the Inbox
-/// the way a typed capture does (D4): a Note is the capture event itself, flagged for triage; an
+/// the way a typed capture does (D4): a Spark is the capture event itself, flagged for triage; an
 /// Idea or a Problem is a subject made at once and flagged, with the capture event concerning it so
 /// the file shows in its Files section. Uploads use the bearer token, not cookies, so they need no
 /// antiforgery token. The bytes come back from <c>GET /api/artifacts/{id}/content</c>.
@@ -45,7 +45,7 @@ public static class CaptureEndpoints
 
     /// <summary>
     /// A document: the <c>file</c> field, with an optional <c>description</c> of why it matters, a
-    /// <c>type</c> (Note, the default; Idea or Problem) and, for an Idea or Problem, a <c>title</c>
+    /// <c>type</c> (Spark, the default; Idea or Problem) and, for an Idea or Problem, a <c>title</c>
     /// (the description's first line, else the filename, when left out). The same file captured
     /// again is the same capture, not a second one.
     /// </summary>
@@ -71,10 +71,10 @@ public static class CaptureEndpoints
     }
 
     /// <summary>
-    /// A voice note: the <c>transcript</c>, the <c>audio</c> recording and <c>keepAudio</c>, plus
+    /// A voice capture: the <c>transcript</c>, the <c>audio</c> recording and <c>keepAudio</c>, plus
     /// <c>type</c> and <c>title</c> as for a document. CAP-2's default keeps only the transcript, so
     /// the audio is stored only when <c>keepAudio</c> is true or there's no transcript to keep:
-    /// then the audio is required, and a note with no transcript is marked as needing one.
+    /// then the audio is required, and one with no transcript is marked as needing one.
     /// <c>concerning</c>, an item's id or URN, makes the capture concern it: the Reviews page's
     /// Dictate reflection sends its review, so the agent that files it knows which review it
     /// answers (reviews plan §4.1).
@@ -127,7 +127,7 @@ public static class CaptureEndpoints
 }
 
 /// <summary>
-/// What a document or voice capture wrote: the event, the stored file (none for a voice note
+/// What a document or voice capture wrote: the event, the stored file (none for a voice capture
 /// that keeps only its transcript), and the Idea or Problem made from it.
 /// </summary>
 public sealed class BinaryCaptureRow

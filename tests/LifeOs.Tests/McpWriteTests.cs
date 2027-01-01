@@ -231,7 +231,7 @@ public sealed class McpWriteTests(PostgresFixture postgres)
         var idea = await CallAsync(client, "capture", new() { ["text"] = $"A loft over the shed {ns}\nWith a ladder.", ["kind"] = "Idea" });
         var entry = await CallAsync(client, "add_journal_entry", new() { ["item"] = taskId.ToString(), ["text"] = $"Measured the site {ns}" });
 
-        Assert.Equal("note", note.GetProperty("kind").GetString());
+        Assert.Equal("spark", note.GetProperty("kind").GetString());
         Assert.Equal(taskId, note.GetProperty("concerns")[0].GetProperty("id").GetGuid());
         var made = idea.GetProperty("item");
         Assert.Equal((SubjectTypes.Idea, $"A loft over the shed {ns}"), (made.GetProperty("type").GetString(), made.GetProperty("title").GetString()));
@@ -416,7 +416,7 @@ public sealed class McpWriteTests(PostgresFixture postgres)
 
         Assert.All(new[] { hidden, unknown, empty, badKind }, r => Assert.True(r.IsError));
         Assert.Contains("no item has", Text(hidden), StringComparison.Ordinal);
-        Assert.Contains("note, idea or problem", Text(badKind), StringComparison.Ordinal);
+        Assert.Contains("spark, idea or problem", Text(badKind), StringComparison.Ordinal);
         Assert.Equal(0, await AgentEventsAsync(db));
     }
 

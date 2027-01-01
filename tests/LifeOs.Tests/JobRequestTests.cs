@@ -127,7 +127,7 @@ public sealed class JobRequestTests(PostgresFixture postgres)
         }
 
         var capture = await OnlyCaptureAsync(client);
-        await AssertRefusedAsync(host, capture, agent, "dictation or a typed note");
+        await AssertRefusedAsync(host, capture, agent, "dictation or a typed Spark");
 
         await using var owner = new NpgsqlConnection(db.ConnectionString);
         Assert.Equal(0, await owner.ExecuteScalarAsync<int>(new CommandDefinition(

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -15,12 +16,16 @@ namespace LifeOs.Desktop;
 public partial class PanelWindow : Window
 {
     private readonly StripWindow _strip;
+    private bool _closeOnSave;
 
     internal PanelWindow(StripWindow strip)
     {
         InitializeComponent();
         _strip = strip;
         DataContext = strip.Today;
+        SparkPart.DataContext = strip.Capture;
+        strip.Today.PropertyChanged += (_, _) => ShowSpark();
+        ShowSpark();
 
         nint handle = new WindowInteropHelper(this).EnsureHandle();
         Native.SetWindowLongPtr(handle, Native.GwlExStyle, Native.GetWindowLongPtr(handle, Native.GwlExStyle) | Native.WsExToolWindow);
@@ -28,9 +33,10 @@ public partial class PanelWindow : Window
         Native.DwmSetWindowAttribute(handle, 33, ref round, sizeof(int)); // Windows 11's corners and shadow; older ones refuse
 
         // A click on the strip is the strip's to answer, or it would close the panel and open it again.
+        // A recording stays in sight until it's dealt with.
         Deactivated += (_, _) =>
         {
-            if (!_strip.IsMouseOver)
+            if (!_strip.IsMouseOver && _strip.Capture.Typing)
             {
                 Hide();
             }
@@ -39,6 +45,7 @@ public partial class PanelWindow : Window
         {
             if (e.Key == Key.Escape)
             {
+                _strip.Capture.Discard(); // as the web's Escape does (CAP-1)
                 Hide();
             }
         };
@@ -46,6 +53,7 @@ public partial class PanelWindow : Window
 
     internal void Open(Screen screen, DockEdge edge)
     {
+        _closeOnSave = false;
         ShowChoices(screen);
         Place(screen, edge);
         Show();
@@ -74,16 +82,20 @@ public partial class PanelWindow : Window
         {
             Sections.ColumnDefinitions.Add(new ColumnDefinition());
             Sections.ColumnDefinitions.Add(new ColumnDefinition());
+            Sections.ColumnDefinitions.Add(new ColumnDefinition());
         }
         else
         {
             Sections.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            Sections.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             Sections.RowDefinitions.Add(new RowDefinition());
         }
 
-        NowPart.Margin = new Thickness(0, 0, top ? 32 : 0, 0);
-        Grid.SetRow(TodayPart, top ? 0 : 1);
-        Grid.SetColumn(TodayPart, top ? 1 : 0);
+        SparkPart.Margin = NowPart.Margin = new Thickness(0, 0, top ? 32 : 0, 0);
+        Grid.SetRow(NowPart, top ? 0 : 1);
+        Grid.SetColumn(NowPart, top ? 1 : 0);
+        Grid.SetRow(TodayPart, top ? 0 : 2);
+        Grid.SetColumn(TodayPart, top ? 2 : 0);
     }
 
     private void ShowChoices(Screen current)
@@ -124,6 +136,86 @@ public partial class PanelWindow : Window
             };
             button.Checked += (_, _) => _strip.Apply(pick(choice));
             into.Children.Add(button);
+        }
+    }
+
+    /// <summary>Nothing can be captured signed out; the draft waits in the model.</summary>
+    private void ShowSpark() => SparkPart.Visibility = _strip.Today.SignedIn ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>Puts the cursor in the Spark box, and closes the panel once that Spark is saved.</summary>
+    internal void FocusSpark()
+    {
+        _closeOnSave = true;
+        SparkBox.Focus();
+        SparkBox.CaretIndex = SparkBox.Text.Length;
+    }
+
+    /// <summary>Enter captures, or stops a recording; Ctrl+Enter and Shift+Enter break the line.</summary>
+    private async void OnSparkKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || Keyboard.Modifiers == ModifierKeys.Shift)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        if (_strip.Capture.Recording)
+        {
+            await StopAsync();
+        }
+        else if (Keyboard.Modifiers != ModifierKeys.None)
+        {
+            if (!_strip.Capture.Locked)
+            {
+                SparkBox.SelectedText = Environment.NewLine;
+                SparkBox.CaretIndex += Environment.NewLine.Length;
+            }
+        }
+        else
+        {
+            await SaveAsync();
+        }
+    }
+
+    private async void OnCapture(object sender, RoutedEventArgs e) => await SaveAsync();
+
+    private void OnDiscard(object sender, RoutedEventArgs e) => _strip.Capture.Discard();
+
+    private void OnPlay(object sender, RoutedEventArgs e) => _strip.Capture.Play();
+
+    private async void OnMic(object sender, RoutedEventArgs e)
+    {
+        if (_strip.Capture.Recording)
+        {
+            await StopAsync();
+        }
+        else if (_strip.Capture.Reviewing)
+        {
+            _strip.Capture.Discard(); // record it again
+            await _strip.Capture.RecordAsync();
+        }
+        else
+        {
+            await _strip.Capture.RecordAsync();
+        }
+    }
+
+    private void OnSpeechSettings(object sender, RoutedEventArgs e)
+        => Process.Start(new ProcessStartInfo("ms-settings:privacy-speech") { UseShellExecute = true })?.Dispose();
+
+    /// <summary>Stops, with the cursor in the words to check.</summary>
+    internal async Task StopAsync()
+    {
+        await _strip.Capture.StopAsync();
+        SparkBox.Focus();
+        SparkBox.CaretIndex = SparkBox.Text.Length;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (await _strip.Capture.SaveAsync() && _closeOnSave)
+        {
+            Hide();
         }
     }
 

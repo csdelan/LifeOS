@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace LifeOs.Cli.Commands;
 
 /// <summary>
-/// <c>bsk voice</c> — capture a voice note (CAP-2): one immutable <c>voice</c> event
+/// <c>bsk voice</c> — capture a voice capture (CAP-2): one immutable <c>voice</c> event
 /// whose artifact carries the audio bytes, with an optional transcript kept as the
 /// artifact's text sidecar. This closes the previously unreachable <c>voice</c> event
 /// kind. Transcription itself is app-side; the kernel stores the audio and whatever
@@ -35,7 +35,7 @@ internal static class VoiceCommand
             Description = "MIME type of the audio. Inferred from the extension when omitted."
         };
 
-        var command = new Command("voice", "Capture a voice note as one voice event with an audio artifact.");
+        var command = new Command("voice", "Capture a recording as one voice event with an audio artifact.");
         command.Options.Add(audioOption);
         command.Options.Add(transcriptOption);
         command.Options.Add(transcriptFileOption);
@@ -86,7 +86,7 @@ internal static class VoiceCommand
                     .CaptureVoiceAsync(new CaptureFile(bytes, filename, contentType), transcript, keepAudio: true,
                         cancellationToken: cancellationToken);
 
-                CaptureOutput.Write(asJson, captured.Stored!, filename, "Recorded voice note");
+                CaptureOutput.Write(asJson, captured.Stored!, filename, "Recorded voice capture");
                 return 0;
             });
         });

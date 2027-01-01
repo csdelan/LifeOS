@@ -180,7 +180,7 @@ public sealed class AgentWrites(
     public const string PersonField = "agent_person_id";
 
     /// <summary>
-    /// Puts <paramref name="text"/> in Chris's Inbox as a typed capture does (D4): a note is the
+    /// Puts <paramref name="text"/> in Chris's Inbox as a typed capture does (D4): a Spark is the
     /// capture event, flagged; an idea or a problem is made now from it and flagged.
     /// </summary>
     public async Task<AgentCapture> CaptureAsync(
@@ -190,7 +190,7 @@ public sealed class AgentWrites(
         var body = Body(text);
         if (!InboxFilingService.TryKind(kind, out var type))
         {
-            throw new McpException($"kind is note, idea or problem, not '{kind}'.");
+            throw new McpException($"kind is spark, idea or problem, not '{kind}'.");
         }
 
         var about = string.IsNullOrWhiteSpace(concerning) ? null : await FindAsync(concerning, "concerning", cancellationToken);
@@ -214,7 +214,7 @@ public sealed class AgentWrites(
     }
 
     /// <summary>
-    /// Clears a raw capture (a note or a voice note) from the Inbox, attention-only: the capture
+    /// Clears a raw capture (a Spark or a voice capture) from the Inbox, attention-only: the capture
     /// stays, and flagging it again brings it back. An Idea, a Problem or any other item isn't an
     /// agent's to dismiss. One that has already left the Inbox is left alone.
     /// </summary>
@@ -235,7 +235,7 @@ public sealed class AgentWrites(
         {
             var what = waiting.SubjectType is { } type ? $"{Article(type)} {type}" : $"{Article(waiting.EventKind ?? "")} {waiting.EventKind} capture";
             throw new McpException(
-                $"dismiss clears only a raw capture, a note or a voice note. {id} is {what}, which Chris triages himself in LifeOS.");
+                $"dismiss clears only a raw capture, a Spark or a voice capture. {id} is {what}, which Chris triages himself in LifeOS.");
         }
 
         await Kernel(agent).Triage.SetStateAsync(isEvent: true, id, TriageStates.Dismissed, cancellationToken);

@@ -35,7 +35,7 @@ describe("QuickCaptureDialog (fifth review R1)", () => {
       .mockImplementation(() => new Promise<void>((resolve) => (finish = resolve)));
     const onOpenChange = renderDialog();
 
-    const box = screen.getByLabelText("Note");
+    const box = screen.getByLabelText("Spark");
     fireEvent.change(box, { target: { value: "call the dentist" } });
     fireEvent.keyDown(box, { key: "Enter" });
     fireEvent.keyDown(box, { key: "Enter" });
@@ -51,7 +51,7 @@ describe("QuickCaptureDialog (fifth review R1)", () => {
     const capture = vi.spyOn(writes, "capture").mockRejectedValue(new Error("The network went away."));
     renderDialog();
 
-    const box = screen.getByLabelText("Note");
+    const box = screen.getByLabelText("Spark");
     fireEvent.change(box, { target: { value: "call the dentist" } });
     fireEvent.keyDown(box, { key: "Enter" });
     await screen.findByRole("alert");

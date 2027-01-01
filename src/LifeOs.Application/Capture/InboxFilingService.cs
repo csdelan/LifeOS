@@ -9,7 +9,7 @@ namespace LifeOs.Application.Capture;
 /// <summary>
 /// Puts a capture in the Inbox (D4), the same way from <c>bsk capture</c>, <c>bsk attach</c>,
 /// <c>bsk voice</c>, the web's typed, document and voice captures and an agent's <c>capture</c>
-/// (agent-access plan §5.2, code review CR7, CR44, CR63 and CR114). A Note flags the capture event
+/// (agent-access plan §5.2, code review CR7, CR44, CR63 and CR114). A Spark flags the capture event
 /// itself; a file captured again is the same capture, flagged only if it never reached the Inbox
 /// (one that was dealt with stays dealt with). An Idea or a Problem is made now with the event
 /// concerning it, and the item is what's flagged, in one write; a capture sent again finds it and
@@ -20,27 +20,38 @@ public sealed class InboxFilingService(
     CaptureService capture, AttachmentService attachments, SubjectService subjects, RelateService relate,
     TriageService triage, IHomeCalendar calendar, IEventReader events, EventSource eventSource)
 {
-    /// <summary>The capture kind that stays an event (D4); Idea and Problem are subject types.</summary>
-    public const string Note = "Note";
+    /// <summary>
+    /// The capture kind that stays an event (D4); Idea and Problem are subject types. Its event is
+    /// still a <see cref="EventKinds.Note"/>, which the log holds for good and other streams share.
+    /// </summary>
+    public const string Spark = "Spark";
 
-    /// <summary>The kind a capture is, as written: Note when none is given.</summary>
+    // What a Spark was called until 2027; a caller that still says it means the same.
+    private const string OldSpark = "Note";
+
+    /// <summary>The kind a capture is, as written: Spark when none is given.</summary>
     public static bool TryKind(string? type, out string kind)
     {
-        var wanted = string.IsNullOrWhiteSpace(type) ? Note : type.Trim();
-        kind = new[] { Note, SubjectTypes.Idea, SubjectTypes.Problem }
+        var wanted = string.IsNullOrWhiteSpace(type) ? Spark : type.Trim();
+        if (string.Equals(wanted, OldSpark, StringComparison.OrdinalIgnoreCase))
+        {
+            wanted = Spark;
+        }
+
+        kind = new[] { Spark, SubjectTypes.Idea, SubjectTypes.Problem }
             .FirstOrDefault(k => string.Equals(k, wanted, StringComparison.OrdinalIgnoreCase)) ?? "";
         return kind.Length > 0;
     }
 
-    /// <summary>The kind a capture is, as written (Note when none is given), or a refusal that says what it may be.</summary>
+    /// <summary>The kind a capture is, as written (Spark when none is given), or a refusal that says what it may be.</summary>
     public static string ParseKind(string? type)
         => TryKind(type, out var kind)
             ? kind
-            : throw new ArgumentException($"A capture is a Note, an Idea or a Problem, not '{type}'.");
+            : throw new ArgumentException($"A capture is a Spark, an Idea or a Problem, not '{type}'.");
 
     /// <summary>
     /// Captures <paramref name="text"/> as a note event and files it as <paramref name="type"/>
-    /// (Note when none is given; an Idea or a Problem is titled by its first line), concerning
+    /// (Spark when none is given; an Idea or a Problem is titled by its first line), concerning
     /// <paramref name="concerning"/> (an item's reference) when given, which is found before
     /// anything is written. Once the note is written, filing it runs to the end even if the caller
     /// has gone: a capture that's never flagged never reaches the Inbox. <paramref name="externalId"/>
@@ -93,9 +104,9 @@ public sealed class InboxFilingService(
     }
 
     /// <summary>
-    /// A voice note (CAP-2): by default only its <paramref name="transcript"/> is kept; the
+    /// A voice capture (CAP-2): by default only its <paramref name="transcript"/> is kept; the
     /// recording is stored when <paramref name="keepAudio"/> is true or there's no transcript to
-    /// keep, and then it's required, and a note with no transcript is marked as needing one.
+    /// keep, and then it's required, and one with no transcript is marked as needing one.
     /// Filed as <see cref="CaptureDocumentAsync"/> files, and as surely; an item named by
     /// <paramref name="concerning"/> that isn't there is refused before anything is stored.
     /// </summary>
@@ -111,7 +122,7 @@ public sealed class InboxFilingService(
         if ((keepAudio || needsTranscription) && audio is null)
         {
             throw new ArgumentException(needsTranscription
-                ? "A voice note with no transcript needs its recording, in a field named audio."
+                ? "A voice capture with no transcript needs its recording, in a field named audio."
                 : "Keep audio needs the recording, in a field named audio.");
         }
 
@@ -143,7 +154,7 @@ public sealed class InboxFilingService(
     /// <paramref name="about"/>, run to the end whatever the caller does (CR63): the phone that
     /// uploaded twenty minutes of dictation may have dropped by now. A capture stored before (a
     /// retried request, a file sent again) comes with <paramref name="earlier"/>, the items it
-    /// concerns: its Note is flagged only if it never reached the Inbox, so one Chris dealt with
+    /// concerns: its Spark is flagged only if it never reached the Inbox, so one Chris dealt with
     /// stays dealt with, and the Idea or Problem it was filed as is found there and not made again
     /// (CR68, CR114). Answers the Idea or Problem, and the other items the capture concerns.
     /// </summary>
@@ -154,7 +165,7 @@ public sealed class InboxFilingService(
         var none = CancellationToken.None;
         var concerns = earlier?.ToList() ?? [];
         SubjectRef? item = null;
-        if (kind == Note)
+        if (kind == Spark)
         {
             if (earlier is null)
             {
@@ -223,7 +234,7 @@ public sealed class InboxFilingService(
 
 /// <summary>
 /// What <see cref="InboxFilingService.CaptureAsync"/> wrote: the note event and its text, the kind
-/// it was filed as (Note, Idea or Problem), the Idea or Problem made from it, and the other items
+/// it was filed as (Spark, Idea or Problem), the Idea or Problem made from it, and the other items
 /// it concerns. A retried request is <paramref name="AlreadyWritten"/>, and these are its first
 /// capture's.
 /// </summary>
@@ -235,7 +246,7 @@ public sealed record CaptureFile(byte[] Bytes, string? Filename = null, string? 
 
 /// <summary>
 /// What a document or voice capture wrote: the event and its kind (<c>note</c> or <c>voice</c>),
-/// the kind it was filed as (Note, Idea or Problem), the stored file (none for a voice note that
+/// the kind it was filed as (Spark, Idea or Problem), the stored file (none for a voice capture that
 /// keeps only its transcript), the Idea or Problem made from it, and whether it needs a transcript.
 /// </summary>
 public sealed record FiledCapture(

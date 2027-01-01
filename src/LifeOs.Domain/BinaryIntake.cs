@@ -11,7 +11,7 @@ namespace LifeOs.Domain;
 /// </summary>
 public sealed record BinaryIntake
 {
-    /// <summary>A document or voice note captured to the Inbox; its event's payload is empty.</summary>
+    /// <summary>A document or voice capture captured to the Inbox; its event's payload is empty.</summary>
     public static readonly BinaryIntake Inbox = new("inbox", payloadKey: null);
 
     public static readonly BinaryIntake FoodPhoto = new("food_photo", "food_photo");

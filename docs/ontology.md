@@ -173,6 +173,8 @@ agents name a subject without quoting a raw UUID.
 `activity`, `measurement`, `interaction`, `state_change`, `archive_change`, `triage`,
 `ledger`, `attribute_change` }.
 
+A quick capture that stays a thought is a `note` event, which LifeOS shows as a **Spark** (CAP-1).
+
 Events are the raw stream of *what happened*: things I wrote or said, things observed about
 me, things measured, interactions, and — one special kind — `state_change`, the only way a
 subject's status ever moves (§5, invariant 8).

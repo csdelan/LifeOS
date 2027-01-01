@@ -11,15 +11,15 @@ internal static class CaptureCommand
     {
         var textArgument = new Argument<string>("text")
         {
-            Description = "The note text to capture."
+            Description = "The text to capture."
         };
 
         var typeOption = new Option<string?>("--type")
         {
-            Description = "Note (the default) stays a capture; Idea or Problem makes one from the text."
+            Description = "Spark (the default) stays a capture; Idea or Problem makes one from the text."
         };
 
-        var command = new Command("capture", "Capture free text as one immutable note event, flagged in the Inbox.");
+        var command = new Command("capture", "Capture free text as a Spark, flagged in the Inbox.");
         command.Arguments.Add(textArgument);
         command.Options.Add(typeOption);
         command.SetAction((parseResult, cancellationToken) =>
@@ -49,11 +49,11 @@ internal static class CaptureCommand
                 }
                 else if (item is null)
                 {
-                    Console.WriteLine($"Captured note {result.EventId}.");
+                    Console.WriteLine($"Captured Spark {result.EventId}.");
                 }
                 else
                 {
-                    Console.WriteLine($"Captured note {result.EventId} as {item.Type} {item.Urn}: {item.Title}");
+                    Console.WriteLine($"Captured {result.EventId} as {item.Type} {item.Urn}: {item.Title}");
                 }
 
                 return 0;

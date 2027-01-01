@@ -25,6 +25,38 @@
 
     <!-- PanelWindow.Arrange puts these one above the other beside a rail, or side by side under the top bar. -->
     <Grid x:Name="Sections">
+      <!-- The Spark box. PanelWindow gives it the CaptureModel. -->
+      <StackPanel x:Name="SparkPart">
+        <WrapPanel Margin="-11,0,0,6" IsEnabled="{Binding Ready}">
+          <RadioButton Content="Spark" IsChecked="{Binding IsSpark}" Style="{StaticResource Choice}" />
+          <RadioButton Content="Idea" IsChecked="{Binding IsIdea}" Style="{StaticResource Choice}" />
+          <RadioButton Content="Problem" IsChecked="{Binding IsProblem}" Style="{StaticResource Choice}" />
+        </WrapPanel>
+        <TextBox x:Name="SparkBox" Style="{StaticResource Field}" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}"
+                 Tag="{Binding Hint}" IsReadOnly="{Binding Locked}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="62" MaxHeight="130"
+                 VerticalScrollBarVisibility="Auto" SpellCheck.IsEnabled="True" PreviewKeyDown="OnSparkKey"
+                 AutomationProperties.Name="{Binding Kind}" />
+        <TextBlock Text="{Binding AudioNote}" Style="{StaticResource Caption}" Margin="0,6,0,0"
+                   Visibility="{Binding HasAudioNote, Converter={StaticResource Show}}" />
+        <Button Content="Open Windows speech settings" Style="{StaticResource Quiet}" Click="OnSpeechSettings" HorizontalAlignment="Left"
+                Margin="-14,0,0,0" Visibility="{Binding SpeechIsOff, Converter={StaticResource Show}}" />
+        <TextBlock Text="{Binding Error}" Foreground="{DynamicResource Attention}" TextWrapping="Wrap" Margin="0,6,0,0"
+                   Visibility="{Binding HasError, Converter={StaticResource Show}}" AutomationProperties.LiveSetting="Assertive" />
+        <DockPanel Margin="0,6,0,0" Visibility="{Binding Reviewing, Converter={StaticResource Show}}">
+          <Button DockPanel.Dock="Right" Content="Play" Style="{StaticResource Quiet}" MinHeight="34" Click="OnPlay" />
+          <CheckBox Content="Keep audio" Style="{StaticResource Check}" IsChecked="{Binding KeepAudio}" IsEnabled="{Binding MayChooseKeep}" />
+        </DockPanel>
+        <DockPanel Margin="0,6,0,16" LastChildFill="False">
+          <Button DockPanel.Dock="Right" Content="{Binding SaveText}" Style="{StaticResource Primary}" Click="OnCapture" IsEnabled="{Binding CanSave}" />
+          <Button DockPanel.Dock="Right" Content="Discard" Style="{StaticResource Quiet}" Click="OnDiscard"
+                  Visibility="{Binding HasDraft, Converter={StaticResource Show}}" />
+          <Button Style="{StaticResource Mic}" Height="40" Click="OnMic">
+            <Path Style="{StaticResource MicIcon}" />
+          </Button>
+          <TextBlock Text="{Binding Elapsed}" VerticalAlignment="Center" FontWeight="SemiBold" Margin="8,0,0,0" />
+        </DockPanel>
+      </StackPanel>
+
       <StackPanel x:Name="NowPart">
         <TextBlock Text="Focus" Style="{StaticResource Caption}" />
         <TextBlock Text="{Binding Focus}" Style="{StaticResource HeadingText}" FontSize="{DynamicResource HeadingSize}"

@@ -66,10 +66,12 @@ public sealed class McpGuide
         he set it at. At the capture level there are four. Each one adds, clears a capture from
         the Inbox, or links a review to its reflection; none changes or removes anything else.
 
-        - capture: a note, idea or problem in his Inbox, for him to triage like his own captures.
+        - capture: a Spark (a quick thought), idea or problem in his Inbox, for him to triage like
+          his own captures. A Spark is stored as an event of kind note, which is what inbox and
+          recent_changes call it.
           An idea or problem becomes an Idea or Problem item at once, titled by the first line.
         - add_journal_entry: an entry in an item's journal.
-        - dismiss: clears one raw capture (item_kind event, a note or voice note) from the Inbox
+        - dismiss: clears one raw capture (item_kind event, a Spark or voice capture) from the Inbox
           once you've dealt with it. The capture stays in LifeOS; flagging it again brings it back.
         - link_reflection: links a daily or weekly review to the note in his notes vault that
           answers it (its path, the vault's name and the note's summary), once you've filed the

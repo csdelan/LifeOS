@@ -179,7 +179,7 @@ describe("mock store reducers", () => {
 
   it("captures a document into Inbox with artifact metadata", () => {
     const file = new File(["statement"], "comcast.pdf", { type: "application/pdf" });
-    const result = captureDocument({ file, description: "Disputed charge", type: "Note" });
+    const result = captureDocument({ file, description: "Disputed charge", type: "Spark" });
     expect(result.kind).toBe("note");
     const item = getState().inbox.find((i) => i.itemId === result.eventId);
     expect(item?.attachment?.filename).toBe("comcast.pdf");
@@ -191,7 +191,7 @@ describe("mock store reducers", () => {
     const result = captureVoice({
       audioBlob: blob,
       transcript: "  ",
-      type: "Note",
+      type: "Spark",
       keepAudio: false,
       durationSeconds: 9,
     });
@@ -207,7 +207,7 @@ describe("mock store reducers", () => {
     const result = captureVoice({
       audioBlob: blob,
       transcript: "Park the phone in the kitchen.",
-      type: "Note",
+      type: "Spark",
       keepAudio: false,
     });
     expect(result.artifactId ?? null).toBeNull();
@@ -226,7 +226,7 @@ describe("mock store reducers", () => {
 
   it("files a related document onto the subject's Files list", () => {
     const file = new File(["notes"], "week-4.txt", { type: "text/plain" });
-    const created = captureDocument({ file, description: "Week 4 notes", type: "Note" });
+    const created = captureDocument({ file, description: "Week 4 notes", type: "Spark" });
     relateEvent(created.eventId, "proj-base");
     const files = filesForSubject("proj-base");
     expect(files.some((f) => f.filename === "week-4.txt")).toBe(true);

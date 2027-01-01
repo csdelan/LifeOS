@@ -22,8 +22,8 @@ public sealed class CaptureService(
         => CaptureBodyAsync(EventKinds.Journal, text, cancellationToken);
 
     /// <summary>
-    /// Captures a voice note whose audio isn't kept (CAP-2's transcript-only default) as one
-    /// <c>voice</c> event holding just the transcript. A voice note that keeps its audio goes
+    /// Captures a voice capture whose audio isn't kept (CAP-2's transcript-only default) as one
+    /// <c>voice</c> event holding just the transcript. A voice capture that keeps its audio goes
     /// through <see cref="AttachmentService.CaptureVoiceAsync"/> instead.
     /// </summary>
     public Task<CaptureResult> CaptureVoiceTranscriptAsync(string transcript, CancellationToken cancellationToken = default)

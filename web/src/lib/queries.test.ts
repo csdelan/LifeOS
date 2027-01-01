@@ -112,7 +112,7 @@ describe("a write's success", () => {
     await decorateWrites(answering({ deduplicated: true, subject: null }), qc).captureDocument({
       file: new File(["x"], "a.pdf"),
       description: "",
-      type: "Note",
+      type: "Spark",
     });
     await decorateWrites(answering({ changed: false }), qc).rename("s1", "Same title");
     expect(success.mock.calls).toEqual([["That file is already in LifeOS"]]);

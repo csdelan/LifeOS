@@ -120,7 +120,7 @@ export function CommandPalette({
               onCapture();
             }}
           >
-            Capture note / idea / problem
+            Capture Spark / idea / problem
             <CommandShortcut>Alt+N</CommandShortcut>
           </CommandItem>
           <CommandItem

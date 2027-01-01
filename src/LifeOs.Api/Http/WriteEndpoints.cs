@@ -448,7 +448,7 @@ public static class WriteEndpoints
     }
 
     /// <summary>
-    /// A typed capture: <c>text</c>, and <c>type</c> (Note, the default; Idea or Problem). A Note
+    /// A typed capture: <c>text</c>, and <c>type</c> (Spark, the default; Idea or Problem). A Spark
     /// is flagged in the Inbox; an Idea or Problem is made from the text and flagged, and the note
     /// event concerns it, as a document or voice capture does. A <c>requestId</c> (a UUID the
     /// page keeps while it retries the same capture) makes a retry finish the first call rather

@@ -830,8 +830,8 @@ export function dropInboxItem(itemRef: string) {
   emit();
 }
 
-/** A typed capture: a note, flagged, or an Idea or Problem made from it, as the kernel files it. */
-export function captureNote(text: string, type: CaptureKind = "Note") {
+/** A typed capture: a Spark, flagged, or an Idea or Problem made from it, as the kernel files it. */
+export function captureSpark(text: string, type: CaptureKind = "Spark") {
   const eventId = newId();
   const occurredAt = nowIso();
   state.events = [

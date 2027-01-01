@@ -64,7 +64,7 @@ function dictatesWithKeyboard(): boolean {
 
 /**
  * Voice capture (CAP-2). With `about`, it's a dictation about one item, such as a review's
- * reflection (reviews plan §4.1): a note that concerns the item, so the agent that files it knows
+ * reflection (reviews plan §4.1): a Spark that concerns the item, so the agent that files it knows
  * what it answers.
  */
 export function VoiceCaptureDialog({
@@ -77,7 +77,7 @@ export function VoiceCaptureDialog({
   about?: { id: string; title: string; description: string };
 }) {
   const [phase, setPhase] = useState<Phase>("idle");
-  const [kind, setKind] = useState<CaptureKind>("Note");
+  const [kind, setKind] = useState<CaptureKind>("Spark");
   const [transcript, setTranscript] = useState("");
   const [keepAudio, setKeepAudio] = useState(false);
   const [forceKeep, setForceKeep] = useState(false);
@@ -277,7 +277,7 @@ export function VoiceCaptureDialog({
     setPhase(keyboard ? "type" : "recording");
     setError(null);
     setTranscript("");
-    setKind("Note");
+    setKind("Spark");
     setKeepAudio(false);
     setForceKeep(false);
     setLevel(0);
@@ -304,7 +304,7 @@ export function VoiceCaptureDialog({
     setPlaybackUrl(null);
     blobRef.current = null;
     setTranscript("");
-    setKind("Note");
+    setKind("Spark");
     setKeepAudio(false);
     setForceKeep(false);
     setError(null);
@@ -332,7 +332,7 @@ export function VoiceCaptureDialog({
       await writes.captureVoice({
         audioBlob: blob ?? undefined,
         transcript: text,
-        type: about ? "Note" : kind,
+        type: about ? "Spark" : kind,
         keepAudio: keep,
         durationSeconds: durationRef.current || undefined,
         concerning: about?.id,
