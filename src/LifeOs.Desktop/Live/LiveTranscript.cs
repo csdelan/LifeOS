@@ -73,7 +73,8 @@ internal sealed class LiveTranscript(Func<ReadOnlyMemory<float>, CancellationTok
             return Forget(sound.Length, sound.Length - Frame * 3);
         }
 
-        IReadOnlyList<Heard> pieces = await listen(sound, cancellationToken);
+        // Without the silence after the last word, for which it would make up more.
+        IReadOnlyList<Heard> pieces = await listen(sound.AsMemory(0, Math.Min(sound.Length, spoke + Frame * 3)), cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         string words = Join(pieces);
         if (words.Length > 0)

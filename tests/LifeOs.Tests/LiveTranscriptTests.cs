@@ -27,6 +27,7 @@ public sealed class LiveTranscriptTests
         Assert.Equal(LiveTranscript.Rate, await live.ListenAsync(Talk(1), Ct));
         model.Hears = [new Heard(" Fix the latch.", 0)];
         Assert.Equal(0, await live.ListenAsync([.. Talk(2), .. Silence(1.5)], Ct));
+        Assert.Equal(LiveTranscript.Rate * 23 / 10, model.Longest);
         model.Hears = [new Heard(" Then sweep.", 0)];
         await live.ListenAsync(Talk(1), Ct);
 
