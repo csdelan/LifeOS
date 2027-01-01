@@ -19,6 +19,27 @@ describe("DailyMetricChart", () => {
     expect(marks[1]).toHaveClass("bg-steps-goal");
   });
 
+  it("keeps a gap beside every bar when spaced, however many there are", () => {
+    const year = Array.from({ length: 365 }, (_, i) => ({ ...bars[0], key: String(i) }));
+    render(<DailyMetricChart label="Drinks by day" bars={year} legend={[]} spaced />);
+    expect(screen.getAllByTestId("metric-bar").every((b) => b.classList.contains("w-[70%]"))).toBe(true);
+  });
+
+  it("draws a numbered line at every step, numbering fewer on a tall axis", () => {
+    const drinks: MetricBar[] = [{ key: "a", value: 3, tone: "bg-drinks", title: "Mon", text: "3 drinks", axis: "Mon" }];
+    const { rerender } = render(<DailyMetricChart label="Drinks" bars={drinks} legend={[]} top={5} gridStep={1} />);
+    expect(screen.getAllByTestId("metric-grid").map((l) => l.style.bottom)).toEqual(["20%", "40%", "60%", "80%"]);
+    for (const n of ["0", "1", "2", "3", "4", "5"]) expect(screen.getByText(n)).toBeInTheDocument();
+
+    rerender(<DailyMetricChart label="Drinks" bars={drinks} legend={[]} top={20} gridStep={1} />);
+    expect(screen.getAllByTestId("metric-grid")).toHaveLength(19);
+    expect(screen.getByText("18")).toBeInTheDocument();
+    expect(screen.queryByText("19")).toBeNull();
+
+    rerender(<DailyMetricChart label="Drinks" bars={drinks} legend={[]} top={5} />);
+    expect(screen.queryAllByTestId("metric-grid")).toHaveLength(0);
+  });
+
   it("breaks the average line where there's no average", () => {
     render(<DailyMetricChart label="Steps by day" bars={bars} average={[5_000, 5_500, null, 6_000]} legend={[]} />);
     // Only 5,000 → 5,500 is an unbroken run of two points; 6,000 stands alone.

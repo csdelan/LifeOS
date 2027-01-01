@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { averageText, drinkAxisTop, drinkTrend, drinkTrendFrom, DRINK_TREND_DAYS } from "@/lib/features/food/drink-trend";
+import { averageText, drinkAxisTop, drinkCardMaxRem, drinkTrend, drinkTrendFrom, DRINK_TREND_DAYS } from "@/lib/features/food/drink-trend";
 import { addDays, dayNumber } from "@/lib/dates";
 import type { DrinkDaysRead } from "@/lib/features/food/types";
 
@@ -33,6 +33,13 @@ describe("the range a tab shows (FOOD-8)", () => {
   });
 });
 
+describe("the card's width (FOOD-8)", () => {
+  it("is the Day view's left column for a week, and 1.25rem more for each day more", () => {
+    const width = (days: number) => drinkCardMaxRem(ago(days - 1), TODAY);
+    expect([7, 8, 28].map(width)).toEqual([22, 23.25, 48.25]);
+  });
+});
+
 describe("each day's drinks and averages (FOOD-8)", () => {
   it("averages a day with the 6, or the 29, before it, from days before the range too", () => {
     const data = read(ago(60), { [ago(30)]: 6, [ago(9)]: 3, [ago(8)]: 4, [ago(1)]: 7 });
@@ -61,8 +68,8 @@ describe("each day's drinks and averages (FOOD-8)", () => {
 });
 
 describe("the axis and the words", () => {
-  it("tops the axis at a whole number above the tallest bar", () => {
-    expect([0, 1, 3, 4, 5, 8, 12].map(drinkAxisTop)).toEqual([4, 4, 4, 6, 6, 10, 14]);
+  it("tops the axis one drink above the tallest bar", () => {
+    expect([0, 1, 3, 4, 5, 8, 12].map(drinkAxisTop)).toEqual([4, 4, 4, 5, 6, 9, 13]);
   });
 
   it("says an average to two decimals", () => {

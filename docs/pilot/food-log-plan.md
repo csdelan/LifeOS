@@ -719,6 +719,9 @@ axis."
 |---|---|
 | Where | The last card on the page, under the Day, Week and Month views alike. It always ends today, whatever day is on screen. |
 | The ranges | `N` weeks is the last `7 × N` days. `N` months runs from the day after the same date `N` months back, so 12 months is 365 days (366 over a leap day). Each tab remembers its range on the device; 4 weeks and 3 months at first. |
+| Its width | The card is as wide as its days need, not the whole page (Chris, 2027-01-01: "a 7 day chart can be pretty narrow"): a week is as wide as the Fasting, Diet XP and Sobriety streak cards (22rem), and each day more adds 1.25rem until it fills the page. Each bar takes 70% of its day, so the gap shows at every range. A phone uses its full width. |
+| Its axis | A letter under each day, M T W R F S S, and the date under each Monday (Chris, 2027-01-01). Where days are narrower than 9px the letters give way to a tick at each date, and the dates thin out evenly once they'd crowd (`WeekAxis`, `lib/week-axis.ts`). |
+| Its height | A faint numbered line at every whole drink, so a bar's height reads at a glance (Chris, 2027-01-01); the top is one drink above the tallest bar, and 4 at least. |
 | The averages | The mean of a day and the 6 (or 29) before it, read from before the range where needed, so the line starts at the range's first day. A day with no drink logged counts as 0. |
 | Today | Its bar is hatched, "so far", and it joins the averages once it's over, as in the sobriety streak (§7.3) and the steps average. |
 | The log's start | A day before the Food Log's first day is unknown, not 0. An average starts on the first day with its whole window in the log: the 7th, and the 30th. |

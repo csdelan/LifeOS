@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useState, type CSSProperties } from "react";
 import { DailyMetricChart, MetricTable, type MetricBar } from "@/components/charts/daily-metric-chart";
 import { ReadFailed } from "@/components/primitives/read-state";
 import { ListSkeleton } from "@/components/primitives/skeletons";
@@ -10,6 +10,7 @@ import { drinksText } from "@/lib/diet-score";
 import {
   averageText,
   drinkAxisTop,
+  drinkCardMaxRem,
   drinkTrend,
   drinkTrendFrom,
   LONG_AVERAGE,
@@ -19,6 +20,7 @@ import {
 } from "@/lib/features/food/drink-trend";
 import { useDrinkDays } from "@/lib/features/food/queries";
 import type { DrinkDaysRead } from "@/lib/features/food/types";
+import { useHomeToday } from "@/lib/home-day";
 import { usePersistedChoice } from "@/lib/view-state";
 
 const VIEW = "food.drinks";
@@ -59,7 +61,8 @@ function drinksWords(drinks: number | null, isToday: boolean): string {
  * The drinks chart (FOOD-8, food-log plan §9), under every view of the Food Log: a bar per day of
  * alcoholic drinks with the 7-day and 30-day simple moving averages over them. The Weekly tab shows
  * 1 to 4 weeks and the Monthly tab 1 to 12 months, each up to today and a day a bar; each tab
- * remembers its own range on this device. A Table view lists the days.
+ * remembers its own range on this device. The card is as wide as its days need (`drinkCardMaxRem`),
+ * so a week doesn't stretch across a large screen. A Table view lists the days.
  */
 export function DrinkTrendCard() {
   const titleId = useId();
@@ -69,15 +72,24 @@ export function DrinkTrendCard() {
   const [months, setMonths] = usePersistedChoice<string>(VIEW, "months", MONTHS, "3");
   const [mode, setMode] = useState<"chart" | "table">("chart");
   const weekly = tab === "weekly";
+  const homeToday = useHomeToday();
+  const today = read.data?.today ?? homeToday;
+  const from = drinkTrendFrom(tab, Number(weekly ? weeks : months), today);
 
   return (
-    <section aria-labelledby={titleId} data-tone="green" className="surface min-w-0 p-4">
+    <section
+      aria-labelledby={titleId}
+      data-tone="green"
+      className="surface min-w-0 p-4 sm:max-w-(--days-width)"
+      style={{ "--days-width": `${drinkCardMaxRem(from, today)}rem` } as CSSProperties}
+    >
       <Tabs value={tab} onValueChange={(next) => setTab(next as DrinkTrendTab)} className="gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        {/* The controls start at the left at every width, so the card's edge moving doesn't move them. */}
+        <div className="space-y-2">
           <h2 id={titleId} className="type-scale-section text-muted-foreground">
             Alcoholic drinks by day
           </h2>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <TabsList aria-label="Drinks history">
               {TABS.map((t) => (
                 <TabsTrigger key={t.id} value={t.id} className="min-h-11 px-2.5 md:min-h-0">
@@ -179,6 +191,9 @@ function DrinkTrend({
       <DailyMetricChart
         label={label}
         bars={bars}
+        spaced
+        gridStep={1}
+        days={days.map((d) => d.day)}
         average={days.map((d) => d.shortAverage)}
         longAverage={days.map((d) => d.longAverage)}
         top={drinkAxisTop(Math.max(0, ...days.map((d) => d.drinks ?? 0)))}

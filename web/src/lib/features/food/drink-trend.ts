@@ -1,5 +1,5 @@
 /** The drinks chart's days and averages (FOOD-8, food-log plan §9). */
-import { addDays, addMonths, daysInMonth, startOfMonth } from "@/lib/dates";
+import { addDays, addMonths, dayNumber, daysInMonth, startOfMonth } from "@/lib/dates";
 import type { DrinkDaysRead } from "@/lib/features/food/types";
 
 /** The two simple moving averages drawn over the bars, in days. */
@@ -36,6 +36,16 @@ export function drinkTrendFrom(tab: DrinkTrendTab, count: number, today: string)
 }
 
 /**
+ * The card's widest, in rem, for a range starting `from`: a week is as wide as the Day view's left
+ * column (22rem: Fasting, Diet XP and the streak), and each day more adds 1.25rem, so a day keeps
+ * about the same width until the range fills the page.
+ */
+export function drinkCardMaxRem(from: string, today: string): number {
+  const days = dayNumber(today) - dayNumber(from) + 1;
+  return 22 + (days - 7) * 1.25;
+}
+
+/**
  * Every day from `from` to today with its drinks and both averages. An average counts whole days
  * only, as the sobriety streak does (§7.3): today has none until it's over. A day in the log with
  * no drink logged counts as 0.
@@ -65,9 +75,9 @@ export function drinkTrend(read: DrinkDaysRead, from: string): DrinkTrendDay[] {
   return days;
 }
 
-/** The axis's top, a whole number of drinks above the tallest bar: 4 at least, so one drink doesn't fill the chart. */
+/** The axis's top, one drink above the tallest bar: 4 at least, so one drink doesn't fill the chart. */
 export function drinkAxisTop(most: number): number {
-  return Math.max(4, Math.ceil((most + 1) / 2) * 2);
+  return Math.max(4, most + 1);
 }
 
 /** An average in words: "0.43", "1.5", "2". */

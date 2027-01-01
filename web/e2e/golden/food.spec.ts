@@ -179,6 +179,20 @@ test.describe("golden paths: the Food Log", () => {
     await expect(drinks.getByTestId("metric-column")).toHaveCount(28);
     await drinks.getByRole("group", { name: /, last 4 weeks\./ }).focus();
     await expect(drinks.getByText("Today: 4 drinks so far")).toBeAttached();
+    // A week is as wide as the cards in the Day view's left column, and more days are wider.
+    const width = async () => (await drinks.boundingBox())!.width;
+    const month = await width();
+    await drinks.getByRole("group", { name: "Weeks" }).getByRole("button", { name: "1" }).click();
+    await expect(drinks.getByTestId("metric-column")).toHaveCount(7);
+    const week = await width();
+    // A letter a day, and the date under the week's Monday.
+    await expect(drinks.getByTestId("week-axis-letters").locator("span")).toHaveCount(7);
+    await expect(drinks.getByTestId("week-axis-date")).toHaveCount(1);
+    expect(week).toBeLessThan(month);
+    await page.getByRole("group", { name: "View" }).getByRole("button", { name: "Day" }).click();
+    const streak = page.getByRole("region", { name: /^Sobriety streak/ });
+    await expect(streak).toBeVisible();
+    expect(Math.abs((await streak.boundingBox())!.width - week)).toBeLessThan(2);
     await drinks.getByRole("tab", { name: "Monthly" }).click();
     await drinks.getByRole("group", { name: "Months" }).getByRole("button", { name: "12" }).click();
     await expect(drinks.getByRole("group", { name: /, last 12 months\./ })).toBeVisible();

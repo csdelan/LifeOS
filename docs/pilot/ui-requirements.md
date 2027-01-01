@@ -3721,6 +3721,12 @@ Build:      built
 - "The weekly tab should show weeks of history (1-4 selectable), and the monthly tab should show
   months of history (1-12 selectable). But both charts' X axis is measured in days. so for a 12
   month view, there are 365 days shown on the X axis."
+- "Let's adjust the maximum width of the chart depending on how many days are actually currently
+  shown on the X-Axis." A week is about as wide as the Day view's left column, and more days are
+  wider. (2027-01-01)
+- "What about having each week's date shown, but then sub-intervals are just MTWRFSS?" (2027-01-01)
+- "more intervals on the Y axis with a horizontal line for each drink so I can easily see at a
+  glance how tall each daily bar is" (2027-01-01)
 
 **Ontology fit (Claude):**
 - Maps to: a read-only fold over the drinks FOOD-6 flags; nothing new is stored.

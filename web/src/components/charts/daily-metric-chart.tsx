@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { cn } from "@/lib/utils";
 import { useChartCursor } from "@/components/charts/use-chart-cursor";
+import { WeekAxis } from "@/components/charts/week-axis";
 
 /** A clean axis top at or above `n`: 100, 125, 150, 200, 250, 300, 400, 500, 600, 800, 1,000… */
 function niceTop(n: number): number {
@@ -120,6 +121,9 @@ export function DailyMetricChart({
   stepsLabel,
   legend,
   onSelect,
+  spaced = false,
+  days,
+  gridStep,
   top: fixedTop,
   formatValue = (n) => n.toLocaleString(),
   className,
@@ -138,6 +142,12 @@ export function DailyMetricChart({
   stepsLabel?: string;
   legend: MetricLegendItem[];
   onSelect?: (index: number) => void;
+  /** Each bar takes 70% of its day's width, so the gap beside it shows at every width. */
+  spaced?: boolean;
+  /** Each bar's day, where a bar is a day: the axis then marks the weeks (`WeekAxis`), not only its ends and middle. */
+  days?: string[];
+  /** A faint line across the chart, numbered on the axis, every this many: each whole drink. */
+  gridStep?: number;
   /** A fixed axis top (a score's 100); otherwise a clean number above the tallest mark. */
   top?: number;
   /** How the axis says a value: "7,500", or "8 h". */
@@ -155,6 +165,10 @@ export function DailyMetricChart({
   // Up to three months (92 or 93 days) each day keeps a gap beside it; past that there's no room.
   const dense = bars.length > 93;
   const shown = hovered != null ? bars[hovered] : null;
+  // The lines between 0 and the top, which the axis has already. Numbers closer than about 12px
+  // would touch, so a tall axis numbers every other line, or fewer.
+  const grid = gridStep ? Array.from({ length: Math.ceil(top / gridStep) - 1 }, (_, i) => (i + 1) * gridStep) : [];
+  const numberEvery = Math.ceil((grid.length + 1) / 16);
   // Back to front: the longer average lies under the shorter.
   const lines = [
     { testId: "metric-long-average", stroke: "stroke-metric-average-long", runs: lineRuns(longAverage ?? [], top) },
@@ -170,6 +184,13 @@ export function DailyMetricChart({
       <div className="flex gap-2">
         <div className="relative h-48 w-10 shrink-0 text-right text-[0.625rem] tabular-nums text-muted-foreground" aria-hidden>
           <span className="absolute right-0 top-0 -translate-y-1/2">{formatValue(top)}</span>
+          {grid
+            .filter((_, i) => (grid.length - i) % numberEvery === 0)
+            .map((v) => (
+              <span key={v} className="absolute right-0 translate-y-1/2" style={{ bottom: `${(v / top) * 100}%` }}>
+                {formatValue(v)}
+              </span>
+            ))}
           {references.map((r) => (
             <span
               key={r.label}
@@ -196,8 +217,17 @@ export function DailyMetricChart({
             onSelect && "cursor-pointer",
           )}
         >
-          <div className="absolute inset-x-0 top-0 border-t border-foreground/8" aria-hidden />
-          <div className={cn("absolute inset-0 flex items-end", dense ? "gap-0" : "gap-[2px]")} aria-hidden>
+          <div className={cn("absolute inset-x-0 top-0 border-t", gridStep ? "border-foreground/15" : "border-foreground/8")} aria-hidden />
+          {grid.map((v) => (
+            <div
+              key={v}
+              data-testid="metric-grid"
+              className="pointer-events-none absolute inset-x-0 border-t border-foreground/15"
+              style={{ bottom: `${(v / top) * 100}%` }}
+              aria-hidden
+            />
+          ))}
+          <div className={cn("absolute inset-0 flex items-end", dense || spaced ? "gap-0" : "gap-[2px]")} aria-hidden>
             {bars.map((b, i) => (
               <div
                 key={b.key}
@@ -219,7 +249,7 @@ export function DailyMetricChart({
                     data-testid="metric-bar"
                     data-partial={b.partial ? "" : undefined}
                     className={cn(
-                      "w-full max-w-6",
+                      spaced ? "w-[70%]" : "w-full max-w-6",
                       !dense && !(b.stack && b.stack.value > 0) && "rounded-t-[4px]",
                       b.tone,
                       b.partial && "metric-so-far",
@@ -311,11 +341,15 @@ export function DailyMetricChart({
       </div>
       <div className="flex gap-2 pt-1 text-[0.625rem] tabular-nums text-muted-foreground" aria-hidden>
         <div className="w-10 shrink-0" />
-        <div className="flex min-w-0 flex-1 justify-between">
-          <span>{bars[0]?.axis ?? ""}</span>
-          <span>{middle?.axis ?? ""}</span>
-          <span>{bars.length > 1 ? bars[bars.length - 1].axis : ""}</span>
-        </div>
+        {days ? (
+          <WeekAxis days={days} lastLabel={bars[bars.length - 1]?.axis ?? ""} />
+        ) : (
+          <div className="flex min-w-0 flex-1 justify-between">
+            <span>{bars[0]?.axis ?? ""}</span>
+            <span>{middle?.axis ?? ""}</span>
+            <span>{bars.length > 1 ? bars[bars.length - 1].axis : ""}</span>
+          </div>
+        )}
       </div>
       <p id={readoutId} className="sr-only" aria-live="polite">
         {shown ? `${shown.title}: ${shown.text}${shown.detail ? `; ${shown.detail}` : ""}` : ""}
