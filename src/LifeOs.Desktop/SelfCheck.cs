@@ -146,17 +146,8 @@ internal static class SelfCheck
 
     private static void Picture(Window window, string path)
     {
-        FrameworkElement content = (FrameworkElement)window.Content;
-        DrawingVisual page = new();
-        using (DrawingContext draw = page.RenderOpen())
-        {
-            Rect all = new(0, 0, window.ActualWidth, window.ActualHeight);
-            draw.DrawRectangle(window.Background, null, all);
-            draw.DrawRectangle(new VisualBrush(content) { Stretch = Stretch.None, AlignmentX = AlignmentX.Left, AlignmentY = AlignmentY.Top }, null, all);
-        }
-
         RenderTargetBitmap image = new((int)window.ActualWidth, (int)window.ActualHeight, 96, 96, PixelFormats.Pbgra32);
-        image.Render(page);
+        image.Render(window);
         PngBitmapEncoder png = new() { Frames = { BitmapFrame.Create(image) } };
         using FileStream file = File.Create(path);
         png.Save(file);
