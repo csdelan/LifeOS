@@ -62,6 +62,7 @@ import { RelationshipsTab } from "./relationships-tab";
 import { TagsTab } from "./tags-tab";
 import { HistoryTab } from "./history-tab";
 import { OverviewTab } from "./overview-tab";
+import { QuickDate, QuickStatus } from "./quick-fields";
 import { useWriteAction } from "@/lib/write-action";
 import { formRefusal } from "@/lib/form-refusal";
 import { normalizeTitle } from "@/lib/titles";
@@ -223,13 +224,17 @@ function ItemDetail({
   // Each write waits for the one before it, and the first refusal stops the rest and is said
   // beside Save, with the panel left open on what was typed.
   async function writeSave(values: SubjectFormValues) {
+    // Each field is compared with what the form opened with, never with the item as it is now: the
+    // timer's Complete, an agent or another window can change the item while it's edited, and a
+    // field left alone here mustn't put the old value back (BROWSE-2).
+    const shown = form.formState.defaultValues as SubjectFormValues | undefined;
     // Rename first, so a refused rename (two Problems can't share a title) stops the
     // save before any other field changes — the same order the Pilot's Edit uses.
     const nextTitle = normalizeTitle(values.title);
-    if (nextTitle && nextTitle !== subject.title) {
+    if (nextTitle && nextTitle !== normalizeTitle(shown?.title ?? subject.title)) {
       await writes.rename(subject.id, nextTitle);
     }
-    const attrs = changedAttrs(subject.type, values, form.formState.defaultValues as SubjectFormValues | undefined);
+    const attrs = changedAttrs(subject.type, values, shown);
     if (Object.keys(attrs).length > 0) {
       await writes.setAttributes(subject.id, attrs);
     }
@@ -244,12 +249,12 @@ function ItemDetail({
     }
     setTargetDraft({});
     const nextStatus = values.status || defaultStatus(subject.type);
-    if (nextStatus && nextStatus !== (subject.status || defaultStatus(subject.type))) {
+    if (nextStatus && nextStatus !== (shown?.status || subject.status || defaultStatus(subject.type))) {
       await writes.setStatus(subject.id, nextStatus);
     }
     // The repeat pattern is its own write (D8), sent only when it changed. A Task's start
     // (the first date it repeats from) goes with it (TASKS-3).
-    const saved = form.formState.defaultValues?.attrs;
+    const saved = shown?.attrs;
     const patternChanged = !sameRecurrence(values.attrs.recurrence, saved?.recurrence);
     const startChanged =
       subject.type === "Task" && !!values.attrs.recurrence && (values.attrs.start ?? "") !== (saved?.start ?? "");
@@ -263,7 +268,6 @@ function ItemDetail({
     // Parents and people as the form now has them, against what it showed: a new item's create
     // makes the same writes (lib/subject-save.ts). An Appointment's attendees are involved, and a
     // Goal's old identity statement is let go.
-    const shown = form.formState.defaultValues as SubjectFormValues | undefined;
     await applyRelationshipWrites(
       relationshipWrites(
         subject.type,
@@ -304,6 +308,9 @@ function ItemDetail({
   // A repeating Task (TASKS-3): its series holds the pattern; each repetition is the Task done.
   const repeating = subject.repeating ?? null;
   const series = !!repeating?.isSeries;
+  // The one date beside the status: the field it's kept in, which a click changes.
+  const headDate = cfg.fields.find((f) => ["target_date", "due", "date"].includes(f.key));
+  const headDay = headDate?.key === "target_date" ? subject.targetDate : subject.due;
   const repeats = repeating ? repeatLabel(repeating.recurrence) : null;
   // Each opening of the picker starts afresh from the title.
   function chooseCover() {
@@ -420,19 +427,21 @@ function ItemDetail({
           <h2 className="mt-2 font-heading text-2xl leading-tight">{subject.title}</h2>
         )}
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
-          <StatusPill status={subject.status || defaultStatus(subject.type) || null} />
-          <DateChip
-            date={
-              subject.type === "Goal" || subject.type === "Project"
-                ? subject.targetDate
-                : series
-                  ? repeating?.nextDue
-                  : subject.due
-            }
-            kind={subject.type === "Goal" || subject.type === "Project" ? "target" : "due"}
-            // A series' date is its open repetition's, which a stopped series can still owe.
-            closed={!series && isTerminal(subject.status)}
-          />
+          {editing || (isHabit && !habit) ? (
+            <StatusPill status={subject.status || defaultStatus(subject.type) || null} />
+          ) : (
+            <QuickStatus subject={subject} habit={habit} label="Change status" />
+          )}
+          {!editing && !series && headDate && headDay ? (
+            <QuickDate subject={subject} field={headDate} value={headDay} label={`Change ${headDate.label.toLowerCase()}`} />
+          ) : (
+            <DateChip
+              date={series ? repeating?.nextDue : headDay}
+              kind={headDate?.key === "target_date" ? "target" : "due"}
+              // A series' date is its open repetition's, which a stopped series can still owe.
+              closed={!series && isTerminal(subject.status)}
+            />
+          )}
           {repeats ? (
             <span className="inline-flex items-center gap-1 text-[0.75rem] text-muted-foreground">
               <RepeatIcon className="size-3" aria-hidden />

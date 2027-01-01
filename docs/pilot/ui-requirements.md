@@ -494,6 +494,10 @@ the columns shown.
 - The detail pane should show an Edit action only when the selected item is editable.
 - Edit mode should provide explicit Save and Cancel actions. Do not save automatically as
   individual fields change.
+- The status, the dates, the area and a Task's priority change without Edit: each is a click and
+  a pick, saved at once (2027-01-01: "this takes 4-5 clicks to set a date. Editing a date or
+  status should not require 'edit' mode, as these are just quick, frequent changes"). Edit stays
+  for what is typed and for what is saved as a set (the repeat, the bounty, the parents).
 - If I try to select another item, leave Browse, or close the window while edits are unsaved,
   prompt me to **Save**, **Discard**, or **Cancel** the navigation.
 - Saving should return the detail pane to read-only mode and refresh the item list with any
@@ -542,6 +546,18 @@ the columns shown.
   URN, Area or tags, in any order; titles starting with it come first, archived items last;
   the best 50 show. Identity Statements, Goals, Projects and Tasks open on the Map as before;
   every other type opens in Browse on its type.
+- Quick fields (web, 2027-01-01): while the item isn't being edited, its status and its date are
+  controls in the header, and its status, area, priority and Dates are on the Overview
+  (`quick-fields.tsx`, `isQuickField`). A date opens a month with Today, Tomorrow, Next week and
+  Clear; a typed one waits for Enter or Set, since the browser reports half-typed years and every
+  change stays in the log. Closing an item offers Undo for ten seconds. Undo puts the status back,
+  so what it paid is reversed, but a stopped timer stays stopped and a repetition already made
+  stays; stopping a repeating Task offers none, since starting it again counts from today.
+  Established still asks first, and a Goal made Active with no target date asks for one. A
+  repeat's own dates (Repeats from, a Habit's start and end) stay in Edit with the pattern. Chris
+  weighed removing Edit altogether and kept it: text that saves itself has no Cancel, and a half
+  set repeat would re-date the open repetition. Save writes only what was changed in the form, so
+  a status or title changed meanwhile (the timer, an agent) isn't put back.
 - Overview layout (web, 2026-11-15): the detail's Overview is in titled groups. Free text
   (description, statement, notes) comes first as prose, left out while empty until Edit; then
   Details (status first, area last), Dates (When for an Appointment) and a Habit's loop, each a
@@ -1124,7 +1140,7 @@ too. Web only, no kernel change.
   **Goal / Project**, and **Tags**. Apply changes immediately and remember this tab's filter
   state following NAV-1.
 - Selecting a Task should show its read-only detail, with explicit Edit and Save / Cancel
-  behavior following BROWSE-2.
+  behavior following BROWSE-2, whose quick fields change its status and dates without Edit.
 - Multi-select and bulk actions are not required for Pilot. They may be reconsidered for a
   later phase after single-item workflows have been validated.
 
@@ -1155,6 +1171,9 @@ Build:      built
 - Every Task offers the timer, but it stays quiet until used: one row with **Start**.
 - **Start** begins a session. **Pause** keeps the session open and **Resume** continues it.
   **Stop** closes the session. **Complete** stops the timer and marks the Task Completed.
+- **Start** on a Not started Task starts the clock, then asks "Move <task> to In progress?"
+  (2027-01-01). Leave as is keeps the status, and the next Start asks again. Resume doesn't ask,
+  nor does Start on a Task in any other status (Waiting stays Waiting).
 - **Complete** asks first ("Complete <task>? … To stop for now and come back to it later,
   use Stop instead."), since it closes the Task and pays its reward, while **Stop** beside it
   only ends the session (2026-10-28: a Complete clicked for a Stop closed a task Chris meant
@@ -1184,14 +1203,14 @@ Build:      built
   lock with an expected-state check, so a stale write from another window is refused with
   409); `bsk timer <start|pause|resume|stop|complete|show> <task>`; `GET /api/timers`;
   `POST /api/timer`.
-- Implications: starting a timer does not change Status — In progress stays a deliberate
-  choice. Complete is the one status shortcut, and it sits on the timer in the Task detail,
+- Implications: starting a timer does not change Status by itself, in the kernel or `bsk timer`;
+  the web asks, and a yes is an ordinary status change. Complete is the one action that moves it
+  without a second write, and it sits on the timer in the Task detail,
   not on the Tasks toolbar (TASKS-1). Events are append-only, so a mistaken start or stop
   stays in history; a correction would be a new kind of event.
 - Recorded time can pay: a Task priced for time on the timer (REWARD-1's `timed` trigger)
   earns once per X minutes the timer recorded before it was completed.
-- Open decisions: manual time entry / correction; whether Start should also move a
-  Not started Task to In progress.
+- Open decisions: manual time entry / correction.
 
 
 ### TASKS-3 — Tasks repeat on calendar dates, once a week, or after the last completion

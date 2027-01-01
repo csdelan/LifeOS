@@ -22,6 +22,7 @@ import type { SubjectType, TaskRepeat } from "@/lib/production-ui-types";
 import {
   NONE,
   areaSelectValue,
+  dateKind,
   formConfig,
   statusOptionsFor,
   subGoalDateWarning,
@@ -494,15 +495,7 @@ export function FieldBlock({
         ) : attr ? (
           <DateChip
             date={attr}
-            kind={
-              field.key === "target_date"
-                ? "target"
-                : field.key === "scheduled"
-                  ? "scheduled"
-                  : field.key === "due"
-                    ? "due"
-                    : "plain"
-            }
+            kind={dateKind(field.key)}
             closed={isTerminal(form.watch("status"))}
           />
         ) : (

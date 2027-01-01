@@ -8,6 +8,7 @@ import { useWriteAction } from "@/lib/write-action";
 /**
  * Runs timer actions with a pending flag and the user-facing messages: which other
  * timer a start paused, the time recorded on Complete, and the kernel's refusal text.
+ * `run` answers with the result, or undefined when the action was refused.
  */
 export function useTimerControl(taskId: string) {
   const writes = useWrites();
@@ -16,7 +17,7 @@ export function useTimerControl(taskId: string) {
 
   async function run(action: TimerAction) {
     setPending(action);
-    await timing.run(
+    const result = await timing.run(
       () => writes.timer(taskId, action),
       (result) => {
         for (const other of result.paused) toast(`Paused the timer on ${other.title}`);
@@ -31,6 +32,7 @@ export function useTimerControl(taskId: string) {
       },
     );
     setPending(null);
+    return result;
   }
 
   return { run, pending };

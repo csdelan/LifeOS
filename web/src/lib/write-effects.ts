@@ -56,6 +56,8 @@ export interface Effect<K extends Name> {
   refreshes?: (args: Args<K>, answer?: Answer<K>) => QueryKeys | typeof EVERYTHING;
   /** What it says when it lands, or nothing. */
   says?: (answer: Answer<K>, args: Args<K>) => string | null | undefined;
+  /** Its success toast's id, so a caller that knows more (how to undo it) can replace it rather than add one. */
+  toastId?: (args: Args<K>) => string;
   /** A warning it lands with, beside its success. */
   warns?: (answer: Answer<K>) => string | null | undefined;
   /** It can earn or give back: its answer's awards and level changes are announced. */
@@ -129,6 +131,10 @@ function capturedMoves(type: string | undefined, subject: { id: string } | null 
   ];
 }
 
+/** What a status change says, and its toast's id: a quick change replaces it with one that has Undo (BROWSE-2). */
+export const statusMessage = (status: string) => `Status → ${status}`;
+export const statusToastId = (subject: string) => `status:${subject}`;
+
 /** A food write: it says what it did and what it earned, gave back or re-scored. */
 const foodWrite = {
   says: (result: FoodWriteResult) => foodWriteMessage(result),
@@ -175,7 +181,8 @@ export const writeEffects: { [K in Name]: Effect<K> } = {
   },
   setStatus: {
     optimistic: (qc, [subject, status]) => optimisticStatus(qc, subject, status),
-    says: (_, [, status]) => `Status → ${status}`,
+    says: (_, [, status]) => statusMessage(status),
+    toastId: ([subject]) => statusToastId(subject),
     earns: true,
     // A status change can earn or give back (REWARD-1), so the wallet moves too; a habit's
     // graduates it off the daily list; closing a Task stops its timer.
@@ -341,6 +348,7 @@ export const writeEffects: { [K in Name]: Effect<K> } = {
 type AnyEffect = {
   refreshes?: (args: unknown[], answer?: unknown) => QueryKeys | typeof EVERYTHING;
   says?: (answer: unknown, args: unknown[]) => string | null | undefined;
+  toastId?: (args: unknown[]) => string;
   warns?: (answer: unknown) => string | null | undefined;
   earns?: true | { lostBecause: string };
   optimistic?: (qc: QueryClient, args: unknown[]) => void;
@@ -378,7 +386,12 @@ async function run(qc: QueryClient, effect: AnyEffect, write: () => Promise<unkn
   try {
     effect.lands?.(qc, answer);
     const message = effect.says?.(answer, args);
-    if (message) toast.success(message);
+    if (message) {
+      // A toast that replaces one of its id keeps what it doesn't name, so an earlier Undo is named away.
+      const id = effect.toastId?.(args);
+      if (id) toast.success(message, { id, action: undefined, description: undefined, duration: undefined });
+      else toast.success(message);
+    }
     const warning = effect.warns?.(answer);
     if (warning) toast.warning(warning);
     if (effect.earns) {

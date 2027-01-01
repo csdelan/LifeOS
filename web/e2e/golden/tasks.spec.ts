@@ -90,11 +90,16 @@ test.describe("golden paths: repeating tasks and timers", () => {
     await expect(page.getByRole("heading", { name: "Buy race shoes" })).toBeVisible();
     const timer = page.getByRole("region", { name: "Timer", exact: true });
     await timer.getByRole("button", { name: "Start" }).click();
+    // The clock starts, then it asks about the status; a no leaves it and it's asked next time.
+    const offer = page.getByRole("alertdialog", { name: "Move Buy race shoes to In progress?" });
+    await offer.getByRole("button", { name: "Leave as is" }).click();
     await expect(timer.getByText("Running", { exact: true })).toBeVisible();
 
     // Stop ends the session and leaves the task open.
     await timer.getByRole("button", { name: "Stop" }).click();
     await timer.getByRole("button", { name: "Start" }).click();
+    await offer.getByRole("button", { name: "Move to In progress" }).click();
+    await expect(page.getByRole("combobox", { name: "Status", exact: true })).toHaveText("In progress");
     await expect(timer.getByText("Running", { exact: true })).toBeVisible();
 
     // Complete closes it, so it asks first; Cancel changes nothing.
@@ -109,6 +114,26 @@ test.describe("golden paths: repeating tasks and timers", () => {
     // A closed task isn't timed until it's reopened.
     await expect(timer.getByText("Reopen the task to time it.")).toBeVisible();
     await expect(timer.getByRole("button", { name: "Start" })).toHaveCount(0);
+  });
+
+  test("dates and status change without Edit, and completing can be undone (BROWSE-2)", async ({ page }) => {
+    await page.clock.install({ time: new Date("2026-10-21T12:00:00") });
+    await page.goto("/browse?type=Task&selected=task-shoes");
+    await expect(page.getByRole("heading", { name: "Buy race shoes" })).toBeVisible();
+
+    await page.getByRole("button", { name: /^Due date:/ }).click();
+    await page.getByRole("dialog", { name: "Due date" }).getByRole("button", { name: /Oct 30/ }).click();
+    await expect(page.getByRole("button", { name: /^Due date:/ })).toContainText("Oct 30");
+
+    const status = page.getByRole("combobox", { name: "Status", exact: true });
+    await status.click();
+    await page.getByRole("option", { name: "Completed", exact: true }).click();
+    await expect(status).toHaveText("Completed");
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(status).toHaveText("Not started");
+    // The Undo went with the move it undid.
+    await expect(page.getByText("Status → Not started")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Undo" })).toHaveCount(0);
   });
 
   test("a repeating task is one node on the Map, and a review counts its weeks", async ({ page }) => {

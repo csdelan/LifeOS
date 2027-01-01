@@ -222,6 +222,7 @@ describe("SubjectDetail task timer", () => {
     await waitFor(() => expect(start).toBeEnabled(), { timeout: 4000 });
 
     await user.click(start);
+    await user.click(await screen.findByRole("button", { name: "Leave as is" }, { timeout: 4000 }));
     expect(await within(panel).findByText("Running", {}, { timeout: 4000 })).toBeInTheDocument();
     expect(within(panel).getByRole("timer")).toBeInTheDocument();
 

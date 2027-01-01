@@ -13,8 +13,8 @@ import {
 import { ReadFailed } from "@/components/primitives/read-state";
 import { Button } from "@/components/ui/button";
 import { useTimerControl } from "@/components/timer/use-timer-control";
-import { useTimer } from "@/lib/queries";
-import { isTerminal, type TaskTimer, type TimerAction, type TimerState } from "@/lib/production-ui-types";
+import { useTimer, useWrites } from "@/lib/queries";
+import { defaultStatus, isTerminal, type TaskTimer, type TimerAction, type TimerState } from "@/lib/production-ui-types";
 import {
   availableActions,
   formatClock,
@@ -24,6 +24,10 @@ import {
   useNow,
 } from "@/lib/timer";
 import { cn } from "@/lib/utils";
+import { useWriteAction } from "@/lib/write-action";
+
+/** What starting the timer on a Not started Task offers to move it to. */
+const IN_PROGRESS = "In progress";
 
 const ACTION_LABEL: Record<TimerAction, string> = {
   start: "Start",
@@ -45,7 +49,8 @@ const ACTION_ICON: Record<TimerAction, typeof PlayIcon> = {
  * TASKS-2: the optional, Toggl-style timer on a Task. Unused, it is one quiet row with
  * a Start button; once running it shows the session clock, Pause / Resume, Stop, and
  * Complete (stop, then mark the Task Completed). Complete asks first, since it closes the
- * Task and pays its reward while Stop beside it only ends the session. A closed Task
+ * Task and pays its reward while Stop beside it only ends the session. Start on a Not started
+ * Task starts the clock, then asks whether to move the Task to In progress. A closed Task
  * isn't timed: no Start, and a timer left running on one offers only Stop. Recorded time
  * sums every session and is compared with the Task's estimate when one parses.
  */
@@ -69,6 +74,9 @@ export function TaskTimerPanel({
   const { data: timer, isLoading } = read;
   const { run, pending } = useTimerControl(taskId);
   const [confirming, setConfirming] = useState(false);
+  const [offering, setOffering] = useState(false);
+  const writes = useWrites();
+  const moving = useWriteAction({ report: "toast", fallback: "The status did not change." });
   const state: TimerState = timer?.state ?? "stopped";
   const now = useNow(state === "running");
   const { total, session } = liveSeconds(timer, now);
@@ -80,6 +88,13 @@ export function TaskTimerPanel({
   const unread = read.isError && !timer;
   const actions = unread ? [] : availableActions(state, closed);
   const name = title ?? timer?.subjectTitle ?? "this task";
+
+  async function act(action: TimerAction) {
+    const notStarted = (status || defaultStatus("Task")) === defaultStatus("Task");
+    const started = await run(action);
+    // Asked once the clock is running, so the time spent answering counts.
+    if (started && action === "start" && notStarted) setOffering(true);
+  }
 
   return (
     <section
@@ -119,7 +134,7 @@ export function TaskTimerPanel({
                 size="sm"
                 variant={primary ? "default" : "outline"}
                 disabled={pending !== null || isLoading}
-                onClick={() => (action === "complete" ? setConfirming(true) : void run(action))}
+                onClick={() => (action === "complete" ? setConfirming(true) : void act(action))}
               >
                 <Icon aria-hidden />
                 {pending === action ? `${ACTION_LABEL[action]}…` : ACTION_LABEL[action]}
@@ -160,6 +175,22 @@ export function TaskTimerPanel({
               }}
             >
               Complete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <AlertDialog open={offering} onOpenChange={setOffering}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Move {name} to In progress?</AlertDialogTitle>
+            <AlertDialogDescription>
+              The timer is running, and the task is still Not started.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Leave as is</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void moving.run(() => writes.setStatus(taskId, IN_PROGRESS))}>
+              Move to In progress
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -516,6 +516,21 @@ export function fieldGroup(field: FieldDef): FieldGroup {
   return "details";
 }
 
+/** How a date field's chip reads (`DateChip`): a deadline, a do-date, a target, or only a day. */
+export function dateKind(key: string): "due" | "scheduled" | "target" | "plain" {
+  if (key === "due" || key === "scheduled") return key;
+  return key === "target_date" ? "target" : "plain";
+}
+
+/**
+ * The fields the detail changes without Edit (BROWSE-2), each one pick and one write: the status,
+ * the dates, the area and a Task's priority. A repeat's dates aren't: they go with its pattern.
+ */
+export function isQuickField(field: FieldDef): boolean {
+  if (field.kind === "status" || field.kind === "area" || field.key === "priority") return true;
+  return field.kind === "date" && fieldGroup(field) === "when";
+}
+
 /**
  * The fields in each group, in the order the type lists them, but for the details: those open
  * with the status and end with the area, whatever the type. A group with none is left out.

@@ -89,11 +89,23 @@ test.describe("accessibility: every page, habits and tasks", () => {
     await expectAccessible(page);
   });
 
+  test("axe serious/critical: a date's month, open without Edit", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/browse?type=Task&selected=task-shoes");
+    await page.getByRole("button", { name: /^Due date:/ }).click();
+    await expect(page.getByRole("dialog", { name: "Due date" })).toBeVisible();
+    await expectAccessible(page);
+  });
+
   test("axe serious/critical: a task's timer, and Complete asking first", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/browse?type=Task&selected=task-shoes");
     const timer = page.getByRole("region", { name: "Timer", exact: true });
     await timer.getByRole("button", { name: "Start" }).click();
+    const offer = page.getByRole("alertdialog", { name: /to In progress\?$/ });
+    await expect(offer).toBeVisible();
+    await expectAccessible(page);
+    await offer.getByRole("button", { name: "Leave as is" }).click();
     await expect(timer.getByText("Running", { exact: true })).toBeVisible();
     await timer.getByRole("button", { name: "Complete" }).click();
     await expect(page.getByRole("alertdialog")).toBeVisible();

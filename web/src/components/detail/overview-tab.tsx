@@ -8,7 +8,7 @@ import {
   SparklesIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { DetailSection, PropertyList } from "@/components/primitives/detail-section";
+import { DetailSection, PropertyList, PropertyRow } from "@/components/primitives/detail-section";
 import { ReadFailed } from "@/components/primitives/read-state";
 import type { Tone } from "@/lib/tones";
 import { FieldBlock } from "@/components/create/subject-type-fields";
@@ -19,7 +19,7 @@ import { BountySection } from "@/components/rewards/bounty-editor";
 import { MaterializePanel } from "@/components/appointments/materialize-panel";
 import { RepeatPanel } from "@/components/tasks/repeat-panel";
 import { useSubjectFiles, useWrites } from "@/lib/queries";
-import { shortIdOf } from "@/lib/production-ui-types";
+import { STATUS_BY_TYPE, shortIdOf } from "@/lib/production-ui-types";
 import type { BountyLine, HabitRow, SubjectDetail } from "@/lib/production-ui-types";
 import type { BountyDraft } from "@/lib/bounty";
 import { habitStage, type TargetDraft } from "@/lib/establish";
@@ -28,13 +28,16 @@ import {
   formConfig,
   groupFields,
   groupTitle,
+  isQuickField,
   parseAttrBag,
+  subGoalDateWarning,
   visibleFields,
   type FieldDef,
   type SubjectFormValues,
 } from "@/lib/subject-forms";
 import { useWriteAction } from "@/lib/write-action";
 import { EstablishmentPanel } from "./establishment-panel";
+import { QuickArea, QuickDate, QuickSelect, QuickStatus } from "./quick-fields";
 
 /** Each group's colour (`lib/tones.ts`): a Habit's loop is growth, the dates are when. */
 const GROUP_TONE: Record<"loop" | "details" | "when", Tone> = { loop: "green", details: "teal", when: "blue" };
@@ -42,7 +45,8 @@ const GROUP_TONE: Record<"loop" | "details" | "when", Tone> = { loop: "green", d
 /**
  * An item's Overview, in groups: what it's about as prose, then its details and dates as label
  * and value side by side, what it pays, and how it repeats, all of it in one place near the end.
- * Read-only until Edit, when the same groups hold the inputs. Free text with nothing in it is left
+ * The status, dates, area and priority change where they are (`quick-fields.tsx`); the rest is
+ * read-only until Edit, when the same groups hold the inputs. Free text with nothing in it is left
  * out until Edit, so a Goal with no motivation doesn't show an empty one.
  */
 export function OverviewTab({
@@ -84,19 +88,51 @@ export function OverviewTab({
   const repeating = subject.repeating ?? null;
   const series = !!repeating?.isSeries;
 
+  /** The field as a control that saves on a pick, or null for one that's read-only until Edit. */
+  const quick = (field: FieldDef) => {
+    if (editing || !isQuickField(field)) return null;
+    const value = values.attrs[field.key] ?? "";
+    if (field.kind === "status") {
+      // A habit's menu needs its row, for what Established asks.
+      const ready = (STATUS_BY_TYPE[type]?.length ?? 0) > 0 && (type !== "Habit" || !!habit);
+      return ready ? <QuickStatus subject={subject} habit={habit} /> : null;
+    }
+    if (field.kind === "area") {
+      // With no areas read there's nothing to choose from, and None would be the one choice.
+      return options.areas.length > 0 ? (
+        <QuickArea subject={subject} field={field} value={values.area} areas={options.areas} />
+      ) : null;
+    }
+    return field.kind === "date" ? (
+      <QuickDate subject={subject} field={field} value={value} />
+    ) : (
+      <QuickSelect subjectId={subject.id} field={field} value={value} options={field.options ?? []} />
+    );
+  };
+  const quickHint = (field: FieldDef) =>
+    type === "Goal" && field.key === "target_date"
+      ? subGoalDateWarning(values.attrs.target_date, options.subjects.find((s) => s.id === values.parent))
+      : undefined;
   const fieldsOf = (fields: FieldDef[], layout: FieldLayout = "row") =>
-    fields.map((field) => (
-      <FieldBlock
-        key={field.key}
-        field={field}
-        form={form}
-        editing={editing}
-        type={type}
-        options={options}
-        repeating={repeating}
-        layout={layout}
-      />
-    ));
+    fields.map((field) => {
+      const control = quick(field);
+      return control ? (
+        <PropertyRow key={field.key} label={field.label} hint={quickHint(field)}>
+          {control}
+        </PropertyRow>
+      ) : (
+        <FieldBlock
+          key={field.key}
+          field={field}
+          form={form}
+          editing={editing}
+          type={type}
+          options={options}
+          repeating={repeating}
+          layout={layout}
+        />
+      );
+    });
   const group = (key: "loop" | "details" | "when", icon: typeof SlidersHorizontalIcon) => {
     const fields = groups[key];
     return fields ? (
