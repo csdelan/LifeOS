@@ -73,7 +73,7 @@ LifeOS is Chris's personal life tracker, and his real life data lives in it.
   older than the database's newest migration refuses every verb but `migrate` and `check`
   (`StaleBskGuard`).
 - `src/LifeOs.Desktop`: the desktop strip (WPF), docked to a screen edge as a Windows appbar. It
-  shows today's Tasks and what's done, runs the timer, parks, captures Sparks and logs what was never
+  shows today's Tasks, what's done and the Inbox, runs the timer, parks, promotes to a Task, captures Sparks and logs what was never
   a Task, typed or spoken, through the API, never Postgres, on the server
   `.lifeos\desktop.json` names (staging unless changed), so a click in it is a real write. It signs
   in with Google in the browser, back to `http://localhost:5173`. `Live/` holds the client, the

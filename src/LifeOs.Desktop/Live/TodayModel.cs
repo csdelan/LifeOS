@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Globalization;
 
 namespace LifeOs.Desktop.Live;
 
@@ -18,16 +19,44 @@ internal sealed record TaskLine(Guid Id, string Title, string When, bool Late, s
 /// <summary>Something that came back from being parked, and waits in the Inbox.</summary>
 internal sealed record BackLine(Guid Item, string Title, string When, ParkChoices? Park);
 
+/// <summary>The title of the Task an Inbox item is about to become, while it's being written.</summary>
+internal sealed class TaskDraft(string title)
+{
+    public string Title { get; set; } = title;
+}
+
+/// <summary>One item of the Inbox. Opened, it shows the rest of its words and what can be done with it.</summary>
+internal sealed record InboxLine(Guid Item, string Title, string? More, string When, bool Open, bool CanBeTask, TaskDraft? Draft, ParkChoices? Park)
+{
+    public bool HasMore => Open && More is not null;
+
+    public bool Asks => Open && Draft is null;
+
+    public bool Drafting => Open && Draft is not null;
+
+    public string ParksTo => $"Park {Title}";
+
+    public string Says => $"{Title}. {When}";
+}
+
 /// <summary>What the strip and its panel show, and the timer's rules, which are the web's (TASKS-2).</summary>
 internal sealed class TodayModel(ILifeOs api, TimeProvider clock) : INotifyPropertyChanged
 {
     private const string NotStarted = "Not started";
     private const string InProgress = "In progress";
 
+    /// <summary>Long enough to reach for Undo, as the web gives.</summary>
+    private static readonly TimeSpan UndoShows = TimeSpan.FromSeconds(10);
+
     private IReadOnlyList<TaskRow> _rows = [];
     private IReadOnlyList<TimerRow> _timers = [];
     private IReadOnlyList<DoneRow> _done = [];
-    private IReadOnlyList<InboxRow> _back = [];
+    private IReadOnlyList<InboxRow> _inbox = [];
+    private Guid? _open;
+    private TaskDraft? _draft;
+    private (Guid Item, string Title)? _undo;
+    private DateTimeOffset _undoUntil;
+    private bool _showsInbox;
     private (Guid Item, string Title, MonthModel? Month)? _parking;
     private DateOnly _today;
     private DateOnly? _settled;
@@ -51,7 +80,22 @@ internal sealed class TodayModel(ILifeOs api, TimeProvider clock) : INotifyPrope
     /// <summary>The last failure, or what a start also did.</summary>
     public string? Message { get; private set; }
 
+    /// <summary>The last thing parked or dismissed can go back in the Inbox.</summary>
+    public bool CanUndo => _undo is not null;
+
     public string Focus { get; private set; } = "LifeOS";
+
+    /// <summary>The panel's two lists: what today is for, and what waits to be sorted.</summary>
+    public bool ShowsFocus { get => !_showsInbox; set => ShowInbox(!value); }
+
+    public bool ShowsInbox { get => _showsInbox; set => ShowInbox(value); }
+
+    /// <summary>Everything in the Inbox, in the web's order.</summary>
+    public IReadOnlyList<InboxLine> Inbox { get; private set; } = [];
+
+    public string InboxTab => Inbox.Count == 0 ? "Inbox" : $"Inbox, {Inbox.Count}";
+
+    public bool InboxEmpty => Loaded && Inbox.Count == 0;
 
     public IReadOnlyList<TaskLine> Tasks { get; private set; } = [];
 
@@ -118,8 +162,8 @@ internal sealed class TodayModel(ILifeOs api, TimeProvider clock) : INotifyPrope
             _rows = [];
             _timers = [];
             _done = [];
-            _back = [];
-            _parking = null;
+            _inbox = [];
+            (_parking, _open, _draft, _undo) = (null, null, null, null);
             _asking = null;
             _settled = null;
             Focus = "LifeOS";
@@ -173,7 +217,7 @@ internal sealed class TodayModel(ILifeOs api, TimeProvider clock) : INotifyPrope
     /// <summary>Opens the days to park an item until under it, or closes them.</summary>
     public void AskToPark(Guid item)
     {
-        string? title = Tasks.FirstOrDefault(t => t.Id == item)?.Title ?? Back.FirstOrDefault(b => b.Item == item)?.Title;
+        string? title = Tasks.FirstOrDefault(t => t.Id == item)?.Title ?? Inbox.FirstOrDefault(i => i.Item == item)?.Title;
         _parking = title is null || _parking?.Item == item ? null : (item, title, null);
         Build();
     }
@@ -203,18 +247,78 @@ internal sealed class TodayModel(ILifeOs api, TimeProvider clock) : INotifyPrope
                 await api.ParkAsync(p.Item, until, cancellationToken);
                 return $"Parked {p.Title} until {Days.Say(until)}.";
             },
-            cancellationToken);
+            cancellationToken,
+            p.Item);
     }
 
-    /// <summary>Clears something that came back from the Inbox, and changes nothing else about it.</summary>
+    /// <summary>Clears an item from the Inbox, and changes nothing else about it.</summary>
     public Task DismissAsync(Guid item, CancellationToken cancellationToken = default)
-        => WriteAsync(
+        => Inbox.FirstOrDefault(i => i.Item == item) is not { } line ? Task.CompletedTask : WriteAsync(
             async () =>
             {
                 await api.DismissAsync(item, cancellationToken);
-                return null;
+                return $"Dismissed {line.Title}.";
+            },
+            cancellationToken,
+            item);
+
+    /// <summary>Puts what was just parked or dismissed back in the Inbox.</summary>
+    public Task UndoAsync(CancellationToken cancellationToken = default)
+        => _undo is not { } undo ? Task.CompletedTask : WriteAsync(
+            async () =>
+            {
+                await api.FlagAsync(undo.Item, cancellationToken);
+                return $"{undo.Title} is back in the Inbox.";
             },
             cancellationToken);
+
+    /// <summary>Opens an Inbox item, or closes it.</summary>
+    public void OpenItem(Guid item)
+    {
+        (_open, _draft, _parking) = (_open == item ? null : item, null, null);
+        Build();
+    }
+
+    /// <summary>Starts a Task from the open item, by the title it has, which can be changed first.</summary>
+    public void DraftTask()
+    {
+        if (Inbox.FirstOrDefault(i => i.Open) is { CanBeTask: true } line)
+        {
+            (_draft, _parking) = (new TaskDraft(Shorten(line.Title)), null);
+            Build();
+        }
+    }
+
+    public void DropDraft()
+    {
+        _draft = null;
+        Build();
+    }
+
+    /// <summary>Makes the Task, which takes the item out of the Inbox (the web's Promote).</summary>
+    public async Task MakeTaskAsync(CancellationToken cancellationToken = default)
+    {
+        if (_open is not { } item || _draft is not { } draft || Busy)
+        {
+            return;
+        }
+
+        string title = draft.Title.Trim();
+        if (title.Length == 0)
+        {
+            Say("Give the task a title first.");
+            return;
+        }
+
+        await WriteAsync(
+            async () =>
+            {
+                await api.MakeTaskAsync(item, title, cancellationToken);
+                (_open, _draft) = (null, null);
+                return $"Made the task {title}.";
+            },
+            cancellationToken);
+    }
 
     public async Task AnswerAsync(bool yes, CancellationToken cancellationToken = default)
     {
@@ -247,9 +351,15 @@ internal sealed class TodayModel(ILifeOs api, TimeProvider clock) : INotifyPrope
             cancellationToken);
     }
 
-    /// <summary>A second passed: only the clocks move.</summary>
+    /// <summary>A second passed: the clocks move, and Undo goes once its time is up.</summary>
     public void Tick()
     {
+        if (_undo is not null && !Busy && clock.GetUtcNow() >= _undoUntil)
+        {
+            _undo = null;
+            Say(null);
+        }
+
         if (Running)
         {
             Changed(nameof(Clock), nameof(Recorded));
@@ -257,19 +367,24 @@ internal sealed class TodayModel(ILifeOs api, TimeProvider clock) : INotifyPrope
     }
 
     /// <summary>One write at a time, then what the API holds now, whether it landed or not.</summary>
-    private async Task WriteAsync(Func<Task<string?>> write, CancellationToken cancellationToken)
+    /// <param name="undo">An item this takes out of the Inbox, which can go back. One that wasn't in it can't.</param>
+    private async Task WriteAsync(Func<Task<string?>> write, CancellationToken cancellationToken, Guid? undo = null)
     {
         if (Busy)
         {
             return;
         }
 
+        InboxLine? leaves = Inbox.FirstOrDefault(i => i.Item == undo);
         Busy = true;
+        _undo = null;
         Say(null);
         string? said;
+        bool landed = false;
         try
         {
             said = await write();
+            landed = true;
         }
         catch (LifeOsException ex)
         {
@@ -279,6 +394,11 @@ internal sealed class TodayModel(ILifeOs api, TimeProvider clock) : INotifyPrope
 
         string? failure = SignedIn ? await ReadAsync(cancellationToken) : null;
         Busy = false;
+        if (landed && SignedIn && leaves is not null)
+        {
+            (_undo, _undoUntil) = ((leaves.Item, leaves.Title), clock.GetUtcNow() + UndoShows);
+        }
+
         Say(said ?? failure);
     }
 
@@ -313,10 +433,14 @@ internal sealed class TodayModel(ILifeOs api, TimeProvider clock) : INotifyPrope
             {
                 (_rows, _timers, _today) = (focus.Result.DueAndOverdue, timers.Result, today);
                 _done = done.Result;
-                _back = [.. inbox.Result.Where(i => i.CameBackOn is not null)];
+                _inbox = inbox.Result;
                 Focus = focus.Result.PrimaryFocus.Title;
                 Loaded = true;
-                Message = null;
+                if (_undo is null || clock.GetUtcNow() >= _undoUntil)
+                {
+                    (Message, _undo) = (null, null);
+                }
+
                 Build();
             }
 
@@ -360,12 +484,27 @@ internal sealed class TodayModel(ILifeOs api, TimeProvider clock) : INotifyPrope
         ];
         Back =
         [
-            .. _back.Select(i => new BackLine(
+            .. _inbox.Where(i => i.CameBackOn is not null).Select(i => new BackLine(i.ItemId, TitleOf(i), BackWhen(i), ChoicesFor(i.ItemId))),
+        ];
+        if (_open is { } open && _inbox.All(i => i.ItemId != open))
+        {
+            (_open, _draft) = (null, null);
+        }
+
+        // The same list when nothing in it changed: a new one would take the cursor out of a title being written.
+        List<InboxLine> inbox =
+        [
+            .. _inbox.Select(i => new InboxLine(
                 i.ItemId,
                 TitleOf(i),
-                $"{(Days.Read(i.CameBackOn) is { } day && day < _today ? $"Back since {Days.Say(day)}" : "Back today")}, parked {Days.Say(DateOnly.FromDateTime(i.TriagedAt.DateTime))}",
+                MoreOf(i),
+                $"{KindOf(i)}, {(i.CameBackOn is null ? InboxWhen(i) : Lower(BackWhen(i)))}",
+                i.ItemId == _open,
+                i.SubjectType != "Task",
+                i.ItemId == _open ? _draft : null,
                 ChoicesFor(i.ItemId))),
         ];
+        Inbox = inbox.SequenceEqual(Inbox) ? Inbox : inbox;
         Changed();
     }
 
@@ -375,6 +514,42 @@ internal sealed class TodayModel(ILifeOs api, TimeProvider clock) : INotifyPrope
 
     private ParkChoices? ChoicesFor(Guid item)
         => _parking is { } p && p.Item == item ? new ParkChoices(item, Days.ToParkUntil(_today), p.Month) : null;
+
+    private void ShowInbox(bool inbox)
+    {
+        if (_showsInbox != inbox)
+        {
+            (_showsInbox, _parking) = (inbox, null);
+            Build();
+        }
+    }
+
+    private string BackWhen(InboxRow item)
+        => $"{(Days.Read(item.CameBackOn) is { } day && day < _today ? $"Back since {Days.Say(day)}" : "Back today")}, parked {Days.Say(DayOf(item))}";
+
+    private string InboxWhen(InboxRow item)
+        => DayOf(item) is var day && day == _today ? $"today {item.TriagedAt.ToString("h:mm tt", CultureInfo.InvariantCulture)}"
+            : day == _today.AddDays(-1) ? "yesterday" : Days.Say(day);
+
+    private static DateOnly DayOf(InboxRow item) => DateOnly.FromDateTime(item.TriagedAt.DateTime);
+
+    private static string Lower(string text) => char.ToLowerInvariant(text[0]) + text[1..];
+
+    /// <summary>An item's type, or what the capture was; a Spark's event is still a <c>note</c>.</summary>
+    private static string KindOf(InboxRow item)
+        => item.SubjectType ?? item.EventKind switch { "voice" => "Voice", null or "" or "note" => "Spark", string kind => char.ToUpperInvariant(kind[0]) + kind[1..] };
+
+    /// <summary>What its title leaves out of its words.</summary>
+    private static string? MoreOf(InboxRow item)
+    {
+        string words = item.EventContent?.Trim() ?? "";
+        string more = item.SubjectTitle is { } title ? words == title ? "" : words
+            : words.IndexOf('\n', StringComparison.Ordinal) is > 0 and int end ? words[end..].Trim() : "";
+        return more.Length == 0 ? null : more;
+    }
+
+    /// <summary>The web's <c>deriveTitle</c>: 80 characters at most.</summary>
+    private static string Shorten(string title) => title.Length <= 80 ? title : $"{title[..79].TrimEnd()}…";
 
     /// <summary>What the web's Inbox calls it: an item's title, else a capture's first line.</summary>
     private static string TitleOf(InboxRow item)

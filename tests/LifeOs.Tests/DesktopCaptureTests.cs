@@ -131,7 +131,7 @@ public sealed class DesktopCaptureTests(PostgresFixture postgres)
         var api = Client(host);
         var model = new CaptureModel(api, mic, TimeProvider.System, _ => { });
         var logged = 0;
-        model.Logged += () => logged++;
+        model.Landed += () => logged++;
 
         // Spoken: the words go in, and no recording is offered or kept.
         model.IsDidIt = true;
@@ -379,6 +379,10 @@ public sealed class DesktopCaptureTests(PostgresFixture postgres)
         public Task ParkAsync(Guid item, DateOnly until, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public Task DismissAsync(Guid item, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task MakeTaskAsync(Guid item, string title, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task FlagAsync(Guid item, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public Task<FocusRead> FocusAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
 

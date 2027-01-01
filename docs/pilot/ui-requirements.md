@@ -2467,6 +2467,12 @@ an item is brought back now or its day changed; one that's back says so.
 On the strip each of today's tasks has **Park**, and what came back waits on a card (Open, in the
 web's Inbox; Park again; Dismiss), counted on the strip itself.
 
+**Update (2027-01-01 — the strip's Inbox):** Chris captured something on the strip, wanted to park
+it, and couldn't: it was in the Inbox, and the strip listed only today's tasks. Its panel now has
+two views, **Focus list** and **Inbox**. In the Inbox an item is parked, or opened to read it, make
+it a Task (Promote, with its title to change first), dismiss it, or go to it on the web for the
+rest (other types, Relate, tags, Drop). Undo puts what was parked or dismissed back.
+
 **Ontology fit (Claude):**
 - Maps to: INBOX-1's triage marker with a new state, `parked`, and the home-zone day it comes back
   in `until` (migration 0080). `v_inbox` shows it again from that day and `v_parked` lists what's

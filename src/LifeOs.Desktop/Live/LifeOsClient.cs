@@ -29,11 +29,17 @@ internal sealed record TimerRow(
 internal sealed record DoneRow(Guid Id, string Title);
 
 /// <summary>
-/// An Inbox item, as much as the strip needs to show one that came back from being parked;
-/// <see cref="TriagedAt"/> is when it was parked, in Chris's home zone.
+/// An Inbox item, as much as the strip shows. <see cref="TriagedAt"/> is when it went in, or was
+/// parked if it came back from that, in Chris's home zone.
 /// </summary>
 internal sealed record InboxRow(
-    Guid ItemId, DateTimeOffset TriagedAt, string? SubjectTitle = null, string? EventContent = null, string? CameBackOn = null);
+    Guid ItemId,
+    DateTimeOffset TriagedAt,
+    string? SubjectTitle = null,
+    string? EventContent = null,
+    string? CameBackOn = null,
+    string? SubjectType = null,
+    string? EventKind = null);
 
 internal sealed record PausedRow(string Title);
 
@@ -73,6 +79,12 @@ internal interface ILifeOs
 
     /// <summary>Clears an item from the Inbox and changes nothing else about it.</summary>
     Task DismissAsync(Guid item, CancellationToken cancellationToken);
+
+    /// <summary>Makes a Task of an Inbox item, which leaves the Inbox.</summary>
+    Task MakeTaskAsync(Guid item, string title, CancellationToken cancellationToken);
+
+    /// <summary>Puts an item back in the Inbox, parked or dismissed.</summary>
+    Task FlagAsync(Guid item, CancellationToken cancellationToken);
 
     /// <summary>Today in Chris's home zone, which the PC may not be in.</summary>
     Task<DateOnly> TodayAsync(CancellationToken cancellationToken);
@@ -148,6 +160,12 @@ internal sealed class LifeOsClient(HttpClient http, Func<bool, CancellationToken
 
     public Task DismissAsync(Guid item, CancellationToken cancellationToken)
         => WriteAsync("api/dismiss", () => JsonContent.Create(new { item = item.ToString() }, options: Json), cancellationToken);
+
+    public Task MakeTaskAsync(Guid item, string title, CancellationToken cancellationToken)
+        => WriteAsync("api/promote", () => JsonContent.Create(new { source = item.ToString(), type = "Task", title }, options: Json), cancellationToken);
+
+    public Task FlagAsync(Guid item, CancellationToken cancellationToken)
+        => WriteAsync("api/flag", () => JsonContent.Create(new { item = item.ToString() }, options: Json), cancellationToken);
 
     public async Task<DateOnly> TodayAsync(CancellationToken cancellationToken)
         => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), await HomeAsync(cancellationToken)).DateTime);

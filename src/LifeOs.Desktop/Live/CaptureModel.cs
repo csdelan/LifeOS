@@ -70,8 +70,8 @@ internal sealed class CaptureModel(ILifeOs api, IRecorder recorder, TimeProvider
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    /// <summary>Something done was logged, so today's list of it is out of date.</summary>
-    public event Action? Logged;
+    /// <summary>It got there, so the Inbox, or today's list of what's done, is out of date.</summary>
+    public event Action? Landed;
 
     public string Text
     {
@@ -414,11 +414,7 @@ internal sealed class CaptureModel(ILifeOs api, IRecorder recorder, TimeProvider
             Clear();
             (Saved, _savedAt) = (did ? "Logged" : "Captured to Inbox", clock.GetUtcNow());
             Changed();
-            if (did)
-            {
-                Logged?.Invoke();
-            }
-
+            Landed?.Invoke();
             return true;
         }
         catch (LifeOsException ex)

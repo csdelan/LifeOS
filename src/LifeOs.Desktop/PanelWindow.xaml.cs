@@ -55,7 +55,7 @@ public partial class PanelWindow : Window
     internal void Open(Screen screen, DockEdge edge)
     {
         _closeOnSave = false;
-        TodayPart.ScrollToTop(); // where what came back is
+        Lists.ScrollToTop(); // where what came back is
         ShowChoices(screen);
         Place(screen, edge);
         Show();
@@ -264,8 +264,75 @@ public partial class PanelWindow : Window
     {
         if (((FrameworkElement)sender).DataContext is BackLine back)
         {
-            Uri page = new(_strip.Settings.ServerAddress, $"inbox?item={back.Item}");
-            Process.Start(new ProcessStartInfo(page.AbsoluteUri) { UseShellExecute = true })?.Dispose();
+            OpenOnWeb(back.Item);
+        }
+    }
+
+    private void OpenOnWeb(Guid item)
+    {
+        Uri page = new(_strip.Settings.ServerAddress, $"inbox?item={item}");
+        Process.Start(new ProcessStartInfo(page.AbsoluteUri) { UseShellExecute = true })?.Dispose();
+    }
+
+    private void OnView(object sender, RoutedEventArgs e) => Lists?.ScrollToTop();
+
+    private async void OnUndo(object sender, RoutedEventArgs e) => await _strip.Today.UndoAsync();
+
+    private void OnOpenItem(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is InboxLine line)
+        {
+            _strip.Today.OpenItem(line.Item);
+        }
+    }
+
+    private void OnParkItem(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is InboxLine line)
+        {
+            _strip.Today.AskToPark(line.Item);
+        }
+    }
+
+    private async void OnDismissItem(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is InboxLine line)
+        {
+            await _strip.Today.DismissAsync(line.Item);
+        }
+    }
+
+    private void OnOpenOnWeb(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is InboxLine line)
+        {
+            OpenOnWeb(line.Item);
+        }
+    }
+
+    private void OnDraftTask(object sender, RoutedEventArgs e) => _strip.Today.DraftTask();
+
+    private void OnDropDraft(object sender, RoutedEventArgs e) => _strip.Today.DropDraft();
+
+    private async void OnMakeTask(object sender, RoutedEventArgs e) => await _strip.Today.MakeTaskAsync();
+
+    private async void OnTitleKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            e.Handled = true;
+            await _strip.Today.MakeTaskAsync();
+        }
+    }
+
+    /// <summary>Puts the cursor in the title, ready to change.</summary>
+    private void OnTitleShown(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (sender is TextBox { IsVisible: true } title)
+        {
+            title.Focus();
+            title.CaretIndex = title.Text.Length;
+            title.BringIntoView();
         }
     }
 

@@ -177,6 +177,56 @@ public sealed class DesktopTodayTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task What_was_just_captured_waits_in_the_Inbox_to_be_parked_made_a_task_or_dismissed()
+    {
+        await using var db = await DomainTestDatabase.CreateAsync(postgres, Ct);
+        await using var host = await ApiTestHost.StartAsync(db.ConnectionString, Ct, DomainTestDatabase.ApiZone);
+        var today = await db.TodayAsync();
+        async Task CaptureAsync(string text, string type)
+            => (await host.Client.PostAsJsonAsync("/api/capture", new { text, type }, Ct)).EnsureSuccessStatusCode();
+        await CaptureAsync("See if the chair helps", "Spark");
+        await CaptureAsync("A bench under the window", "Idea");
+        await CaptureAsync("Fix the latch\nbefore the windy weekend", "Spark");
+        var model = Model(host);
+        await model.RefreshAsync(Ct);
+
+        // Newest first, beside the focus list, which none of it is in.
+        Assert.True(model is { ShowsFocus: true, HasBack: false, Tasks.Count: 0 });
+        model.ShowsInbox = true;
+        Assert.Equal("Inbox, 3", model.InboxTab);
+        Assert.Equal(["Fix the latch", "A bench under the window", "See if the chair helps"], model.Inbox.Select(i => i.Title));
+        Assert.StartsWith("Spark, today ", model.Inbox[0].When);
+        Assert.StartsWith("Idea, today ", model.Inbox[1].When);
+        var (latch, bench, chair) = (model.Inbox[0].Item, model.Inbox[1].Item, model.Inbox[2].Item);
+
+        // Opened, it shows the rest of its words. Parking takes it out, and Undo brings it back.
+        model.OpenItem(latch);
+        Assert.Equal((true, "before the windy weekend"), (model.Inbox[0].HasMore, model.Inbox[0].More));
+        model.AskToPark(chair);
+        await model.ParkAsync(model.Inbox[2].Park!.Days[0].Day, Ct);
+        Assert.Equal(($"Parked See if the chair helps until {Days.Say(today.AddDays(1))}.", true, 2), (model.Message, model.CanUndo, model.Inbox.Count));
+        await model.UndoAsync(Ct);
+        Assert.Equal((false, 3), (model.CanUndo, model.Inbox.Count));
+        await model.DismissAsync(chair, Ct);
+        Assert.Equal(("Dismissed See if the chair helps.", true), (model.Message, model.CanUndo));
+
+        // A Task by its title, which can be changed first; reading again doesn't disturb it.
+        model.DraftTask();
+        var writing = model.Inbox;
+        writing[0].Draft!.Title = " ";
+        await model.MakeTaskAsync(Ct);
+        Assert.Contains("title", model.Message);
+        writing[0].Draft!.Title = "Fix the gate latch ";
+        await model.RefreshAsync(Ct);
+        Assert.Same(writing, model.Inbox);
+        await model.MakeTaskAsync(Ct);
+        Assert.Equal(("Made the task Fix the gate latch.", false), (model.Message, model.CanUndo));
+        Assert.Equal([bench], model.Inbox.Select(i => i.Item));
+        var tasks = await host.Client.GetFromJsonAsync<JsonElement>("/api/subjects?type=Task", Ct);
+        Assert.Equal("Fix the gate latch", Assert.Single(tasks.EnumerateArray().ToList()).GetProperty("title").GetString());
+    }
+
+    [Fact]
     public void A_month_runs_Monday_to_Sunday()
     {
         var month = new MonthModel(new DateOnly(2027, 2, 10), null, null, _ => Task.CompletedTask);
