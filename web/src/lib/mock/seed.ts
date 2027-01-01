@@ -125,6 +125,8 @@ export interface MockState {
   artifactBytes: Record<string, string>;
   eventRelations: MockEventRelation[];
   inbox: InboxItem[];
+  /** Rows parked until `parkedUntil` (INBOX-5): in the Inbox from that day, as `bsk.v_parked` and `v_inbox` say. */
+  parked: InboxItem[];
   /** Rows that left the Inbox, newest first — mirrors `bsk.v_inbox_resolved`. */
   resolved: MockResolvedRow[];
   areas: AreaRow[];
@@ -1260,6 +1262,25 @@ export function createSeed(): MockState {
     },
   ];
 
+  const parked: InboxItem[] = [
+    {
+      itemId: "inbox-parked-1",
+      itemKind: "event",
+      triagedAt: isoAgo(24 * 20),
+      eventKind: "note",
+      eventContent: "See if the new desk chair still helps my back.",
+      parkedUntil: todayIso(),
+    },
+    {
+      itemId: "inbox-parked-2",
+      itemKind: "event",
+      triagedAt: isoAgo(30),
+      eventKind: "note",
+      eventContent: "Learn to sharpen the kitchen knives.",
+      parkedUntil: addDays(todayIso(), 36),
+    },
+  ];
+
   const resolved: MockResolvedRow[] = [
     {
       row: {
@@ -1745,6 +1766,7 @@ export function createSeed(): MockState {
     artifactBytes,
     eventRelations,
     inbox,
+    parked,
     resolved,
     areas,
     habits,

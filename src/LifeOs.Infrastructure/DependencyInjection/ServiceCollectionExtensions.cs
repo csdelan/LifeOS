@@ -81,6 +81,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IArtifactBlobStore, NpgsqlArtifactBlobStore>();
         services.AddSingleton<IEventStore, NpgsqlEventStore>();
         services.AddSingleton<IEventReader, NpgsqlEventReader>();
+        services.AddSingleton<IParkingRepository, NpgsqlParkingRepository>();
         services.AddSingleton<ISubjectRepository, NpgsqlSubjectRepository>();
         services.AddSingleton<IRelationRepository, NpgsqlRelationRepository>();
         services.AddSingleton<IActivityWriter, NpgsqlActivityWriter>();

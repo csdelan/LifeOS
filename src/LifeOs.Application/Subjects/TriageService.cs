@@ -1,3 +1,4 @@
+using System.Globalization;
 using LifeOs.Application.Abstractions;
 using LifeOs.Domain;
 
@@ -14,7 +15,7 @@ namespace LifeOs.Application.Subjects;
 /// </summary>
 public sealed class TriageService(
     SubjectService subjects, IEventReader events, IEventStore store, IClock clock, EventSource eventSource,
-    StatusService status)
+    StatusService status, IParkingRepository parking, IHomeCalendar calendar)
 {
     /// <summary>Flags the referenced item into the inbox.</summary>
     public Task<TriageResult> FlagAsync(string reference, CancellationToken cancellationToken = default)
@@ -62,6 +63,49 @@ public sealed class TriageService(
         => ResolveThenWriteAsync(reference, TriageStates.Dismissed, cancellationToken);
 
     /// <summary>
+    /// Parks the item until <paramref name="until"/>, a home-zone day after today (INBOX-5): it
+    /// leaves the Inbox, and Focus when it's a Task, and is in the Inbox again from that day, with
+    /// its status and dates as they were. Parking it until the day it's already parked until writes
+    /// nothing. Refused in words for a day that isn't ahead, for an item that's archived or
+    /// finished, which wouldn't come back, for a repeating Task's series, whose repetitions are what
+    /// Focus shows, and for an event that was never in the Inbox.
+    /// </summary>
+    public async Task<ParkResult> ParkAsync(
+        string reference, DateOnly until, CancellationToken cancellationToken = default)
+    {
+        var today = await calendar.TodayAsync(cancellationToken);
+        if (until <= today)
+        {
+            throw new ArgumentException($"Park it until a day after today ({Day(today)}), not {Day(until)}.");
+        }
+
+        var item = await ResolveItemAsync(reference, cancellationToken);
+        var now = await parking.GetAsync(item.Id, cancellationToken);
+        if (WhyNotPark(item, now) is { } why)
+        {
+            throw new ArgumentException(why);
+        }
+
+        if (now.State == TriageStates.Parked && now.Until == until)
+        {
+            return new ParkResult(item, until, EventId: null);
+        }
+
+        var eventId = await AppendAsync(item.IsEvent, item.Id, TriageStates.Parked, cancellationToken, until);
+        return new ParkResult(item, until, eventId);
+    }
+
+    private static string? WhyNotPark(TriageItem item, ParkingState now)
+        => item.IsEvent && now.State is null
+            ? $"Only a capture or an item can be parked, and {item.Label} was never in the Inbox."
+            : now.Archived ? $"{item.Label} is archived, so it wouldn't come back. Restore it first."
+            : StatusVocabulary.IsTerminal(now.Status) ? $"{item.Label} is {now.Status}, so there's nothing to come back to."
+            : now.Series ? $"{item.Label} repeats. Park one of its repetitions, not the series."
+            : null;
+
+    private static string Day(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    /// <summary>
     /// Flags an item whose id is already known — used by flag-on-capture, where the
     /// caller just created the note event or Problem/Idea subject. Returns the marker
     /// event id.
@@ -105,9 +149,9 @@ public sealed class TriageService(
     }
 
     private async Task<Guid> AppendAsync(
-        bool isEvent, Guid itemId, string state, CancellationToken cancellationToken)
+        bool isEvent, Guid itemId, string state, CancellationToken cancellationToken, DateOnly? until = null)
     {
-        var payload = TriageStates.Payload(isEvent, itemId, state);
+        var payload = TriageStates.Payload(isEvent, itemId, state, until);
         var now = clock.UtcNow;
         return await store.AppendAsync(
             new NewEvent(
@@ -151,3 +195,9 @@ public sealed record TriageItem(bool IsEvent, Guid Id, string Label, string Subj
 /// <paramref name="State"/> is the new Status, not a triage-marker state.
 /// </summary>
 public sealed record TriageResult(Guid EventId, TriageItem Item, string State, bool StatusChanged = false);
+
+/// <summary>
+/// The outcome of parking an item until <paramref name="Until"/>: the marker written, or null when
+/// it was already parked until that day.
+/// </summary>
+public sealed record ParkResult(TriageItem Item, DateOnly Until, Guid? EventId);

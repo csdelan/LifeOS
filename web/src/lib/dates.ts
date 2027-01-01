@@ -213,6 +213,12 @@ export function daysInMonth(iso: string): number {
   return new Date(y, m, 0).getDate();
 }
 
+/** The same day `months` away, or that month's last day when it's shorter. */
+export function sameDayIn(day: string, months: number): string {
+  const first = addMonths(startOfMonth(day), months);
+  return addDays(first, Math.min(Number(day.slice(8)), daysInMonth(first)) - 1);
+}
+
 export function slugify(title: string): string {
   const slug = title
     .toLowerCase()

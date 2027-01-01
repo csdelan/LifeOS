@@ -55,6 +55,10 @@ vi.mock("@/lib/queries", () => ({
   useOccurrencesBetween: () => ({ data: [], isLoading: false, isError: false }),
 }));
 
+vi.mock("@/lib/features/done/queries", () => ({
+  useDone: () => ({ data: [], isLoading: false, isError: false }),
+}));
+
 vi.mock("@tanstack/react-router", () => ({
   useSearch: () => ({ kind: "daily", date: day }),
   useNavigate: () => vi.fn(),

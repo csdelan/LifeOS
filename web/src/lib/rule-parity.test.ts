@@ -17,6 +17,7 @@ import { PERSON_KIND_OPTIONS, PRIORITY_OPTIONS, formConfig } from "@/lib/subject
 import type { HomePart, ReviewKind, SubjectType } from "@/lib/production-ui-types";
 import { reviewPeriod } from "@/lib/reviews";
 import { goalRefusal, habitRefusal } from "@/lib/subject-gates";
+import { parkDays } from "@/lib/features/parking/dates";
 import { normalizeTitle } from "@/lib/titles";
 import { addDays } from "@/lib/dates";
 import { isOccurrenceDate, parseRecurrence } from "@/lib/recurrence";
@@ -171,6 +172,9 @@ const rules: Record<string, Record<string, (...args: unknown[]) => unknown>> = {
     habit: (before, after) => habitRefusal(before as number | null, n(after)),
   },
   // An item's title as a rename from the detail sends it (code review CR201).
+  parking: {
+    parkDays: (today) => parkDays(s(today)),
+  },
   titles: {
     normalize: (title) => normalizeTitle(s(title)),
   },
@@ -204,6 +208,7 @@ describe("the web's copies of kernel rules", () => {
         "gates.json",
         "home.json",
         "levels.json",
+      "parking.json",
         "recurrence.json",
         "reviews.json",
         "statuses.json",

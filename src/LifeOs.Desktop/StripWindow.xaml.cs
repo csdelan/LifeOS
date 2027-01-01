@@ -24,6 +24,7 @@ public partial class StripWindow : Window
         DataContext = today;
         RailSpark.DataContext = BarSpark.DataContext = capture;
         today.PropertyChanged += (_, _) => ShowSpark();
+        capture.Logged += async () => await today.RefreshAsync();
         ShowSpark();
         App.UseTheme(settings.Theme);
 

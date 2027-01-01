@@ -13,7 +13,8 @@ namespace LifeOs.Desktop;
 /// <summary>
 /// The microphone, recorded to an .m4a while Windows' dictation writes the words (CAP-2). The two
 /// listen side by side, and the recording never waits for the words: dictation needs the network and
-/// a Windows setting, so it can be missing where the microphone works.
+/// a Windows setting, and gives nothing on some PCs without saying why. Then the words come from the
+/// recording once it stops (<see cref="SpeechToText"/>).
 /// </summary>
 internal sealed class WindowsRecorder(Dispatcher ui) : IRecorder
 {
@@ -101,6 +102,9 @@ internal sealed class WindowsRecorder(Dispatcher ui) : IRecorder
             microphone.Dispose();
         }
     }
+
+    public Task<string> WriteDownAsync(Action<int> downloading, CancellationToken cancellationToken)
+        => _file is { } file ? SpeechToText.WriteDownAsync(file, downloading, cancellationToken) : Task.FromResult("");
 
     public void Play()
     {

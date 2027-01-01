@@ -15,18 +15,21 @@ import { Tag } from "@/components/primitives/tag";
 import { TagInput } from "@/components/primitives/tag-input";
 import { TypeBadge } from "@/components/primitives/type-badge";
 import { AttachmentChip } from "@/components/artifacts/attachment-chip";
+import { ParkChoices } from "@/components/inbox/park-choices";
 import { RequestToClaude } from "@/components/inbox/request-to-claude";
 import { Badge } from "@/components/ui/badge";
 import { CREATABLE_TYPES, typeLabel } from "@/lib/production-ui-types";
 import type { InboxItem, ResolvedInboxItem, SubjectListItem, SubjectType } from "@/lib/production-ui-types";
 import { inboxItemBody, inboxItemTitle } from "@/lib/capture";
+import { useHomeToday } from "@/lib/home-day";
 import { useWrites } from "@/lib/queries";
-import { formatTimestamp } from "@/lib/dates";
+import { formatDay, formatTimestamp, localDateFromTimestamp } from "@/lib/dates";
+import { cameBack } from "@/lib/features/parking/dates";
 import { ViaAgent } from "@/components/primitives/via-agent";
 import { splitTags } from "@/lib/tag-suggest";
 import { cn } from "@/lib/utils";
 import { useWriteAction } from "@/lib/write-action";
-import { inboxKindLabel, inboxRef, reopenStatus, resolutionLabel } from "@/lib/inbox";
+import { type InboxAction, inboxKindLabel, inboxRef, reopenStatus, resolutionLabel } from "@/lib/inbox";
 
 function TagEditor({ item, hint }: { item: InboxItem; hint: string }) {
   const writes = useWrites();
@@ -124,20 +127,23 @@ export function InboxPreview({
   item,
   focusAction,
   setFocusAction,
+  onPark,
   onDismiss,
   onDrop,
   onResolved,
   onBack,
 }: {
   item: InboxItem;
-  focusAction: "promote" | "relate" | "dismiss" | "drop";
-  setFocusAction: (a: "promote" | "relate" | "dismiss" | "drop") => void;
+  focusAction: InboxAction;
+  setFocusAction: (a: InboxAction) => void;
+  onPark: (until: string) => void;
   onDismiss: () => void;
   onDrop: () => void;
   onResolved: () => void;
   onBack?: () => void;
 }) {
   const writes = useWrites();
+  const today = useHomeToday();
   const [promoteType, setPromoteType] = useState<SubjectType>("Task");
   // Starts from the item's own title; a new read of the same item (it was tagged) keeps what's typed.
   const [promoteTitle, setPromoteTitle] = useState(() => inboxItemTitle(item));
@@ -160,7 +166,9 @@ export function InboxPreview({
       <div>
         <ItemHeading item={item} />
         <p className="mt-2 text-xs text-muted-foreground">
-          Flagged {formatTimestamp(item.triagedAt)}
+          {item.cameBackOn
+            ? `${cameBack(item.cameBackOn, today)}, parked ${formatDay(localDateFromTimestamp(item.triagedAt))}`
+            : `Flagged ${formatTimestamp(item.triagedAt)}`}
           {item.via ? (
             <>
               {" "}
@@ -241,6 +249,15 @@ export function InboxPreview({
           </div>
         </ActionCard>
 
+        <ActionCard
+          active={focusAction === "park"}
+          onFocus={() => setFocusAction("park")}
+          title="Park"
+          hint="Out of the Inbox now, and back on the day you pick. Nothing about it changes while it's parked."
+        >
+          <ParkChoices label="Park until" onPark={onPark} />
+        </ActionCard>
+
         <div className="flex gap-2">
           <Button
             variant={focusAction === "dismiss" ? "default" : "outline"}
@@ -319,6 +336,61 @@ export function ResolvedPreview({
           <Undo2Icon /> {reopen ? `Reopen as ${reopen} and return to Inbox` : "Back to Inbox"}
         </Button>
       </section>
+    </div>
+  );
+}
+
+/** An item of the Parked view (INBOX-5): bring it back now, change its day, or dismiss it. */
+export function ParkedPreview({
+  item,
+  until,
+  onBackNow,
+  onPark,
+  onDismiss,
+  onBack,
+}: {
+  item: InboxItem;
+  until: string;
+  onBackNow: () => void;
+  onPark: (until: string) => void;
+  onDismiss: () => void;
+  onBack?: () => void;
+}) {
+  return (
+    <div className="mx-auto max-w-xl space-y-6">
+      {onBack ? (
+        <Button variant="ghost" className="-ml-2" onClick={onBack}>
+          Back to list
+        </Button>
+      ) : null}
+      <div>
+        <ItemHeading item={item} />
+        <p className="mt-2 text-xs text-muted-foreground">
+          Parked {formatDay(localDateFromTimestamp(item.triagedAt))}
+          {item.via ? (
+            <>
+              {" "}
+              <ViaAgent via={item.via} />
+            </>
+          ) : null}
+        </p>
+      </div>
+
+      <section data-tone="ember" className="surface space-y-3 p-4">
+        <p className="text-sm font-medium">Back in your Inbox on {formatDay(until)}</p>
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={onBackNow}>
+            <Undo2Icon /> Bring back now
+          </Button>
+          <Button variant="outline" onClick={onDismiss}>
+            Dismiss
+          </Button>
+        </div>
+        <p className="text-xs text-muted-foreground">Or change the day:</p>
+        <ParkChoices label="Change the day" onPark={onPark} />
+      </section>
+
+      <TagEditor item={item} hint="Tagging here doesn't change when it comes back." />
     </div>
   );
 }

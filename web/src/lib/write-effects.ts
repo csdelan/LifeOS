@@ -38,8 +38,10 @@ import type {
 import { qk } from "@/lib/query-keys";
 import { measurementEffects } from "@/lib/features/measurements/writes";
 import { peopleEffects } from "@/lib/features/people/writes";
+import { doneEffects } from "@/lib/features/done/writes";
 import { focusEffects } from "@/lib/features/focus/writes";
 import { jobEffects } from "@/lib/features/jobs/writes";
+import { parkingEffects } from "@/lib/features/parking/writes";
 import { redemptionMessage } from "@/lib/rewards";
 
 type Writes = LifeOsWriteClient;
@@ -153,6 +155,8 @@ export const writeEffects: { [K in Name]: Effect<K> } = {
   ...peopleEffects,
   ...focusEffects,
   ...jobEffects,
+  ...doneEffects,
+  ...parkingEffects,
   newSubject: {
     says: (created) => `Created ${created.title}`,
     // Made under a parent, it's on the parent's Relationships tab too (a replacement Decision's original).

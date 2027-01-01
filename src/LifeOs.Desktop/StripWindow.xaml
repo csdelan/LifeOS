@@ -20,6 +20,12 @@
             <TextBlock Text="{Binding Elapsed}" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center"
                        Visibility="{Binding Recording, Converter={StaticResource Show}}" />
           </StackPanel>
+          <Button x:Name="RailBack" Style="{StaticResource Square}" Click="OnToggle" Margin="0,0,0,10" HorizontalAlignment="Center"
+                  Background="{DynamicResource AttentionSoft}" Foreground="{DynamicResource Attention}"
+                  Visibility="{Binding HasBack, Converter={StaticResource Show}}"
+                  ToolTip="{Binding BackSays}" AutomationProperties.Name="{Binding BackSays}">
+            <Path Style="{StaticResource Icon}" Data="{StaticResource IconBack}" />
+          </Button>
           <TextBlock Text="{Binding Count}" Style="{StaticResource Caption}" TextAlignment="Center" />
           <Button Style="{StaticResource Square}" Click="OnToggle" Margin="0,4,0,0" HorizontalAlignment="Center"
                   AutomationProperties.Name="Today's tasks">
@@ -79,6 +85,15 @@
           <Path Style="{StaticResource Icon}" Data="{StaticResource IconList}" />
         </Button>
         <TextBlock DockPanel.Dock="Right" Text="{Binding Count}" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="12,0,4,0" />
+        <Button x:Name="BarBack" DockPanel.Dock="Right" Style="{StaticResource Quiet}" Click="OnToggle" Padding="10,0" Margin="12,0,0,0"
+                Foreground="{DynamicResource Attention}" VerticalAlignment="Center"
+                Visibility="{Binding HasBack, Converter={StaticResource Show}}"
+                ToolTip="{Binding BackSays}" AutomationProperties.Name="{Binding BackSays}">
+          <StackPanel Orientation="Horizontal">
+            <Path Style="{StaticResource Icon}" Data="{StaticResource IconBack}" />
+            <TextBlock Text="{Binding BackCount}" VerticalAlignment="Center" Margin="6,0,0,0" />
+          </StackPanel>
+        </Button>
         <StackPanel x:Name="BarSpark" DockPanel.Dock="Right" Orientation="Horizontal" Margin="16,0,0,0">
           <TextBox x:Name="BarBox" Style="{StaticResource Field}" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" Tag="{Binding Hint}"
                    IsReadOnly="{Binding Locked}" Width="280" Height="36" Padding="10,0" VerticalContentAlignment="Center"

@@ -11,6 +11,11 @@
   <Geometry x:Key="IconSpark">M12,3 L14,10 L21,12 L14,14 L12,21 L10,14 L3,12 L10,10 Z</Geometry>
   <Geometry x:Key="IconMic">M12,3 A3,3 0 0 1 15,6 V11 A3,3 0 0 1 9,11 V6 A3,3 0 0 1 12,3 M6,11 A6,6 0 0 0 18,11 M12,17 V21</Geometry>
 
+  <Geometry x:Key="IconPark">M12,3 A9,9 0 1 1 11.99,3 M12,7 V12 L15.5,14</Geometry>
+  <Geometry x:Key="IconBack">M9,14 L4,9 L9,4 M4,9 H14 A6,6 0 0 1 14,21 H11</Geometry>
+  <Geometry x:Key="IconCheck">M5,12.5 L10,17.5 L19,7</Geometry>
+  <Geometry x:Key="IconNext">M9,6 L15,12 L9,18</Geometry>
+
   <BooleanToVisibilityConverter x:Key="Show" />
 
   <Style x:Key="Icon" TargetType="Path">
@@ -60,6 +65,7 @@
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="Padding" Value="14,0" />
     <Setter Property="MinHeight" Value="40" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Cursor" Value="Hand" />
     <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}" />
@@ -70,7 +76,7 @@
             <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
                     BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="9" />
             <Border x:Name="Hover" Background="{DynamicResource Ink}" CornerRadius="9" Opacity="0" />
-            <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" />
           </Grid>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
@@ -99,6 +105,16 @@
     <Setter Property="Padding" Value="0" />
   </Style>
 
+  <!-- A row of a short menu: what it is at the left, its detail at the right. -->
+  <Style x:Key="Row" TargetType="ButtonBase" BasedOn="{StaticResource Quiet}">
+    <Setter Property="MinHeight" Value="36" />
+    <Setter Property="Padding" Value="10,0" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+    <Setter Property="Margin" Value="0,0,0,4" />
+  </Style>
+
   <!-- One choice of a few, such as the edge to dock to. -->
   <Style x:Key="Choice" TargetType="RadioButton" BasedOn="{StaticResource Quiet}">
     <Setter Property="MinHeight" Value="34" />
@@ -115,8 +131,8 @@
 
   <Style x:Key="Mic" TargetType="ButtonBase" BasedOn="{StaticResource Square}">
     <Setter Property="IsEnabled" Value="{Binding Ready}" />
-    <Setter Property="ToolTip" Value="Record a Spark" />
-    <Setter Property="AutomationProperties.Name" Value="Record a Spark" />
+    <Setter Property="ToolTip" Value="Speak" />
+    <Setter Property="AutomationProperties.Name" Value="Speak" />
     <Style.Triggers>
       <DataTrigger Binding="{Binding Recording}" Value="True">
         <Setter Property="Background" Value="{DynamicResource AttentionSoft}" />

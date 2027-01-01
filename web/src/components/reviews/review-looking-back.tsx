@@ -17,8 +17,9 @@ export function ReviewRecap({ period, today }: { period: ReviewPeriod; today: st
   const asOf = today < period.end ? today : period.end;
   const recap = useRecap(period.start, period.end, asOf);
   const { data, isLoading, isError } = recap;
-  // Habit days have their own check-offs below, so the recap leaves them out.
-  const sections = (data ?? []).filter((s) => s.id !== "habits");
+  // Habit days have their own check-offs below, and completed Tasks are under Things I
+  // did above, so the recap leaves both out.
+  const sections = (data ?? []).filter((s) => s.id !== "habits" && s.id !== "completed");
   return (
     <section className="mt-8">
       <h2 className="font-heading text-xl">Recap</h2>

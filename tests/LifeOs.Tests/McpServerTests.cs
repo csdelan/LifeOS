@@ -947,7 +947,7 @@ public sealed class McpServerTests(PostgresFixture postgres, ClassDatabase class
             // The write tools (§5.2) also take who's writing and the writes they can make, nothing
             // else. The job queue (§6.3) takes who's asking, and only reads.
             HashSet<Type> allowed = type == typeof(CaptureTools) ? [.. readers, typeof(McpWriteAccess), typeof(AgentWrites)]
-                : type == typeof(ItemWriteTools) ? [.. readers, typeof(McpWriteAccess), typeof(AgentItemWrites)]
+                : type == typeof(ItemWriteTools) ? [.. readers, typeof(McpWriteAccess), typeof(AgentItemWrites), typeof(AgentWrites)]
                 : type == typeof(JobTools) ? [.. readers, typeof(McpWriteAccess)]
                 : readers;
             var parameters = type.GetConstructors().Single().GetParameters();
@@ -968,7 +968,7 @@ public sealed class McpServerTests(PostgresFixture postgres, ClassDatabase class
         Assert.Equal(McpWriteAccess.Tools.Except([queue.Name!]).Order(), writeTools.Select(t => t.Name!).Order());
         // A tool that only adds says so (§5.4); one that changes what's there doesn't, and saying
         // the same thing to it again changes nothing.
-        string[] adding = ["capture", "add_journal_entry", "dismiss", "link_reflection", "create_item"];
+        string[] adding = ["capture", "add_journal_entry", "dismiss", "link_reflection", "log_done", "create_item"];
         Assert.All(writeTools, t => Assert.Equal(!adding.Contains(t.Name), t.Destructive));
         Assert.All(writeTools.Where(t => t.Destructive), t => Assert.True(t.Idempotent, $"{t.Name} isn't marked idempotent"));
     }

@@ -32,7 +32,7 @@ export type MapSearch = {
 export type InboxSearch = {
   item?: string;
   /** "resolved" lists items that have left the Inbox; absent is the live queue. */
-  view?: "resolved";
+  view?: "parked" | "resolved";
 };
 
 export type TasksSearch = {
@@ -102,7 +102,7 @@ const inboxRoute = createRoute({
   path: "/inbox",
   validateSearch: (search: Record<string, unknown>): InboxSearch => ({
     item: typeof search.item === "string" ? search.item : undefined,
-    view: search.view === "resolved" ? "resolved" : undefined,
+    view: search.view === "resolved" || search.view === "parked" ? search.view : undefined,
   }),
   component: lazyRouteComponent(() => import("@/pages/inbox-page"), "InboxPage"),
 });

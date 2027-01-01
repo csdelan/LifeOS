@@ -38,6 +38,7 @@ import {
   mockSetCover,
   mockSetHabitTarget,
   mockTargetReward,
+  parkItem,
   relateEvent,
   removeInbox,
   renameSubject,
@@ -95,6 +96,7 @@ import {
   mockSetMetric,
 } from "@/lib/mock/measurements-store";
 import { mockRemovePersonPhoto, mockSetPersonPhoto } from "@/lib/mock/people-store";
+import { mockLogDone } from "@/lib/mock/done-store";
 import { mockSetPrimaryFocus } from "@/lib/mock/focus-store";
 
 const wait = (ms = 90) => new Promise((r) => setTimeout(r, ms));
@@ -212,6 +214,18 @@ export function createMockWriteClient(onChange?: () => void): LifeOsWriteClient 
     async flag(item) {
       await wait();
       flagItem(item);
+      bump();
+    },
+
+    async park(item, until) {
+      await wait();
+      parkItem(item, until);
+      bump();
+    },
+
+    async logDone(entry) {
+      await wait();
+      mockLogDone(entry);
       bump();
     },
 

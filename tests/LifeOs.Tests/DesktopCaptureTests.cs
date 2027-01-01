@@ -84,7 +84,7 @@ public sealed class DesktopCaptureTests(PostgresFixture postgres)
         await model.SaveAsync(Ct);
         Assert.Equal(("", true), api.Voice);
 
-        // It heard, but made out no words.
+        // No live words, and none in the recording either.
         mic.Off = false;
         await model.RecordAsync();
         await model.StopAsync();
@@ -117,6 +117,75 @@ public sealed class DesktopCaptureTests(PostgresFixture postgres)
         model.IsProblem = true;
         await model.SaveAsync(Ct);
         Assert.Equal(2, api.Requests.Distinct().Count());
+    }
+
+    [Fact]
+    public async Task Did_it_logs_words_and_a_day_and_skips_the_Inbox()
+    {
+        await using var db = await DomainTestDatabase.CreateAsync(postgres, Ct);
+        await using var host = await ApiTestHost.StartAsync(db.ConnectionString, Ct, DomainTestDatabase.ApiZone);
+        var today = await db.TodayAsync();
+        var mic = new Microphone { Says = ["swept the garage"] };
+        var api = Client(host);
+        var model = new CaptureModel(api, mic, TimeProvider.System, _ => { });
+        var logged = 0;
+        model.Logged += () => logged++;
+
+        // Spoken: the words go in, and no recording is offered or kept.
+        model.IsDidIt = true;
+        Assert.Equal(("What did you do?", "Log it", "Pick a day"), (model.Hint, model.SaveText, model.PickedDay));
+        await model.RecordAsync();
+        await model.StopAsync();
+        Assert.True(model is { Reviewing: true, OffersAudio: false, AudioNote: null });
+        Assert.True(await model.SaveAsync(Ct), model.Error);
+        Assert.Equal(("Logged", true, true, 1), (model.Hint, model.IsSpark, model.DoneToday, logged));
+
+        model.Text = "Helped a neighbor move a couch";
+        model.IsDidIt = true;
+        model.DoneYesterday = true;
+        Assert.True(await model.SaveAsync(Ct), model.Error);
+
+        // A day from the month: any up to today, and saving waits until one is picked.
+        model.Text = "Fixed the side gate latch";
+        model.IsDidIt = true;
+        await model.PickDayAsync(Ct);
+        Assert.False(await model.SaveAsync(Ct));
+        Assert.Equal("Pick the day you did it first.", model.Error);
+        Assert.False(model.Month!.CanGoOn);
+        Assert.All(model.Month.Cells, c => Assert.Equal(c.Day <= today, c.Allowed));
+        model.Month.Turn(-1);
+        var day = today.AddMonths(-1);
+        await model.Month.Cells.Single(c => c.Day == day && c.InMonth).PickAsync();
+        Assert.Null(model.Month);
+        Assert.Equal(Days.Say(day), model.PickedDay);
+        Assert.True(await model.SaveAsync(Ct), model.Error);
+
+        Assert.Equal("swept the garage", Assert.Single(await api.DoneAsync(today, Ct)).Title);
+        Assert.Equal("Helped a neighbor move a couch", Assert.Single(await api.DoneAsync(today.AddDays(-1), Ct)).Title);
+        Assert.Equal("Fixed the side gate latch", Assert.Single(await api.DoneAsync(day, Ct)).Title);
+        Assert.Empty(await InboxAsync(host));
+    }
+
+    [Fact]
+    public async Task Did_it_needs_words_and_a_retry_logs_it_once()
+    {
+        var api = new Sent { Fails = new LifeOsException("Can't reach LifeOS.") };
+        var mic = new Microphone { Off = true };
+        var model = new CaptureModel(api, mic, TimeProvider.System, _ => { }) { IsDidIt = true };
+
+        await model.RecordAsync();
+        await model.StopAsync();
+        Assert.Contains("type what you did", model.AudioNote);
+        Assert.False(model.CanSave);
+        Assert.False(await model.SaveAsync(Ct));
+        Assert.Equal("Say what you did first.", model.Error);
+
+        model.Text = "Swept the garage";
+        Assert.False(await model.SaveAsync(Ct));
+        api.Fails = null;
+        Assert.True(await model.SaveAsync(Ct));
+        Assert.Equal(2, api.Requests.Count);
+        Assert.Single(api.Requests.Distinct());
     }
 
     [Fact]
@@ -158,8 +227,86 @@ public sealed class DesktopCaptureTests(PostgresFixture postgres)
         Assert.Equal(kind, parsed);
     }
 
+    /// <summary>Windows' dictation said nothing was wrong and heard nothing (Chris, 2027-01-01): the words come from the recording.</summary>
+    [Fact]
+    public async Task Without_live_words_the_recording_is_written_down()
+    {
+        var api = new Sent();
+        var mic = new Microphone { Written = " Ask about the gate latch. " };
+        var model = new CaptureModel(api, mic, TimeProvider.System, _ => { }) { Text = "Hardware store:" };
+
+        await model.RecordAsync();
+        await model.StopAsync();
+        Assert.Equal("Hardware store: Ask about the gate latch.", model.Text);
+        Assert.True(model is { KeepAudio: false, MayChooseKeep: true, AudioNote: null, CanSave: true });
+        await model.SaveAsync(Ct);
+        Assert.Equal(("Hardware store: Ask about the gate latch.", false), api.Voice);
+
+        // Live words that stopped part way are replaced by the whole recording's.
+        mic.Says = ["ask about"];
+        mic.Off = true;
+        await model.RecordAsync();
+        await model.StopAsync();
+        Assert.Equal("Ask about the gate latch.", model.Text);
+        model.Discard();
+
+        // Live words that held up stand.
+        mic.Off = false;
+        await model.RecordAsync();
+        await model.StopAsync();
+        Assert.Equal("ask about", model.Text);
+        model.Discard();
+
+        // A failure says so and keeps the audio.
+        mic.Says = [];
+        mic.CannotWrite = "Couldn't download the speech model.";
+        await model.RecordAsync();
+        await model.StopAsync();
+        Assert.True(model is { Error: "Couldn't download the speech model.", KeepAudio: true, CanSave: true });
+    }
+
+    [Fact]
+    public async Task Nothing_is_sent_while_the_words_are_being_written_down_and_discarding_stops_it()
+    {
+        var api = new Sent();
+        var mic = new Microphone { Written = "too late", Writing = new TaskCompletionSource() };
+        var model = new CaptureModel(api, mic, TimeProvider.System, _ => { });
+
+        await model.RecordAsync();
+        Task stopping = model.StopAsync();
+        Assert.Contains("42%", model.Hint);
+        Assert.False(model.CanSave);
+        Assert.False(await model.SaveAsync(Ct));
+
+        model.Discard();
+        Assert.True(mic.Stopped.IsCancellationRequested);
+        mic.Writing.SetResult();
+        await stopping;
+        Assert.True(model is { Text: "", Ready: true, Typing: true, HasDraft: false });
+    }
+
     private sealed class Microphone : IRecorder
     {
+        public string Written { get; set; } = "";
+
+        public string? CannotWrite { get; set; }
+
+        public TaskCompletionSource? Writing { get; set; }
+
+        public CancellationToken Stopped { get; private set; }
+
+        public async Task<string> WriteDownAsync(Action<int> downloading, CancellationToken cancellationToken)
+        {
+            Stopped = cancellationToken;
+            if (Writing is not null)
+            {
+                downloading(42);
+                await Writing.Task;
+            }
+
+            return CannotWrite is null ? Written : throw new LifeOsException(CannotWrite);
+        }
+
         public string[] Says { get; set; } = [];
 
         public bool Off { get; set; }
@@ -222,6 +369,19 @@ public sealed class DesktopCaptureTests(PostgresFixture postgres)
             return Task.CompletedTask;
         }
 
+        public Task LogDoneAsync(string text, DateOnly on, Guid request, CancellationToken cancellationToken)
+            => CaptureAsync(text, "Did it", request, cancellationToken);
+
+        public Task<DateOnly> TodayAsync(CancellationToken cancellationToken) => Task.FromResult(new DateOnly(2027, 1, 1));
+
+        public Task<IReadOnlyList<DoneRow>> DoneAsync(DateOnly day, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<InboxRow>> InboxAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task ParkAsync(Guid item, DateOnly until, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task DismissAsync(Guid item, CancellationToken cancellationToken) => throw new NotSupportedException();
+
         public Task<FocusRead> FocusAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public Task<IReadOnlyList<TimerRow>> ActiveTimersAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
@@ -231,7 +391,5 @@ public sealed class DesktopCaptureTests(PostgresFixture postgres)
         public Task SetStatusAsync(Guid task, string status, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public Task SettleAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
-
-        public Task<DateOnly> TodayAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 }

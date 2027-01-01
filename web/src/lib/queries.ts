@@ -310,6 +310,14 @@ export function useInboxCount() {
   });
 }
 
+/** What's parked until a day still ahead, the soonest back first (INBOX-5). */
+export function useParked() {
+  return useQuery({
+    queryKey: qk.inboxParked,
+    queryFn: () => reads().inboxParked(),
+  });
+}
+
 /** How many resolved items the Resolved view reads at first, and how many more each Load older adds (code review CR76). */
 export const RESOLVED_PAGE = 50;
 /** The most the API returns. */

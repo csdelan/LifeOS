@@ -71,6 +71,8 @@ public sealed partial class SchemaSnapshotTests(PostgresFixture postgres)
         ["bsk.subject_relation: relation"] = (SubjectRelations.All, null),
         ["bsk_ops.agent_call: outcome"] = (Constants(typeof(LifeOs.Api.Mcp.AgentAccessStore)).ToList(), null),
         ["bsk_ops.agent_client: write_level"] = (LifeOs.Api.Mcp.McpWrites.Levels, null),
+        ["bsk.v_inbox_resolved: lt.state"] = ([TriageStates.Flagged, TriageStates.Parked, TriageStates.Dismissed, TriageStates.Promoted],
+            "the two states that leave an item waiting, now or on its day, so only a Status resolves it"),
         ["bsk.v_metric: m.attributes ->> 'better'"] = (MetricBetter.All, null),
         ["bsk.v_metric: m.attributes ->> 'panel'"] = (LabPanels.All, null),
         ["bsk.v_review: r.attributes ->> 'kind'"] = (ReviewKinds.All, null),

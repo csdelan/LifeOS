@@ -15,51 +15,16 @@ import { CaptureKindTabs } from "@/components/create/capture-kind-tabs";
 import { revokeIfBlobUrl } from "@/lib/artifacts";
 import { useWrites } from "@/lib/queries";
 import type { CaptureKind } from "@/lib/production-ui-types";
+import { dictatesWithKeyboard, speechCtor, type SpeechCtor } from "@/lib/speech";
 import { errorText } from "@/lib/write-action";
 
 /** `type` is a phone's: no recording, its keyboard's dictation writes the words (below). */
 type Phase = "idle" | "recording" | "review" | "type" | "error";
 
-type SpeechCtor = new () => {
-  continuous: boolean;
-  interimResults: boolean;
-  lang: string;
-  onresult: ((ev: SpeechResultEvent) => void) | null;
-  onerror: ((ev: { error?: string }) => void) | null;
-  onend: (() => void) | null;
-  start(): void;
-  stop(): void;
-  abort(): void;
-};
-
-type SpeechResultEvent = {
-  resultIndex: number;
-  results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }>;
-};
-
-function speechCtor(): SpeechCtor | undefined {
-  const w = window as unknown as {
-    SpeechRecognition?: SpeechCtor;
-    webkitSpeechRecognition?: SpeechCtor;
-  };
-  return w.SpeechRecognition ?? w.webkitSpeechRecognition;
-}
-
 function pickRecorderMime(): string {
   const types = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"];
   if (typeof MediaRecorder === "undefined" || !MediaRecorder.isTypeSupported) return "";
   return types.find((t) => MediaRecorder.isTypeSupported(t)) ?? "";
-}
-
-/**
- * Whether this is a phone or tablet, which dictates with its keyboard's mic rather than the page's
- * (Chris, 2026-11-16, CAP-2). Chrome on Android gives the microphone to one listener at a time:
- * while the page recorded the audio, its speech recognition heard nothing, so a reflection
- * dictated on the phone kept a recording and no words, and the nightly sweep files only words.
- * The keyboard's own dictation (Gboard's voice typing) writes into the transcript box instead.
- */
-function dictatesWithKeyboard(): boolean {
-  return window.matchMedia?.("(pointer: coarse) and (hover: none)").matches === true;
 }
 
 /**

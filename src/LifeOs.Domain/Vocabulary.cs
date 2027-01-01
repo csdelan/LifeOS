@@ -58,17 +58,35 @@ public static class TriageStates
     public const string Promoted = "promoted";
 
     /// <summary>
-    /// A <c>triage</c> event's payload: the item it names, an event or a subject, and its state.
+    /// Out of the Inbox until a day, when it's in it again with nothing written (INBOX-5,
+    /// migration 0080). The marker names the day in <see cref="UntilKey"/>.
+    /// </summary>
+    public const string Parked = "parked";
+
+    /// <summary>The payload field with the home-zone day a parked item comes back.</summary>
+    public const string UntilKey = "until";
+
+    /// <summary>
+    /// A <c>triage</c> event's payload: the item it names, an event or a subject, and its state,
+    /// with the day it comes back when that's <see cref="Parked"/>.
     /// The one shape, for the triage service and for a flag written beside a new item (code review
     /// CR114).
     /// </summary>
-    public static string Payload(bool isEvent, Guid itemId, string state)
-        => System.Text.Json.JsonSerializer.Serialize(new
+    public static string Payload(bool isEvent, Guid itemId, string state, DateOnly? until = null)
+    {
+        var payload = new System.Text.Json.Nodes.JsonObject
         {
-            item_kind = isEvent ? "event" : "subject",
-            item_id = itemId.ToString(),
-            state,
-        });
+            ["item_kind"] = isEvent ? "event" : "subject",
+            ["item_id"] = itemId.ToString(),
+            ["state"] = state,
+        };
+        if (until is { } day)
+        {
+            payload[UntilKey] = day.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        return payload.ToJsonString();
+    }
 }
 
 /// <summary>Provenance values, matching the CHECK on <c>provenance</c> columns.</summary>

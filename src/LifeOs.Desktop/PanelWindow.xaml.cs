@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -224,6 +225,68 @@ public partial class PanelWindow : Window
         if (((FrameworkElement)sender).DataContext is TaskLine task)
         {
             await _strip.Today.TimeAsync(task.Id, task.Does);
+        }
+    }
+
+    private void OnPark(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is TaskLine task)
+        {
+            _strip.Today.AskToPark(task.Id);
+        }
+    }
+
+    private void OnParkAgain(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is BackLine back)
+        {
+            _strip.Today.AskToPark(back.Item);
+        }
+    }
+
+    private async void OnDismissBack(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is BackLine back)
+        {
+            await _strip.Today.DismissAsync(back.Item);
+        }
+    }
+
+    /// <summary>Opens it in the web's Inbox, where it can be promoted, related or read in full.</summary>
+    private void OnOpenBack(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is BackLine back)
+        {
+            Uri page = new(_strip.Settings.ServerAddress, $"inbox?item={back.Item}");
+            Process.Start(new ProcessStartInfo(page.AbsoluteUri) { UseShellExecute = true })?.Dispose();
+        }
+    }
+
+    private async void OnParkUntil(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is NamedDay day)
+        {
+            await _strip.Today.ParkAsync(day.Day);
+        }
+    }
+
+    private void OnPickParkDay(object sender, RoutedEventArgs e) => _strip.Today.PickParkDay();
+
+    private async void OnPickDay(object sender, RoutedEventArgs e) => await _strip.Capture.PickDayAsync();
+
+    private async void OnDay(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is DayCell day)
+        {
+            await day.PickAsync();
+        }
+    }
+
+    private void OnTurnMonth(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: MonthModel month, Tag: string months })
+        {
+            month.Turn(int.Parse(months, CultureInfo.InvariantCulture));
         }
     }
 

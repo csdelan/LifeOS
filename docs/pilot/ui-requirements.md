@@ -2148,6 +2148,34 @@ Build:      built
   (D9) stays a separate, orthogonal mechanism. No blocking open decisions.
 
 
+### CAP-7 — Log something I did that was never a Task
+Horizon:    Pilot
+Definition: drafting
+Build:      building
+
+**Workflow (Chris, 2027-01-01):**
+- Things I've just done that were never a Task should be logged too, to build a more complete
+  record of my life.
+
+**Status (2027-01-01):** built in the kernel, the API, `bsk`, the agent tool, the web and the
+desktop strip, as Chris found the drawings reasonable. On the web it's Capture's **Did it** (typed or spoken, with its
+day and the items it's about) and the reviews' **Things I did**, which takes the recap's Completed tasks.
+On the strip it's the Spark box's **Did it** (typed or spoken, with its day; what it's about is
+picked on the web) and **Done today** under today's tasks.
+
+**Ontology fit (Claude):**
+- Maps to: an `activity` event whose payload has the words as `text`, with a `concerns` edge to
+  each item it's about. `ActivityService` writes it, as `bsk log activity "..." [--on <day>]
+  [--about <item>]`, `POST /api/done` and the agents' `log_done`.
+- Kernel delta: none. Only the day is known, so one logged for an earlier day is stored at noon of
+  it. A day ahead is refused.
+- It's a record, so it isn't flagged into the Inbox.
+- `GET /api/done?from=&to=` reads what was logged and the Tasks completed over some days together,
+  for Done today and the reviews. An activity that breached a Commitment is left out.
+- Open decisions: whether it earns rewards (it earns nothing until Chris says so), and how a
+  mistaken entry is corrected, since the log is append-only and no verb takes one back yet.
+
+
 ### JOURNAL-1 — Support append-only plain-text journals on subjects
 Horizon:    Pilot
 Definition: active
@@ -2374,7 +2402,8 @@ Build:      built
   as agents.
 - Implications: editing an item (even changing its type) must **not** clear the triage
   marker — only an explicit Do / Defer / Delegate / File / Drop resolves it.
-- Open decisions: Defer storage (one `defer_state` enum + date vs several attributes); when
+- Deferring to a day is INBOX-5's parking (2027-01-01), a triage marker and not an attribute.
+- Open decisions: storage for the rest of Defer (hours, Someday/Maybe, Postponed); when
   virtual-agent delegation first ships.
 
 
@@ -2419,6 +2448,35 @@ still confirms. See [inbox-attention-vs-status.md](inbox-attention-vs-status.md)
   the marker is the single source of "still needs a decision." Drop stays confirm-gated.
 - Open decisions: whether "File" records a distinct reference disposition on the resolved
   marker, or is just Drop-without-discard.
+
+
+### INBOX-5 — Park an item until a day
+Horizon:    Pilot
+Definition: drafting
+Build:      building
+
+**Workflow (Chris, 2027-01-01):**
+- I want to put something aside until a date and have it come back to me then. It covers the
+  date and relative-days parts of INBOX-3's **Defer**.
+
+**Status (2027-01-01):** built in the kernel, the API, `bsk`, the agent tool, the web and the
+desktop strip, as Chris found the drawings reasonable. On the web it's the Inbox's **Park** and its **Parked** view, where
+an item is brought back now or its day changed; one that's back says so.
+On the strip each of today's tasks has **Park**, and what came back waits on a card (Open, in the
+web's Inbox; Park again; Dismiss), counted on the strip itself.
+
+**Ontology fit (Claude):**
+- Maps to: INBOX-1's triage marker with a new state, `parked`, and the home-zone day it comes back
+  in `until` (migration 0080). `v_inbox` shows it again from that day and `v_parked` lists what's
+  still away, so nothing has to run on the day. `TriageService.ParkAsync` writes it, as `bsk park
+  <item> --until <day>`, `POST /api/park` and the agents' `park`; `GET /api/inbox/parked` lists them.
+- A parked Task also leaves Focus, and what's built on it, until its day, even when it's due. Its
+  due date, do-date and status don't change, and the Tasks page still lists it.
+- The newest marker wins: parking again moves the day, flagging brings it back now, dismissing ends it.
+- Refused: today or earlier; an archived or finished item, which wouldn't come back; a repeating
+  Task's series (park a repetition); and an event that was never in the Inbox.
+- Open decisions: the rest of Defer, which is minutes or hours, **Someday/Maybe** and **Postponed**
+  with no date.
 
 
 ### REVIEW-0 — Review sessions are recurring commitments with a consistent sequence

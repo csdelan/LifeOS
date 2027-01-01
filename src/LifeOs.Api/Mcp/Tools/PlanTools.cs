@@ -112,16 +112,19 @@ public sealed class PlanTools(SubjectReader subjects, McpReads reads, McpOptions
     }
 
     [McpServerTool(Name = "inbox", Title = "Inbox", ReadOnly = true, Idempotent = true, OpenWorld = false, Destructive = false)]
-    [Description("Captures and flagged items waiting for Chris to triage, newest first. flagged_at is when each one came into the inbox. A capture's text is whole up to 20,000 characters; longer text is cut and has cut: true. concerns names the items a capture is about, such as the review Chris dictated it from.")]
+    [Description("Captures and flagged items waiting for Chris to triage, newest first. flagged_at is when each one came into the inbox. A capture's text is whole up to 20,000 characters; longer text is cut and has cut: true. concerns names the items a capture is about, such as the review Chris dictated it from. came_back_on marks one he had parked until that day; parked: true lists what is still parked instead, each with parked_until.")]
     public async Task<CallToolResult> Inbox(
         [Description("At most this many items (default 50, at most 200).")] int? limit = null,
+        [Description("true for what's parked until a day still ahead, soonest first, in place of what's waiting.")] bool parked = false,
         CancellationToken cancellationToken = default)
     {
         var stamp = await reads.NowAsync(cancellationToken);
         // One more than asked for, so the answer can say it was cut (code review CR54).
         var take = McpResults.Limit(limit);
         var (waiting, truncated) = McpResults.Cap(
-            await subjects.GetInboxAsync(take + 1, hiddenTypes: options.HiddenTypes, cancellationToken: cancellationToken),
+            parked
+                ? await subjects.GetParkedAsync(take + 1, options.HiddenTypes, cancellationToken: cancellationToken)
+                : await subjects.GetInboxAsync(take + 1, hiddenTypes: options.HiddenTypes, cancellationToken: cancellationToken),
             take);
         var concerns = await reads.ConcernsAsync(
             waiting.Where(i => i.ItemKind == "event").Select(i => i.ItemId).ToList(), cancellationToken);
@@ -131,6 +134,8 @@ public sealed class PlanTools(SubjectReader subjects, McpReads reads, McpOptions
             // The view names it triaged_at (its newest triage marker), but an item here is still
             // waiting: say when it was flagged.
             FlaggedAt = i.TriagedAt,
+            i.CameBackOn,
+            i.ParkedUntil,
             Item = i.SubjectUrn is null ? null : new { Urn = i.SubjectUrn, Type = i.SubjectType, Title = i.SubjectTitle },
             i.EventKind,
             Text = i.EventContent is { Length: > MaxCaptureLength } c ? c[..MaxCaptureLength] : i.EventContent,
@@ -142,7 +147,7 @@ public sealed class PlanTools(SubjectReader subjects, McpReads reads, McpOptions
         }).ToList();
         // text_limit tells the vault agent this connector passes whole captures: an older one cut
         // them at 1,000 characters without saying so, and the agent files nothing from that.
-        return McpResults.Ok(stamp, $"{McpResults.Plural(items.Count, "item")} in the inbox{(truncated ? " (more not shown)" : "")}.",
+        return McpResults.Ok(stamp, $"{McpResults.Plural(items.Count, "item")} {(parked ? "parked" : "in the inbox")}{(truncated ? " (more not shown)" : "")}.",
             new { Items = items, Truncated = truncated, TextLimit = MaxCaptureLength });
     }
 

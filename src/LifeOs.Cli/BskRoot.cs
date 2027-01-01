@@ -84,6 +84,7 @@ internal sealed record BskRoot(RootCommand Command, Option<string?> Connection, 
         rootCommand.Subcommands.Add(TagCommand.Create(connectionOption, jsonOption));
         rootCommand.Subcommands.Add(RenameTagCommand.Create(connectionOption, jsonOption));
         rootCommand.Subcommands.Add(TriageCommand.CreateFlag(connectionOption, jsonOption));
+        rootCommand.Subcommands.Add(TriageCommand.CreatePark(connectionOption, jsonOption));
         rootCommand.Subcommands.Add(TriageCommand.CreateDrop(connectionOption, jsonOption));
         rootCommand.Subcommands.Add(TriageCommand.CreateDismiss(connectionOption, jsonOption));
         rootCommand.Subcommands.Add(CheckCommand.Create(connectionOption, jsonOption));

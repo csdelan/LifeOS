@@ -51,6 +51,8 @@ public static class WriteEndpoints
             .Produces(StatusCodes.Status200OK).Produces<ApiError>(StatusCodes.Status400BadRequest);
         api.MapPost("/flag", Flag).WithName("Flag")
             .Produces(StatusCodes.Status200OK).Produces<ApiError>(StatusCodes.Status400BadRequest);
+        api.MapPost("/park", Park).WithName("Park")
+            .Produces(StatusCodes.Status200OK).Produces<ApiError>(StatusCodes.Status400BadRequest);
         api.MapPost("/dismiss", Dismiss).WithName("Dismiss")
             .Produces(StatusCodes.Status200OK).Produces<ApiError>(StatusCodes.Status400BadRequest);
         api.MapPost("/drop", Drop).WithName("Drop")
@@ -320,6 +322,29 @@ public static class WriteEndpoints
         }
 
         await triage.FlagAsync(body.Item, cancellationToken);
+        return Results.Ok();
+    }
+
+    /// <summary>
+    /// Parks an item until a day after today (INBOX-5): out of the Inbox and Focus now, in the
+    /// Inbox again that day. <c>POST /api/flag</c> brings it back sooner.
+    /// </summary>
+    private static async Task<IResult> Park(
+        ParkBody body,
+        TriageService triage,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(body.Item))
+        {
+            return Results.BadRequest(new ApiError("item is required."));
+        }
+
+        if (!DateOnly.TryParseExact(body.Until?.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var until))
+        {
+            return Results.BadRequest(new ApiError("until is a day. Send it as yyyy-MM-dd."));
+        }
+
+        await triage.ParkAsync(body.Item, until, cancellationToken);
         return Results.Ok();
     }
 
@@ -673,6 +698,15 @@ public sealed class InvolveBody
     public string Person { get; set; } = "";
     public string Role { get; set; } = "";
     public bool Remove { get; set; }
+}
+
+public sealed class ParkBody
+{
+    /// <summary>The item: an id, URN, short id or title, or a capture's event id.</summary>
+    public string Item { get; set; } = "";
+
+    /// <summary>The day it comes back, <c>yyyy-MM-dd</c>, after today.</summary>
+    public string Until { get; set; } = "";
 }
 
 public sealed class JournalBody

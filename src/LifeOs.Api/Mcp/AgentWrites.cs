@@ -45,6 +45,7 @@ public sealed class McpWriteAccess(McpOptions options, IHttpContextAccessor http
         ["capture"] = McpWrites.Capture,
         ["add_journal_entry"] = McpWrites.Capture,
         ["dismiss"] = McpWrites.Capture,
+        ["log_done"] = McpWrites.Capture,
         ["link_reflection"] = McpWrites.Capture,
 
         // Agent-access plan §5.6 step 2.3: changing Chris's items.
@@ -53,6 +54,7 @@ public sealed class McpWriteAccess(McpOptions options, IHttpContextAccessor http
         ["create_item"] = McpWrites.Full,
         ["tag"] = McpWrites.Full,
         ["link"] = McpWrites.Full,
+        ["park"] = McpWrites.Full,
 
         // Agent-access plan §6.3: the queue itself only reads, but it's held to the level a job
         // needs, so an agent that can only capture is never handed one.
@@ -171,6 +173,7 @@ public sealed class AgentWrites(
     IHomeCalendar calendar,
     IClock clock,
     SubjectReader reader,
+    IEventReader events,
     McpOptions options)
 {
     /// <summary>The longest request id kept as an event's external id.</summary>
@@ -241,6 +244,75 @@ public sealed class AgentWrites(
         await Kernel(agent).Triage.SetStateAsync(isEvent: true, id, TriageStates.Dismissed, cancellationToken);
         return new AgentDismissal(id, Dismissed: true);
     }
+
+    /// <summary>
+    /// Logs something Chris did that was never a Task (CAP-7), as <c>POST /api/done</c> does:
+    /// <paramref name="on"/> is its day (today when blank), <paramref name="about"/> the items it's about.
+    /// </summary>
+    public async Task<AgentDone> LogDoneAsync(
+        McpAgent agent, string text, string? on, IReadOnlyList<string>? about, string? requestId,
+        CancellationToken cancellationToken)
+    {
+        var body = Body(text);
+        DateOnly? day = string.IsNullOrWhiteSpace(on) ? null : Day(on, "on");
+        var items = new List<McpItemRef>();
+        foreach (var reference in about ?? [])
+        {
+            items.Add(await FindAsync(reference, "about", cancellationToken));
+        }
+
+        var logged = await Kernel(agent).Activities.LogAsync(
+            new ActivityInput(
+                body, On: day, About: items.Select(i => i.Urn).ToList(), ExternalId: RequestKey(requestId), PayloadJson: Payload(agent)),
+            cancellationToken);
+        return new AgentDone(logged.EventId, items, logged.AlreadyWritten);
+    }
+
+    /// <summary>
+    /// Parks a raw capture or an item until a day (INBOX-5), as <c>POST /api/park</c> does, or with
+    /// no day brings a parked one back to the Inbox now. A Review stays Chris's.
+    /// </summary>
+    public async Task<AgentParking> ParkAsync(McpAgent agent, string item, string until, CancellationToken cancellationToken)
+    {
+        DateOnly? day = string.IsNullOrWhiteSpace(until) ? null : Day(until, "until");
+        string reference;
+        McpItemRef? subject = null;
+        if (Guid.TryParse((item ?? "").Trim(), out var id) && await events.FindAsync(id, cancellationToken) is { } capture)
+        {
+            reference = capture.Id.ToString();
+        }
+        else
+        {
+            subject = await FindAsync(item ?? "", "item", cancellationToken);
+            if (subject.Type == SubjectTypes.Review)
+            {
+                throw new McpException($"'{subject.Title}' is a Review, which stays Chris's.");
+            }
+
+            reference = subject.Urn;
+        }
+
+        var triage = Kernel(agent).Triage;
+        if (day is { } back)
+        {
+            var parked = await triage.ParkAsync(reference, back, cancellationToken);
+            return new AgentParking(parked.Item.Id, subject, back, Written: parked.EventId is not null);
+        }
+
+        var itemId = subject?.Id ?? id;
+        var away = (await reader.GetParkedAsync(cancellationToken: cancellationToken)).Any(p => p.ItemId == itemId);
+        if (away)
+        {
+            await triage.FlagAsync(reference, cancellationToken);
+        }
+
+        return new AgentParking(itemId, subject, Until: null, Written: away);
+    }
+
+    private static DateOnly Day(string text, string name)
+        => DateOnly.TryParseExact(text.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day)
+            ? day
+            : throw new McpException($"{name} is a day as yyyy-MM-dd; '{text}' isn't one.");
 
     /// <summary>
     /// Links a review to the vault note that answers it (reviews plan §4.1, notes plan N8). The
@@ -349,12 +421,13 @@ public sealed class AgentWrites(
             kernel.GetRequiredService<InboxFilingService>(),
             kernel.GetRequiredService<JournalService>(),
             kernel.GetRequiredService<ReviewService>(),
-            kernel.GetRequiredService<ReflectionService>());
+            kernel.GetRequiredService<ReflectionService>(),
+            kernel.GetRequiredService<ActivityService>());
     }
 
     private sealed record AgentKernel(
         TriageService Triage, InboxFilingService Filing, JournalService Journal,
-        ReviewService Reviews, ReflectionService Reflections);
+        ReviewService Reviews, ReflectionService Reflections, ActivityService Activities);
 }
 
 /// <summary>
@@ -376,3 +449,12 @@ public sealed record AgentDismissal(Guid ItemId, bool Dismissed);
 /// link opened it, whether a link was written, and whether this request_id had written it before.
 /// </summary>
 public sealed record AgentReflection(Review Review, string Status, bool Opened, bool Written, bool AlreadyDone);
+
+/// <summary>What <c>log_done</c> logged: its event and the items it's about; a retried request's is its first call's.</summary>
+public sealed record AgentDone(Guid EntryId, IReadOnlyList<McpItemRef> About, bool AlreadyDone);
+
+/// <summary>
+/// What <c>park</c> did: the item (none for a raw capture), the day it comes back (null when it was
+/// brought back now), and whether anything was written.
+/// </summary>
+public sealed record AgentParking(Guid ItemId, McpItemRef? Item, DateOnly? Until, bool Written);

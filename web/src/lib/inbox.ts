@@ -9,6 +9,9 @@ import {
   type ResolvedInboxItem,
 } from "@/lib/production-ui-types";
 
+/** What can be done with an item in the Inbox; the keyboard's Enter acts on the one last focused. */
+export type InboxAction = "promote" | "relate" | "park" | "dismiss" | "drop";
+
 /** The reference a write takes: a capture's event, else the subject's URN. */
 export function inboxRef(item: InboxItem): string {
   return item.itemKind === "event" ? item.itemId : (item.subjectUrn ?? item.itemId);
@@ -26,6 +29,11 @@ export function inboxKindLabel(item: InboxItem): string {
 
 export function isResolved(item: InboxItem): item is ResolvedInboxItem {
   return "resolution" in item;
+}
+
+/** Whether it's a row of the Parked view, away until `parkedUntil` (INBOX-5). */
+export function isParked(item: InboxItem): item is InboxItem & { parkedUntil: string } {
+  return !!item.parkedUntil;
 }
 
 export function resolutionLabel(item: ResolvedInboxItem): string {
