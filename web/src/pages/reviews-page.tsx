@@ -22,6 +22,7 @@ import { cn } from "@/lib/utils";
 import { errorText } from "@/lib/write-action";
 import { ReadFailed } from "@/components/primitives/read-state";
 import { ReviewEditor } from "@/components/reviews/review-editor";
+import { ThingsIDid } from "@/components/reviews/things-i-did";
 import { HabitCheckOffs, ReviewRecap, WeekDailies } from "@/components/reviews/review-looking-back";
 
 /**
@@ -168,6 +169,7 @@ export function ReviewsPage() {
 
         {lookedBack ? (
           <>
+            <ThingsIDid period={period} today={today} />
             <ReviewRecap period={period} today={today} />
             <HabitCheckOffs period={period} today={today} />
           </>

@@ -756,7 +756,7 @@ function rowFor<T extends InboxItem>(rows: T[], itemRef: string): T | undefined 
 
 /** Moves an Inbox row onto the resolved list (mirrors `bsk.v_inbox_resolved`). */
 function resolveInbox(itemRef: string, resolution: InboxResolution) {
-  const row = rowFor(state.inbox, itemRef);
+  const row = rowFor(state.inbox, itemRef) ?? unpark(itemRef);
   if (!row) return;
   state.inbox = state.inbox.filter((i) => i !== row);
   state.resolved = [
@@ -765,7 +765,39 @@ function resolveInbox(itemRef: string, resolution: InboxResolution) {
   ];
 }
 
+/** The rows in the Inbox now: what was flagged, and what was parked until a day that has come (INBOX-5). */
+export function inboxRows(): InboxItem[] {
+  const back = state.parked.filter((i) => i.parkedUntil! <= todayIso());
+  return [...state.inbox, ...back.map(({ parkedUntil, ...row }) => ({ ...row, cameBackOn: parkedUntil }))];
+}
+
+/** `POST /api/park`: out of the Inbox until `until`. The .NET tests hold what is refused. */
+export function parkItem(itemRef: string, until: string) {
+  const row = rowFor([...state.inbox, ...state.parked, ...state.resolved.map((r) => r.row)], itemRef);
+  if (!row) return;
+  if (until <= todayIso()) throw new Error("Park it until a day after today.");
+  unpark(row.itemId);
+  state.inbox = state.inbox.filter((i) => i.itemId !== row.itemId);
+  state.resolved = state.resolved.filter((r) => r.row.itemId !== row.itemId);
+  state.parked = [...state.parked, { ...row, triagedAt: nowIso(), parkedUntil: until }];
+  emit();
+}
+
+/** Takes a row off the parked list and answers it as it was before it was parked. */
+function unpark(itemRef: string): InboxItem | undefined {
+  const row = rowFor(state.parked, itemRef);
+  if (!row) return undefined;
+  state.parked = state.parked.filter((i) => i !== row);
+  return { ...row, parkedUntil: undefined };
+}
+
 export function flagItem(itemRef: string) {
+  const parked = unpark(itemRef);
+  if (parked) {
+    state.inbox = [{ ...parked, triagedAt: nowIso() }, ...state.inbox];
+    emit();
+    return;
+  }
   const subject = byRef(itemRef);
   if (rowFor(state.inbox, itemRef)) return;
   // Back to Inbox: a resolved row comes back whole, as a fresh flag.
@@ -810,7 +842,7 @@ export function removeInbox(itemRef: string, resolution: InboxResolution = "dism
 
 /** Drop: subjects move to a terminal status; events are dismissed. Not a delete. */
 export function dropInboxItem(itemRef: string) {
-  const row = rowFor(state.inbox, itemRef);
+  const row = rowFor([...state.inbox, ...state.parked], itemRef);
   if (!row) return;
   if (row.itemKind === "subject" && row.subjectUrn) {
     const subject = byRef(row.subjectUrn);

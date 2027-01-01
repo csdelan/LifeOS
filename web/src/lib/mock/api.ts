@@ -78,6 +78,7 @@ import {
   getArtifact,
   artifactBytesOf,
   getState as storeState,
+  inboxRows,
   listReviews,
   listTimers,
   mockHabits,
@@ -97,6 +98,7 @@ import {
   withCover,
   withRepeat,
 } from "@/lib/mock/store";
+import { mockDone } from "@/lib/mock/done-store";
 import { mockFoodDay, mockFoodDays, mockFoodRecent, mockDrinkDays } from "@/lib/mock/food-store";
 import { detailWithPhoto, withPersonPhoto } from "@/lib/mock/people-store";
 import { mockFocusChoice } from "@/lib/mock/focus-store";
@@ -232,7 +234,7 @@ export const mockReads: LifeOsReads = {
 
   async inboxCount(): Promise<number> {
     await wait();
-    return storeState().inbox.length;
+    return inboxRows().length;
   },
 
   async getSubject(id: string): Promise<SubjectDetail | null> {
@@ -294,9 +296,22 @@ export const mockReads: LifeOsReads = {
 
   async inbox(): Promise<InboxItem[]> {
     await wait();
-    return [...storeState().inbox]
-      .sort((a, b) => b.triagedAt.localeCompare(a.triagedAt))
+    return inboxRows()
+      .sort((a, b) => (b.cameBackOn ?? b.triagedAt).localeCompare(a.cameBackOn ?? a.triagedAt))
       .map((row) => ({ ...row, tags: inboxTags(row) }));
+  },
+
+  async inboxParked(): Promise<InboxItem[]> {
+    await wait();
+    return storeState()
+      .parked.filter((row) => row.parkedUntil! > todayIso())
+      .sort((a, b) => a.parkedUntil!.localeCompare(b.parkedUntil!))
+      .map((row) => ({ ...row, tags: inboxTags(row) }));
+  },
+
+  async done(from, to) {
+    await wait();
+    return mockDone(from, to);
   },
 
   async inboxResolved(limit = 50): Promise<ResolvedInboxItem[]> {
@@ -570,7 +585,7 @@ export const mockReads: LifeOsReads = {
     return deriveDashboard({
       subjects: shown(s.subjects),
       edges: s.edges,
-      inboxCount: s.inbox.length,
+      inboxCount: inboxRows().length,
       habits: mockHabits(),
       occurrences: s.occurrences,
       today: todayIso(),

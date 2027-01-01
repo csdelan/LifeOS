@@ -17,6 +17,8 @@
 
 import type { components } from "@/api/schema";
 import type { MeasurementWrites } from "@/lib/features/measurements/writes";
+import type { DoneWrites } from "@/lib/features/done/writes";
+import type { ParkingWrites } from "@/lib/features/parking/writes";
 import type { PeopleWrites } from "@/lib/features/people/writes";
 import type { FocusWrites } from "@/lib/features/focus/writes";
 import type { JobWrites } from "@/lib/features/jobs/writes";
@@ -557,6 +559,10 @@ export interface InboxItem {
   needsTranscription?: boolean;
   /** The item's own tags: on the event for a raw capture, on the subject otherwise. */
   tags?: string[];
+  /** The day it came back after being parked, when that is why it's in the Inbox (INBOX-5). */
+  cameBackOn?: string | null;
+  /** The day it comes back, on a row of the Parked view. */
+  parkedUntil?: string | null;
   /**
    * The agent that put it in the Inbox through `/mcp`, or, on a resolved row, the one that took it
    * out (a dismiss); null when Chris did (step 2.4).
@@ -572,7 +578,7 @@ export interface InboxItem {
 export type InboxResolution = "dismissed" | "promoted" | "status" | "filed" | "dropped";
 
 /** An item that was triaged and has left the Inbox (`bsk.v_inbox_resolved`). */
-export interface ResolvedInboxItem extends InboxItem {
+export interface ResolvedInboxItem extends Omit<InboxItem, "cameBackOn" | "parkedUntil"> {
   resolution: InboxResolution;
   resolvedAt: string;
   subjectStatus?: string | null;
@@ -1954,7 +1960,8 @@ export interface HomeDaysRead {
  * The write client the UI calls. Every method maps to a bsk verb / API endpoint.
  * Mock all of these for the first pass; return shapes match the real API.
  */
-export interface LifeOsWriteClient extends MeasurementWrites, PeopleWrites, FocusWrites, JobWrites {
+export interface LifeOsWriteClient 
+  extends MeasurementWrites, PeopleWrites, FocusWrites, JobWrites, DoneWrites, ParkingWrites {
   newSubject(req: NewSubjectRequest): Promise<CreatedSubject>;
   /** source = event id (capture→subject) or subject ref (Idea→work via results_in). */
   promote(source: string, type: SubjectType, title: string): Promise<CreatedSubject>;

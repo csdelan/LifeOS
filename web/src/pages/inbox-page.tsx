@@ -16,7 +16,8 @@ import {
 import { EmptyState } from "@/components/primitives/empty-state";
 import { ListSkeleton } from "@/components/primitives/skeletons";
 import type { InboxItem, ResolvedInboxItem } from "@/lib/production-ui-types";
-import { RESOLVED_MAX, RESOLVED_PAGE, useInbox, useResolvedInbox, useWrites } from "@/lib/queries";
+import { RESOLVED_MAX, RESOLVED_PAGE, useInbox, useParked, useResolvedInbox, useWrites } from "@/lib/queries";
+import { formatDay } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { keyBelongsToFocus } from "@/lib/keyboard";
 import { saveView } from "@/lib/view-state";
@@ -30,20 +31,56 @@ import {
 } from "@/components/ui/sheet";
 import { useWriteAction } from "@/lib/write-action";
 import { ReadFailed } from "@/components/primitives/read-state";
-import { InboxPreview, ResolvedPreview } from "@/components/inbox/inbox-preview";
+import { InboxPreview, ParkedPreview, ResolvedPreview } from "@/components/inbox/inbox-preview";
 import { InboxRow } from "@/components/inbox/inbox-row";
-import { inboxRef, isResolved, reopenStatus } from "@/lib/inbox";
+import { type InboxAction, inboxRef, isParked, isResolved, reopenStatus } from "@/lib/inbox";
+
+/** Long enough to reach for Undo; the default 4s is gone before you look. */
+const UNDO_MS = 10_000;
+
+type View = "open" | "parked" | "resolved";
+
+/** What each view says when it's empty, and what its list and its failed read are called. */
+const VIEWS: Record<View, { hint: string; list: string; what: string; notEmpty: string; title: string; description: string }> = {
+  open: {
+    hint: "↑↓ select · Enter acts · Drop always confirms",
+    list: "Inbox items",
+    what: "Inbox",
+    notEmpty: "Inbox Zero",
+    title: "Inbox is clear",
+    description: "Nothing needs a decision. That's the point.",
+  },
+  parked: {
+    hint: "Each comes back to the Inbox on its day.",
+    list: "Parked items",
+    what: "Parked items",
+    notEmpty: "an empty list",
+    title: "Nothing parked",
+    description: "Park an Inbox item until a day, and it waits here until then.",
+  },
+  resolved: {
+    hint: "Dismissed, promoted and dropped items. Nothing here is deleted.",
+    list: "Resolved items",
+    what: "Resolved items",
+    notEmpty: "an empty list",
+    title: "Nothing resolved yet",
+    description: "Dismissed, promoted and dropped items land here, so you can bring them back.",
+  },
+};
 
 export function InboxPage() {
   const search = useSearch({ from: "/inbox" });
   const navigate = useNavigate({ from: "/inbox" });
-  const resolvedView = search.view === "resolved";
+  const view: View = search.view ?? "open";
+  const resolvedView = view === "resolved";
+  const words = VIEWS[view];
   const open = useInbox();
+  const parked = useParked();
   // Resolved reads the newest few and Load older reads further back (code review CR76).
   const [resolvedLimit, setResolvedLimit] = useState(RESOLVED_PAGE);
   const resolved = useResolvedInbox(resolvedView, resolvedLimit);
   const olderLeft = resolvedView && !!resolved.data && resolved.data.length >= resolvedLimit && resolvedLimit < RESOLVED_MAX;
-  const shownRead = resolvedView ? resolved : open;
+  const shownRead = resolvedView ? resolved : view === "parked" ? parked : open;
   const { data, isLoading } = shownRead;
   const rows: InboxItem[] | undefined = data;
   const isDesktop = useIsDesktop();
@@ -52,20 +89,18 @@ export function InboxPage() {
   const writes = useWrites();
   const reported = useWriteAction({ report: "toast" });
   const [dropOpen, setDropOpen] = useState(false);
-  const [focusAction, setFocusAction] = useState<"promote" | "relate" | "dismiss" | "drop">(
-    "promote",
-  );
+  const [focusAction, setFocusAction] = useState<InboxAction>("promote");
 
   useEffect(() => {
-    if (selected && !resolvedView) saveView("inbox", { item: selected.itemId });
-  }, [selected, resolvedView]);
+    if (selected && view === "open") saveView("inbox", { item: selected.itemId });
+  }, [selected, view]);
 
   function select(id: string | undefined) {
     void navigate({ search: (prev) => ({ ...prev, item: id }) });
   }
 
-  function setView(view: "open" | "resolved") {
-    void navigate({ search: view === "resolved" ? { view: "resolved" } : {} });
+  function setView(next: View) {
+    void navigate({ search: next === "open" ? {} : { view: next } });
   }
 
   function move(delta: number) {
@@ -83,6 +118,38 @@ export function InboxPage() {
     select(remaining[Math.min(Math.max(idx, 0), remaining.length - 1)]?.itemId);
   }
 
+  /** Puts a parked item back on its day, which is what undoing a change to one means. */
+  function undoPark(item: InboxItem) {
+    return isParked(item) ? () => writes.park(inboxRef(item), item.parkedUntil) : undefined;
+  }
+
+  async function park(item: InboxItem, until: string) {
+    const ref = inboxRef(item);
+    await reported.run(() => writes.park(ref, until), {
+      key: item.itemId,
+      fallback: "It wasn't parked. Nothing changed.",
+      onDone: () => {
+        toast.success(`Parked until ${formatDay(until)}`, {
+          description: "Find it sooner under Parked.",
+          duration: UNDO_MS,
+          action: {
+            label: "Undo",
+            onClick: () => void reported.run(undoPark(item) ?? (() => writes.flag(ref)), { fallback: "Undo failed." }),
+          },
+        });
+        if (view === "open") afterResolve(item);
+      },
+    });
+  }
+
+  async function bringBackNow(item: InboxItem) {
+    await reported.run(() => writes.flag(inboxRef(item)), {
+      key: item.itemId,
+      fallback: "It's still parked.",
+      onDone: () => void navigate({ search: { item: item.itemId } }),
+    });
+  }
+
   async function dismiss(item: InboxItem) {
     const ref = inboxRef(item);
     await reported.run(() => writes.dismiss(ref), {
@@ -91,11 +158,10 @@ export function InboxPage() {
       onDone: () => {
         toast.success("Dismissed", {
           description: "Find it again under Resolved.",
-          // Long enough to reach for Undo; the default 4s is gone before you look.
-          duration: 10_000,
+          duration: UNDO_MS,
           action: {
             label: "Undo",
-            onClick: () => void reported.run(() => writes.flag(ref), { fallback: "Undo failed." }),
+            onClick: () => void reported.run(undoPark(item) ?? (() => writes.flag(ref)), { fallback: "Undo failed." }),
           },
         });
         afterResolve(item);
@@ -136,7 +202,7 @@ export function InboxPage() {
         e.preventDefault();
         move(-1);
       }
-      if (e.key === "Enter" && !resolvedView) {
+      if (e.key === "Enter" && view === "open") {
         if (focusAction === "drop") {
           e.preventDefault();
           setDropOpen(true);
@@ -154,14 +220,27 @@ export function InboxPage() {
   // Keyed by the item, so what was typed for one (a tag, a title, a subject to relate it to) is
   // never offered for the next (code review CR91).
   function preview(item: InboxItem, onBack?: () => void) {
-    return isResolved(item) ? (
-      <ResolvedPreview key={item.itemId} item={item} onBackToInbox={() => backToInbox(item)} onBack={onBack} />
+    if (isResolved(item)) {
+      return <ResolvedPreview key={item.itemId} item={item} onBackToInbox={() => backToInbox(item)} onBack={onBack} />;
+    }
+
+    return isParked(item) ? (
+      <ParkedPreview
+        key={item.itemId}
+        item={item}
+        until={item.parkedUntil}
+        onBackNow={() => void bringBackNow(item)}
+        onPark={(until) => void park(item, until)}
+        onDismiss={() => void dismiss(item)}
+        onBack={onBack}
+      />
     ) : (
       <InboxPreview
         key={item.itemId}
         item={item}
         focusAction={focusAction}
         setFocusAction={setFocusAction}
+        onPark={(until) => void park(item, until)}
         onDismiss={() => void dismiss(item)}
         onDrop={() => setDropOpen(true)}
         onResolved={() => afterResolve(item)}
@@ -176,23 +255,21 @@ export function InboxPage() {
         <header className="border-b px-4 py-3">
           <h1 className="font-heading text-2xl">Inbox</h1>
           <p className="text-xs text-muted-foreground">
-            {resolvedView
-              ? "Dismissed, promoted and dropped items. Nothing here is deleted."
-              : "↑↓ select · Enter acts · Drop always confirms"}
+            {words.hint}
           </p>
           <div
             role="group"
             aria-label="Inbox view"
             className="mt-2 inline-flex rounded-lg bg-muted p-[3px]"
           >
-            {(["open", "resolved"] as const).map((view) => {
-              const active = (view === "resolved") === resolvedView;
+            {(["open", "parked", "resolved"] as const).map((v) => {
+              const active = v === view;
               return (
                 <button
-                  key={view}
+                  key={v}
                   type="button"
                   aria-pressed={active}
-                  onClick={() => setView(view)}
+                  onClick={() => setView(v)}
                   className={cn(
                     "min-h-7 rounded-md px-3 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring/50",
                     active
@@ -200,9 +277,11 @@ export function InboxPage() {
                       : "text-muted-foreground hover:text-foreground",
                   )}
                 >
-                  {view === "open"
+                  {v === "open"
                     ? `Open${open.data ? ` · ${open.data.length}` : ""}`
-                    : "Resolved"}
+                    : v === "parked"
+                      ? `Parked${parked.data?.length ? ` · ${parked.data.length}` : ""}`
+                      : "Resolved"}
                 </button>
               );
             })}
@@ -212,27 +291,15 @@ export function InboxPage() {
           {isLoading ? <div className="p-3"><ListSkeleton /></div> : null}
           <ReadFailed
             read={shownRead}
-            what={resolvedView ? "Resolved items" : "Inbox"}
-            notEmpty={resolvedView ? "an empty list" : "Inbox Zero"}
+            what={words.what}
+            notEmpty={words.notEmpty}
             size="page"
             icon={InboxIcon}
           />
           {!isLoading && rows?.length === 0 ? (
-            resolvedView ? (
-              <EmptyState
-                icon={InboxIcon}
-                title="Nothing resolved yet"
-                description="Dismissed, promoted and dropped items land here, so you can bring them back."
-              />
-            ) : (
-              <EmptyState
-                icon={InboxIcon}
-                title="Inbox is clear"
-                description="Nothing needs a decision. That's the point."
-              />
-            )
+            <EmptyState icon={InboxIcon} title={words.title} description={words.description} />
           ) : null}
-          <ul aria-label={resolvedView ? "Resolved items" : "Inbox items"} className="divide-y divide-border/60">
+          <ul aria-label={words.list} className="divide-y divide-border/60">
             {(rows ?? []).map((item) => (
               <li key={item.itemId}>
                 <button

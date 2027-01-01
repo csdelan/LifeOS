@@ -2,8 +2,10 @@ import { fits } from "@/lib/live/fits";
 import { api, unwrap } from "@/lib/live/http";
 import { liveMeasurementWrites } from "@/lib/features/measurements/writes";
 import { livePeopleWrites } from "@/lib/features/people/writes";
+import { liveDoneWrites } from "@/lib/features/done/writes";
 import { liveFocusWrites } from "@/lib/features/focus/writes";
 import { liveJobWrites } from "@/lib/features/jobs/writes";
+import { liveParkingWrites } from "@/lib/features/parking/writes";
 import type {
   ActivitySyncResult,
   BinaryCaptureResult,
@@ -50,6 +52,8 @@ export function createLiveWriteClient(): LifeOsWriteClient {
     ...livePeopleWrites,
     ...liveFocusWrites,
     ...liveJobWrites,
+    ...liveDoneWrites,
+    ...liveParkingWrites,
 
     async newSubject(req) {
       return fits<CreatedSubject>()(await unwrap(api().POST("/api/subjects", { body: req })));

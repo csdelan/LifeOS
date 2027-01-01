@@ -4,6 +4,7 @@ import { normalizeCover, normalizeCoverSearch, withNormalCover } from "@/lib/cov
 import { repeatingSection, type RecapSection } from "@/lib/review-recap";
 import type { DashboardRead, LifeOsReads } from "@/lib/reads";
 import { liveBrowseReads } from "@/lib/features/browse/reads";
+import { liveDoneReads } from "@/lib/features/done/reads";
 import { liveFoodReads } from "@/lib/features/food/reads";
 import { liveMeasurementReads } from "@/lib/features/measurements/reads";
 import type { SubjectSearch } from "@/lib/browse";
@@ -75,6 +76,7 @@ export const liveReads: LifeOsReads = {
   ...liveMeasurementReads,
   ...liveBrowseReads,
   ...liveFoodReads,
+  ...liveDoneReads,
 
   async listSubjects(opts) {
     const data = await unwrap(
@@ -154,6 +156,11 @@ export const liveReads: LifeOsReads = {
 
   async inbox() {
     const data = await unwrap(api().GET("/api/inbox"));
+    return fits<InboxItem[], ArtifactAppSide>()(data);
+  },
+
+  async inboxParked() {
+    const data = await unwrap(api().GET("/api/inbox/parked"));
     return fits<InboxItem[], ArtifactAppSide>()(data);
   },
 

@@ -1,4 +1,5 @@
 import { browseKeys } from "@/lib/features/browse/keys";
+import { doneKeys } from "@/lib/features/done/keys";
 import { foodKeys } from "@/lib/features/food/keys";
 import { measurementKeys } from "@/lib/features/measurements/keys";
 import { meQueryKey } from "@/lib/me";
@@ -11,6 +12,7 @@ export const qk = {
   ...measurementKeys,
   ...browseKeys,
   ...foodKeys,
+  ...doneKeys,
   me: meQueryKey,
   subjects: ["subjects"] as const,
   subject: (id: string) => ["subject", id] as const,
@@ -22,6 +24,7 @@ export const qk = {
   history: (id: string) => ["history", id] as const,
   inbox: ["inbox"] as const,
   // Nested under ["inbox"], so every Inbox invalidation refreshes it too.
+  inboxParked: ["inbox", "parked"] as const,
   inboxResolved: ["inbox", "resolved"] as const,
   // The shell's badge: nested under ["inbox"] too.
   inboxCount: ["inbox", "count"] as const,

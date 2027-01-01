@@ -3,10 +3,10 @@ import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   addDays,
-  addMonths,
   daysInMonth,
   endOfWeekSunday,
   formatDayFull,
+  sameDayIn,
   startOfMonth,
   startOfWeekMonday,
 } from "@/lib/dates";
@@ -18,12 +18,6 @@ const MONTHS = [
   "July", "August", "September", "October", "November", "December",
 ];
 
-/** The same day `months` away, or that month's last day when it's shorter. */
-function sameDayIn(day: string, months: number): string {
-  const first = addMonths(startOfMonth(day), months);
-  return addDays(first, Math.min(Number(day.slice(8)), daysInMonth(first)) - 1);
-}
-
 /**
  * A month of days, weeks from Monday; clicking a day picks it. The arrows move by day and week,
  * Home and End to the week's ends, Page Up and Page Down by month, and Enter picks.
@@ -32,11 +26,16 @@ export function DateCalendar({
   value,
   today,
   onPick,
+  min,
+  max,
   autoFocus = false,
 }: {
   value?: string | null;
   today: string;
   onPick: (day: string) => void;
+  /** The first and last days that can be picked; any when left out. */
+  min?: string;
+  max?: string;
   /** Starts on the chosen day (or today), for a popover the keyboard opened. */
   autoFocus?: boolean;
 }) {
@@ -50,6 +49,7 @@ export function DateCalendar({
     grid.current?.querySelector<HTMLButtonElement>(`[data-day="${cursor}"]`)?.focus({ preventScroll: true });
   }, [cursor]);
 
+  const blocked = (day: string) => (!!min && day < min) || (!!max && day > max);
   const month = startOfMonth(cursor);
   const lastDay = addDays(month, daysInMonth(month) - 1);
   const weeks: string[][] = [];
@@ -125,9 +125,13 @@ export function DateCalendar({
                     aria-label={formatDayFull(day)}
                     aria-pressed={day === value}
                     aria-current={day === today ? "date" : undefined}
-                    onClick={() => onPick(day)}
+                    aria-disabled={blocked(day) || undefined}
+                    onClick={() => {
+                      if (!blocked(day)) onPick(day);
+                    }}
                     className={cn(
                       "size-9 rounded-md text-sm tabular-nums outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring",
+                      blocked(day) && "cursor-not-allowed opacity-40",
                       day.slice(0, 7) !== month.slice(0, 7) && "text-muted-foreground",
                       day === today && "font-semibold underline underline-offset-4",
                       day === value && "bg-primary text-primary-foreground hover:bg-primary/90",

@@ -4,6 +4,7 @@ import { drawn, expectAccessible } from "../support";
 const routes = [
   "/",
   "/inbox",
+  "/inbox?view=parked",
   "/map",
   "/browse",
   "/tasks",
@@ -49,6 +50,18 @@ test.describe("accessibility: every page, habits and tasks", () => {
       await expectAccessible(page);
     });
   }
+
+  // Did it (CAP-7): the capture dialog's fourth choice, with its month of days open.
+  test("axe serious/critical: logging something done", async ({ page }) => {
+    await page.goto("/reviews");
+    await page.getByRole("button", { name: "Add something" }).click();
+    const dialog = page.getByRole("dialog", { name: "Capture" });
+    await expect(dialog.getByRole("textbox", { name: "What you did" })).toBeVisible();
+    await expectAccessible(page);
+    await dialog.getByRole("button", { name: "Pick a day" }).click();
+    await expect(page.getByRole("button", { name: "Previous month" })).toBeVisible();
+    await expectAccessible(page);
+  });
 
   // States the routes above don't reach: an Established habit checked off on the Habits
   // page, and Today's Maintaining group open (REWARD-2 maintenance).

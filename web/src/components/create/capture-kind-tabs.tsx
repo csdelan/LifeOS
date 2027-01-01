@@ -1,18 +1,24 @@
 import { CAPTURE_KINDS, type CaptureKind } from "@/lib/production-ui-types";
 import { cn } from "@/lib/utils";
 
-export function CaptureKindTabs({
+/** Logging something done sits beside the captures, though it goes in the record and not the Inbox (CAP-7). */
+export const DID_IT = "Did it";
+export type CaptureTab = CaptureKind | typeof DID_IT;
+
+export function CaptureKindTabs<T extends CaptureTab = CaptureKind>({
   value,
   onChange,
+  kinds = CAPTURE_KINDS as readonly CaptureTab[] as readonly T[],
   disabled,
 }: {
-  value: CaptureKind;
-  onChange: (kind: CaptureKind) => void;
+  value: T;
+  onChange: (kind: T) => void;
+  kinds?: readonly T[];
   disabled?: boolean;
 }) {
   return (
     <div className="flex gap-1" role="tablist" aria-label="Capture type">
-      {CAPTURE_KINDS.map((kind) => (
+      {kinds.map((kind) => (
         <button
           key={kind}
           type="button"

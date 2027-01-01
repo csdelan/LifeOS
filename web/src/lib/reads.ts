@@ -6,6 +6,7 @@
 
 import type { HabitDay } from "@/lib/habit-days";
 import type { BrowseReads } from "@/lib/features/browse/reads";
+import type { DoneReads } from "@/lib/features/done/reads";
 import type { FoodReads } from "@/lib/features/food/reads";
 import type { MeasurementReads } from "@/lib/features/measurements/reads";
 import type {
@@ -96,7 +97,7 @@ export interface ListSubjectsOptions {
   limit?: number;
 }
 
-export interface LifeOsReads extends MeasurementReads, BrowseReads, FoodReads {
+export interface LifeOsReads extends MeasurementReads, BrowseReads, FoodReads, DoneReads {
   /**
    * Subjects by type; a repeating Task's series only with `includeSeries` (TASKS-3). `status` is
    * `open` (any status not finished), `closed`, or one status; `limit` cuts the list (code review
@@ -121,6 +122,8 @@ export interface LifeOsReads extends MeasurementReads, BrowseReads, FoodReads {
   /** The newest `limit` status changes (every one when left out), newest first (code review CR121). */
   history(id: string, limit?: number): Promise<HistoryEntry[]>;
   inbox(): Promise<InboxItem[]>;
+  /** What is parked until a day still ahead, the soonest back first (INBOX-5). */
+  inboxParked(): Promise<InboxItem[]>;
   /** The newest `limit` (50 when left out) items to leave the Inbox, most recently resolved first (Back to Inbox). */
   inboxResolved(limit?: number): Promise<ResolvedInboxItem[]>;
   /**
