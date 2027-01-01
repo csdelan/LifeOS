@@ -5,6 +5,13 @@ name: Desktop
 # as artifacts. It deploys nothing.
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - src/LifeOs.Desktop/**
+      - .github/workflows/desktop.yml
+      - Directory.Build.props
+      - global.json
   pull_request:
     paths:
       - src/LifeOs.Desktop/**

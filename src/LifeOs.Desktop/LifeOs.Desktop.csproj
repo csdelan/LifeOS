@@ -1,9 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    The desktop strip: a slim bar docked to a screen edge. Today it is a proof of concept of the
-    docking and the look, with made-up text, and it connects to nothing. It will talk to the LifeOS
-    API like the web app, never to Postgres, so it takes no reference to the kernel.
+    The desktop strip: a slim bar docked to a screen edge, with today's tasks and their timer. It
+    talks to the LifeOS API like the web app, never to Postgres, so it takes no reference to the
+    kernel; Live/ holds what needs no window, and the tests run it against the real API.
     Windows-only (WPF); EnableWindowsTargeting lets it compile on Linux too.
   -->
   <PropertyGroup>

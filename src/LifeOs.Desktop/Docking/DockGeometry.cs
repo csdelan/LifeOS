@@ -25,8 +25,8 @@ internal static class DockGeometry
     public const int RailWidth = 72;
     public const int BarHeight = 52;
     public const int PanelWidth = 360;
-    public const int DropWidth = 1180;
-    public const int DropHeight = 400;
+    public const int DropWidth = 900;
+    public const int DropHeight = 440;
 
     public static int Scale(int dips, uint dpi) => (int)Math.Round(dips * dpi / 96.0, MidpointRounding.AwayFromZero);
 

@@ -1,0 +1,251 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using LifeOs.Desktop.Live;
+using LifeOs.Domain;
+
+namespace LifeOs.Tests;
+
+/// <summary>
+/// The desktop strip's today list and timer against the real API: what it reads, and that its timer
+/// changes a Task's status only where the web's does (TASKS-2).
+/// </summary>
+public sealed class DesktopTodayTests(PostgresFixture postgres)
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private static async Task<Guid> TaskAsync(ApiTestHost host, string title, string key, DateOnly day)
+    {
+        var response = await host.Client.PostAsJsonAsync(
+            "/api/subjects",
+            new { type = SubjectTypes.Task, title, attrs = new Dictionary<string, string> { [key] = day.ToString("yyyy-MM-dd") } },
+            Ct);
+        Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync(Ct));
+        return (await response.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("id").GetGuid();
+    }
+
+    private static async Task<string?> StatusAsync(ApiTestHost host, Guid id)
+        => (await host.Client.GetFromJsonAsync<JsonElement>($"/api/subjects/{id}/list-item", Ct)).GetProperty("status").GetString();
+
+    private static TodayModel Model(ApiTestHost host)
+    {
+        // The host's client carries the owner's token already; the strip sends the same one itself.
+        string token = host.Client.DefaultRequestHeaders.Authorization!.Parameter!;
+        var api = new LifeOsClient(
+            new HttpClient { BaseAddress = host.Client.BaseAddress },
+            (_, _) => Task.FromResult(token),
+            _ => Task.FromResult(new PublicConfig("https://x.supabase.co", "key", DomainTestDatabase.ApiZone[HomeZone.ConfigurationKey]!)),
+            TimeProvider.System);
+        var model = new TodayModel(api, TimeProvider.System);
+        model.SetSignedIn(true);
+        return model;
+    }
+
+    [Fact]
+    public async Task It_lists_what_is_due_or_planned_by_today_and_runs_one_timer_at_a_time()
+    {
+        await using var db = await DomainTestDatabase.CreateAsync(postgres, Ct);
+        await using var host = await ApiTestHost.StartAsync(db.ConnectionString, Ct, DomainTestDatabase.ApiZone);
+        var today = await db.TodayAsync();
+        var late = await TaskAsync(host, "Buy lumber", "due", today.AddDays(-2));
+        var planned = await TaskAsync(host, "Pour footings", "scheduled", today);
+        await TaskAsync(host, "Paint the shed", "due", today.AddDays(5));
+        var model = Model(host);
+
+        await model.RefreshAsync(Ct);
+
+        Assert.Null(model.Message);
+        Assert.Equal([late, planned], model.Tasks.Select(t => t.Id));
+        Assert.True(model.Tasks[0].Late);
+        Assert.Equal("Planned today", model.Tasks[1].When);
+        Assert.Equal("2 today", model.Count);
+
+        // Start asks before it moves a Not started Task, as the web does; leaving it changes nothing.
+        await model.TimeAsync(late, "start", Ct);
+        Assert.True(model.Running);
+        Assert.Contains("In progress", model.Question);
+        Assert.Equal("Not started", await StatusAsync(host, late) ?? "Not started");
+        await model.AnswerAsync(false, Ct);
+        Assert.Null(model.Question);
+        Assert.Equal("Not started", await StatusAsync(host, late) ?? "Not started");
+
+        // Another start pauses the first and says so; saying yes moves the Task.
+        await model.TimeAsync(planned, "start", Ct);
+        Assert.Equal("Paused the timer on Buy lumber.", model.Message);
+        Assert.Equal(["paused", "running"], model.Tasks.Select(t => t.State));
+        await model.AnswerAsync(true, Ct);
+        Assert.Equal("In progress", await StatusAsync(host, planned));
+        Assert.True(model.Running);
+
+        await model.PauseOrResumeAsync(Ct);
+        Assert.False(model.Running);
+        await model.PauseOrResumeAsync(Ct);
+        Assert.Equal("Pour footings", model.TimerTitle);
+        Assert.Null(model.Question);
+
+        // Stop leaves the status alone, and the paused timer shows again.
+        await model.StopAsync(Ct);
+        Assert.Equal("In progress", await StatusAsync(host, planned));
+        Assert.Equal("Buy lumber", model.TimerTitle);
+
+        // Complete asks, then closes the Task, which leaves the list.
+        model.AskToComplete();
+        Assert.Contains("Complete Buy lumber?", model.Question);
+        Assert.Equal("paused", model.Tasks[0].State);
+        await model.AnswerAsync(true, Ct);
+        Assert.Equal("Completed", await StatusAsync(host, late));
+        Assert.Equal([planned], model.Tasks.Select(t => t.Id));
+        Assert.False(model.HasTimer);
+    }
+
+    [Fact]
+    public async Task A_refused_timer_says_the_kernels_reason_and_shows_what_is_true_now()
+    {
+        await using var db = await DomainTestDatabase.CreateAsync(postgres, Ct);
+        await using var host = await ApiTestHost.StartAsync(db.ConnectionString, Ct, DomainTestDatabase.ApiZone);
+        var task = await TaskAsync(host, "Buy lumber", "due", await db.TodayAsync());
+        var model = Model(host);
+        await model.RefreshAsync(Ct);
+
+        // The web started it meanwhile.
+        (await host.Client.PostAsJsonAsync("/api/timer", new { task = task.ToString(), action = "start" }, Ct)).EnsureSuccessStatusCode();
+        await model.TimeAsync(task, "start", Ct);
+
+        Assert.Contains("already running", model.Message);
+        Assert.True(model.Running);
+        Assert.Null(model.Question);
+    }
+
+    [Fact]
+    public void Time_reads_as_the_web_shows_it()
+    {
+        Assert.Equal(["0:05", "12:34", "1:02:03"], new long[] { 5, 754, 3723 }.Select(TodayModel.FormatClock));
+        Assert.Equal(["45s", "25m", "1h 20m", "3h"], new long[] { 45, 1500, 4800, 10800 }.Select(TodayModel.FormatTracked));
+    }
+}
+
+/// <summary>The desktop strip's sign-in: what it sends Supabase, and when it keeps or drops a session.</summary>
+public sealed class DesktopSessionTests
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private static readonly PublicConfig Site = PublicConfig.Parse(
+        """window.__LIFEOS_PUBLIC_CONFIG__={"apiBaseUrl":"/","supabaseUrl":"https://x.supabase.co","supabaseAnonKey":"anon","homeTimeZone":"America/Los_Angeles"};""");
+
+    private sealed class Store(string? token) : ITokenStore
+    {
+        public string? Token { get; private set; } = token;
+
+        public string? Read() => Token;
+
+        public void Write(string? refreshToken) => Token = refreshToken;
+    }
+
+    private sealed class Supabase(Func<string, string, HttpResponseMessage> answer) : HttpMessageHandler
+    {
+        public List<(string Url, string Body)> Asked { get; } = [];
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Assert.Equal("anon", request.Headers.GetValues("apikey").Single());
+            Asked.Add((request.RequestUri!.ToString(), await request.Content!.ReadAsStringAsync(cancellationToken)));
+            return answer(Asked[^1].Url, Asked[^1].Body);
+        }
+    }
+
+    private static HttpResponseMessage Tokens(int n, int seconds = 3600) => new(HttpStatusCode.OK)
+    {
+        Content = JsonContent.Create(new { access_token = $"access-{n}", refresh_token = $"refresh-{n}", expires_in = seconds }),
+    };
+
+    private static Session Of(Supabase supabase, Store store) => new(new HttpClient(supabase), _ => Task.FromResult(Site), store, TimeProvider.System);
+
+    [Fact]
+    public async Task Signing_in_trades_the_browsers_code_with_the_verifier_it_was_asked_for_with()
+    {
+        var supabase = new Supabase((_, _) => Tokens(1));
+        var store = new Store(null);
+        var session = Of(supabase, store);
+        Uri? page = null;
+
+        await session.SignInAsync((start, _) => { page = start; return Task.FromResult("the-code"); }, Ct);
+
+        var query = System.Web.HttpUtility.ParseQueryString(page!.Query);
+        Assert.Equal("http://localhost:5173", query["redirect_to"]);
+        var sent = JsonDocument.Parse(supabase.Asked.Single().Body).RootElement;
+        Assert.Equal("the-code", sent.GetProperty("auth_code").GetString());
+        var challenge = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.ASCII.GetBytes(sent.GetProperty("code_verifier").GetString()!));
+        Assert.Equal(query["code_challenge"], Convert.ToBase64String(challenge).TrimEnd('=').Replace('+', '-').Replace('/', '_'));
+        Assert.Equal("refresh-1", store.Token);
+        Assert.Equal("access-1", await session.TokenAsync(false, Ct));
+    }
+
+    [Fact]
+    public async Task A_token_is_renewed_once_for_all_who_ask_and_the_new_refresh_token_is_kept()
+    {
+        var n = 1;
+        var supabase = new Supabase((_, _) => Tokens(++n));
+        var store = new Store("refresh-1");
+        var session = Of(supabase, store);
+
+        var tokens = await Task.WhenAll(session.TokenAsync(false, Ct), session.TokenAsync(false, Ct));
+
+        Assert.Equal(["access-2", "access-2"], tokens);
+        Assert.Contains("refresh-1", supabase.Asked.Single().Body);
+        Assert.Equal("refresh-2", store.Token);
+        Assert.Equal("access-3", await session.TokenAsync(true, Ct));
+    }
+
+    [Fact]
+    public async Task A_refused_session_is_dropped_and_a_failing_service_keeps_it()
+    {
+        var store = new Store("refresh-1");
+        var down = Of(new Supabase((_, _) => new(HttpStatusCode.ServiceUnavailable)), store);
+        Assert.IsNotType<SignedOutException>(await Assert.ThrowsAsync<LifeOsException>(() => down.TokenAsync(false, Ct)));
+        Assert.Equal("refresh-1", store.Token);
+
+        var ended = Of(new Supabase((_, _) => new(HttpStatusCode.BadRequest)), store);
+        await Assert.ThrowsAsync<SignedOutException>(() => ended.TokenAsync(false, Ct));
+        Assert.Null(store.Token);
+        Assert.False(ended.SignedIn);
+    }
+
+    [Fact]
+    public async Task Signing_out_ends_this_computers_session_only()
+    {
+        var supabase = new Supabase((url, _) => url.Contains("logout", StringComparison.Ordinal) ? new(HttpStatusCode.NoContent) : Tokens(2));
+        var store = new Store("refresh-1");
+
+        await Of(supabase, store).SignOutAsync(Ct);
+
+        Assert.EndsWith("/logout?scope=local", supabase.Asked[^1].Url);
+        Assert.Null(store.Token);
+    }
+
+    [Fact]
+    public async Task The_browser_brings_the_code_back_past_its_other_requests()
+    {
+        const int port = 51739;
+        using var browser = new HttpClient();
+
+        var code = await SignInReturn.WaitAsync(
+            new Uri("https://x.supabase.co/auth"),
+            page => Task.Run(async () =>
+            {
+                using var icon = await browser.GetAsync($"http://127.0.0.1:{port}/favicon.ico", Ct);
+                Assert.Equal(HttpStatusCode.NotFound, icon.StatusCode);
+                (await browser.GetAsync($"http://127.0.0.1:{port}/?code=a%2Bb", Ct)).Dispose();
+            }, Ct),
+            Ct,
+            port);
+
+        Assert.Equal("a+b", code);
+
+        var refused = await Assert.ThrowsAsync<LifeOsException>(() => SignInReturn.WaitAsync(
+            new Uri("https://x.supabase.co/auth"),
+            page => browser.GetAsync($"http://127.0.0.1:{port}/?error=access_denied&error_description=Not+you", Ct),
+            Ct,
+            port));
+        Assert.Contains("Not you", refused.Message);
+    }
+}

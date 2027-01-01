@@ -27,6 +27,8 @@
     <Compile Include="..\..\src\LifeOs.Pilot\Cli\ChildProcess.cs" Link="Pilot\ChildProcess.cs" />
     <!-- Where the desktop strip goes, which is arithmetic; its own check mode tests the docking on Windows. -->
     <Compile Include="..\..\src\LifeOs.Desktop\Docking\DockGeometry.cs" Link="Desktop\DockGeometry.cs" />
+    <!-- The strip's reads, timer and sign-in, which need no window, run here against the real API. -->
+    <Compile Include="..\..\src\LifeOs.Desktop\Live\*.cs" LinkBase="Desktop\Live" />
   </ItemGroup>
 
   <ItemGroup>

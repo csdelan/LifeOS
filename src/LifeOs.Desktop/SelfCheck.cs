@@ -4,6 +4,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using LifeOs.Desktop.Docking;
+using LifeOs.Desktop.Live;
 
 namespace LifeOs.Desktop;
 
@@ -11,7 +12,8 @@ namespace LifeOs.Desktop;
 /// <c>LifeOs.Desktop.exe --check &lt;folder&gt;</c>: docks to each edge beside a real maximized window
 /// and checks that Windows kept the two apart, then that quitting gives the room back. It writes
 /// report.txt and a picture of each window there, and exits 1 on a failure. Only Windows can answer
-/// this, so CI runs it on a Windows machine. It keeps its own settings, not yours.
+/// this, so CI runs it on a Windows machine. It keeps its own settings, not yours, and shows made-up
+/// tasks: it never signs in.
 /// </summary>
 internal static class SelfCheck
 {
@@ -32,13 +34,26 @@ internal static class SelfCheck
             File.Delete(settings);
             PixelRect before = Screens.Pick(null).WorkArea;
 
-            StripWindow strip = new(settings);
+            MadeUp lifeOs = new();
+            TodayModel today = new(lifeOs, TimeProvider.System);
+            StripWindow strip = new(settings, new StripSettings(), today, lifeOs);
             strip.Show();
+            strip.TogglePanel();
+            await Task.Delay(500);
+            Picture(strip.Panel, Path.Combine(folder, "signed-out.png"));
+            strip.Panel.Hide();
+
+            today.SetSignedIn(true);
+            await today.RefreshAsync();
             Check("Windows registered the strip", strip.Docked.Reserves);
 
             Window other = new() { Title = "Another app", WindowStartupLocation = WindowStartupLocation.Manual, Left = before.Left, Top = before.Top };
             other.Show();
             other.WindowState = WindowState.Maximized;
+
+            // Left draws a timer just started and its question, Top one running, Right one paused.
+            await today.TimeAsync(MadeUp.Run, "start");
+            Check("A started timer shows", today.Running && today.HasQuestion);
 
             foreach (DockEdge edge in Enum.GetValues<DockEdge>())
             {
@@ -63,6 +78,7 @@ internal static class SelfCheck
                 Picture(strip, Path.Combine(folder, $"{edge}-strip.png"));
                 Picture(strip.Panel, Path.Combine(folder, $"{edge}-panel.png"));
                 strip.Panel.Hide();
+                await (edge == DockEdge.Left ? today.AnswerAsync(true) : today.PauseOrResumeAsync());
             }
 
             Check("The choice is remembered", StripSettings.Load(settings) == strip.Settings);
@@ -79,6 +95,49 @@ internal static class SelfCheck
         Application.Current.Shutdown(passed ? 0 : 1);
     }
 
+    /// <summary>A LifeOS with a few tasks and one timer, in memory.</summary>
+    private sealed class MadeUp : ILifeOs, IAccount
+    {
+        public static readonly Guid Run = Guid.NewGuid();
+
+        private readonly DateOnly _today = new(2027, 1, 1);
+        private string _status = "Not started";
+        private TimerRow? _timer;
+
+        public Task<FocusRead> FocusAsync(CancellationToken cancellationToken) => Task.FromResult(new FocusRead(
+            new FocusTitle("Run a 10K this year", ""),
+            [
+                new TaskRow(Guid.NewGuid(), "Book the dentist", "In progress", Due: "2026-12-30"),
+                new TaskRow(Run, "30 minute easy run", _status, Due: "2027-01-01"),
+                new TaskRow(Guid.NewGuid(), "Fix the side gate latch before the next windy weekend takes it off its hinges", Scheduled: "2027-01-01"),
+            ]));
+
+        public Task<IReadOnlyList<TimerRow>> ActiveTimersAsync(CancellationToken cancellationToken)
+            => Task.FromResult<IReadOnlyList<TimerRow>>(_timer is null ? [] : [_timer]);
+
+        public Task<TimerResult> TimerAsync(Guid task, string action, CancellationToken cancellationToken)
+        {
+            DateTimeOffset now = TimeProvider.System.GetUtcNow();
+            bool runs = action is "start" or "resume";
+            _timer = new TimerRow(task, "30 minute easy run", runs ? "running" : "paused", runs ? now : null, 1500, 754, now);
+            return Task.FromResult(new TimerResult(_timer, [], false));
+        }
+
+        public Task SetStatusAsync(Guid task, string status, CancellationToken cancellationToken)
+        {
+            _status = status;
+            return Task.CompletedTask;
+        }
+
+        public Task SettleAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task<DateOnly> TodayAsync(CancellationToken cancellationToken) => Task.FromResult(_today);
+
+        public Task SignInAsync() => Task.CompletedTask;
+
+        public Task SignOutAsync() => Task.CompletedTask;
+    }
+
     private static PixelRect RectOf(Window window)
     {
         Native.GetWindowRect(new WindowInteropHelper(window).Handle, out PixelRect rect);
@@ -87,17 +146,8 @@ internal static class SelfCheck
 
     private static void Picture(Window window, string path)
     {
-        FrameworkElement content = (FrameworkElement)window.Content;
-        DrawingVisual page = new();
-        using (DrawingContext draw = page.RenderOpen())
-        {
-            Rect all = new(0, 0, window.ActualWidth, window.ActualHeight);
-            draw.DrawRectangle(window.Background, null, all);
-            draw.DrawRectangle(new VisualBrush(content) { Stretch = Stretch.None, AlignmentX = AlignmentX.Left, AlignmentY = AlignmentY.Top }, null, all);
-        }
-
         RenderTargetBitmap image = new((int)window.ActualWidth, (int)window.ActualHeight, 96, 96, PixelFormats.Pbgra32);
-        image.Render(page);
+        image.Render(window);
         PngBitmapEncoder png = new() { Frames = { BitmapFrame.Create(image) } };
         using FileStream file = File.Create(path);
         png.Save(file);

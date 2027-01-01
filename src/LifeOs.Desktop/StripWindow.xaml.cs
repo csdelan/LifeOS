@@ -1,22 +1,26 @@
 using System.Windows;
 using System.Windows.Media;
 using LifeOs.Desktop.Docking;
+using LifeOs.Desktop.Live;
 
 namespace LifeOs.Desktop;
 
-/// <summary>The docked strip. Every button opens the same panel for now: this is a proof of the docking.</summary>
+/// <summary>The docked strip: the running timer or the focus at a glance, and the panel with today's tasks.</summary>
 public partial class StripWindow : Window
 {
     private readonly string _settingsPath;
     private readonly AppBar _bar;
     private readonly PanelWindow _panel;
 
-    internal StripWindow(string settingsPath)
+    internal StripWindow(string settingsPath, StripSettings settings, TodayModel today, IAccount account)
     {
         InitializeComponent();
         _settingsPath = settingsPath;
-        Settings = StripSettings.Load(settingsPath);
-        App.UseTheme(Settings.Theme);
+        Settings = settings;
+        Today = today;
+        Account = account;
+        DataContext = today;
+        App.UseTheme(settings.Theme);
 
         _panel = new PanelWindow(this);
         _panel.IsVisibleChanged += (_, _) => TurnArrow();
@@ -26,6 +30,10 @@ public partial class StripWindow : Window
     }
 
     internal StripSettings Settings { get; private set; }
+
+    internal TodayModel Today { get; }
+
+    internal IAccount Account { get; }
 
     internal AppBar Docked => _bar;
 
@@ -60,9 +68,20 @@ public partial class StripWindow : Window
         }
         else
         {
-            _panel.Open(CurrentScreen, Settings.Edge);
+            OpenPanel();
         }
     }
+
+    /// <summary>Opens the panel on what it knows, and reads today again behind it.</summary>
+    internal async void OpenPanel()
+    {
+        _panel.Open(CurrentScreen, Settings.Edge);
+        await Today.RefreshAsync();
+    }
+
+    private async void OnPauseOrResume(object sender, RoutedEventArgs e) => await Today.PauseOrResumeAsync();
+
+    private async void OnStop(object sender, RoutedEventArgs e) => await Today.StopAsync();
 
     private void OnToggle(object sender, RoutedEventArgs e) => TogglePanel();
 

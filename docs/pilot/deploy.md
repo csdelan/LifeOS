@@ -187,8 +187,8 @@ you, so these steps are yours; the script does the wiring in between.
    URL Configuration:
    - **Site URL** = `https://lifeos-mz55-staging.fly.dev` (no trailing slash).
      Supabase accepts any return address on the Site URL's host.
-   - **Redirect URLs** includes `http://localhost:5173`, so local Vite keeps
-     working.
+   - **Redirect URLs** includes `http://localhost:5173`, so local Vite and the
+     desktop strip's sign-in work.
    - Save each field.
 
    The SPA asks to return to `window.location.origin` (no trailing slash).

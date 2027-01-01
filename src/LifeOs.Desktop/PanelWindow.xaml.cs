@@ -4,6 +4,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media.Animation;
 using LifeOs.Desktop.Docking;
+using LifeOs.Desktop.Live;
 
 namespace LifeOs.Desktop;
 
@@ -19,6 +20,7 @@ public partial class PanelWindow : Window
     {
         InitializeComponent();
         _strip = strip;
+        DataContext = strip.Today;
 
         nint handle = new WindowInteropHelper(this).EnsureHandle();
         Native.SetWindowLongPtr(handle, Native.GwlExStyle, Native.GetWindowLongPtr(handle, Native.GwlExStyle) | Native.WsExToolWindow);
@@ -49,7 +51,6 @@ public partial class PanelWindow : Window
         Show();
         Place(screen, edge); // again: showing on a screen of another DPI resizes it
         Activate();
-        SparkBox.Focus();
         if (SystemParameters.ClientAreaAnimation)
         {
             Body.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(140)));
@@ -69,31 +70,20 @@ public partial class PanelWindow : Window
         bool top = edge == DockEdge.Top;
         Sections.RowDefinitions.Clear();
         Sections.ColumnDefinitions.Clear();
-        for (int i = 0; i < (top ? 3 : 1); i++)
+        if (top)
         {
             Sections.ColumnDefinitions.Add(new ColumnDefinition());
+            Sections.ColumnDefinitions.Add(new ColumnDefinition());
         }
-
-        for (int i = 0; i < (top ? 2 : 5); i++)
+        else
         {
-            Sections.RowDefinitions.Add(new RowDefinition { Height = i == (top ? 1 : 4) ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
+            Sections.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            Sections.RowDefinitions.Add(new RowDefinition());
         }
 
-        Put(FocusPart, 0, 0, top);
-        Put(TodayPart, top ? 0 : 1, top ? 1 : 0, top);
-        Put(NudgePart, top ? 1 : 2, 0, top);
-        Put(SetupPart, top ? 1 : 3, top ? 1 : 0, top);
-        Put(SparkPart, top ? 0 : 4, top ? 2 : 0, top);
-        Grid.SetRowSpan(SparkPart, top ? 2 : 1);
-        SparkPart.VerticalAlignment = top ? VerticalAlignment.Top : VerticalAlignment.Bottom;
-    }
-
-    private static void Put(FrameworkElement part, int row, int column, bool top)
-    {
-        Grid.SetRow(part, row);
-        Grid.SetColumn(part, column);
-        Thickness margin = part.Margin;
-        part.Margin = new Thickness(margin.Left, margin.Top, top && column < 2 ? 36 : 0, margin.Bottom);
+        NowPart.Margin = new Thickness(0, 0, top ? 32 : 0, 0);
+        Grid.SetRow(TodayPart, top ? 0 : 1);
+        Grid.SetColumn(TodayPart, top ? 1 : 0);
     }
 
     private void ShowChoices(Screen current)
@@ -113,6 +103,7 @@ public partial class PanelWindow : Window
 
         if (!_strip.Docked.Reserves)
         {
+            Status.Visibility = Visibility.Visible;
             Status.Text = "Windows refused to reserve room, so other windows can cover this strip's place.";
         }
     }
@@ -135,6 +126,38 @@ public partial class PanelWindow : Window
             into.Children.Add(button);
         }
     }
+
+    private async void OnTime(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is TaskLine task)
+        {
+            await _strip.Today.TimeAsync(task.Id, task.Does);
+        }
+    }
+
+    private async void OnPauseOrResume(object sender, RoutedEventArgs e) => await _strip.Today.PauseOrResumeAsync();
+
+    private async void OnStop(object sender, RoutedEventArgs e) => await _strip.Today.StopAsync();
+
+    private void OnComplete(object sender, RoutedEventArgs e) => _strip.Today.AskToComplete();
+
+    private async void OnYes(object sender, RoutedEventArgs e) => await _strip.Today.AnswerAsync(true);
+
+    private async void OnNo(object sender, RoutedEventArgs e) => await _strip.Today.AnswerAsync(false);
+
+    /// <summary>The browser takes over and this panel closes behind it; it opens again with what came of it.</summary>
+    private async void OnSignIn(object sender, RoutedEventArgs e)
+    {
+        SignIn.IsEnabled = false;
+        await _strip.Account.SignInAsync();
+        SignIn.IsEnabled = true;
+        if (!IsVisible)
+        {
+            _strip.OpenPanel();
+        }
+    }
+
+    private async void OnSignOut(object sender, RoutedEventArgs e) => await _strip.Account.SignOutAsync();
 
     private void OnQuit(object sender, RoutedEventArgs e) => Application.Current.Shutdown();
 }

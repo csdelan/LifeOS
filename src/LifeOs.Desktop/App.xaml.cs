@@ -35,8 +35,11 @@ public partial class App : Application
         DispatcherUnhandledException += (_, _) => _strip?.Undock();
         SessionEnding += (_, _) => _strip?.Undock();
 
-        _strip = new StripWindow(StripSettings.DefaultPath);
+        StripSettings settings = StripSettings.Load(StripSettings.DefaultPath);
+        Account account = new(settings.ServerAddress);
+        _strip = new StripWindow(StripSettings.DefaultPath, settings, account.Today, account);
         _strip.Show();
+        account.Start();
     }
 
     protected override void OnExit(ExitEventArgs e)
