@@ -85,6 +85,19 @@ test.describe("golden paths: repeating tasks and timers", () => {
     await expect(detail.getByRole("region", { name: "Timer" })).toHaveCount(0);
   });
 
+  // The desktop strip's links (src/LifeOs.Desktop/Live/WebPages.cs) open this address.
+  test("a link to a task opens it to edit, whether or not the list shows it", async ({ page }) => {
+    await page.goto("/tasks?selected=task-shoes");
+    const title = page.getByRole("heading", { name: "Buy race shoes" });
+    await expect(title).toBeVisible();
+    // The list behind it has a Status filter too.
+    const status = page.getByRole("tabpanel", { name: "Overview" }).getByRole("combobox", { name: "Status", exact: true });
+    await status.click();
+    await page.getByRole("option", { name: "Completed", exact: true }).click();
+    await expect(status).toHaveText("Completed");
+    await expect(title).toBeVisible();
+  });
+
   test("time a task, stop for now and start again, then Complete only after it asks", async ({ page }) => {
     await page.goto("/browse?type=Task&selected=task-shoes");
     await expect(page.getByRole("heading", { name: "Buy race shoes" })).toBeVisible();

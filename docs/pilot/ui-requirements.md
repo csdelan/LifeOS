@@ -1088,6 +1088,10 @@ Horizon:    Pilot
 Definition: active
 Build:      built
 
+**Update (2027-01-02 — from the strip to the web):** Chris wants to open a Task in the browser
+from the desktop strip, to edit it. A Task's title is a link there, in today's list, on the timer,
+under Done today and on the strip itself while it's being timed. It opens `/tasks?selected=<id>`.
+
 **Update (2026-10-24, with TASKS-3):** Chris agreed that a Task whose do-date has arrived
 stays in **Today** until it's done or its due date passes, then moves to Overdue. Before
 this, a Task was in Today only on the exact day:

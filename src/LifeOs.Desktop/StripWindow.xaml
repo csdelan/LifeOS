@@ -59,13 +59,16 @@
             </Button>
           </StackPanel>
         </StackPanel>
-        <TextBlock Text="{Binding Headline}" ToolTip="{Binding Headline}" Style="{StaticResource HeadingText}"
-                   FontSize="{DynamicResource RailHeadingSize}" TextTrimming="CharacterEllipsis"
-                   HorizontalAlignment="Center" VerticalAlignment="Top">
-          <TextBlock.LayoutTransform>
-            <RotateTransform Angle="90" />
-          </TextBlock.LayoutTransform>
-        </TextBlock>
+        <Button x:Name="RailTitle" Style="{StaticResource Glance}" Click="OnOpenTimed" IsEnabled="{Binding HasTimer}"
+                ToolTip="{Binding TimerOpensTo}" ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="{Binding TimerOpensTo}"
+                HorizontalAlignment="Center" VerticalAlignment="Top">
+          <TextBlock Text="{Binding Headline}" Style="{StaticResource HeadingText}" FontSize="{DynamicResource RailHeadingSize}"
+                     Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" TextTrimming="CharacterEllipsis">
+            <TextBlock.LayoutTransform>
+              <RotateTransform Angle="90" />
+            </TextBlock.LayoutTransform>
+          </TextBlock>
+        </Button>
       </DockPanel>
 
       <!-- Docked along the top -->
@@ -117,8 +120,12 @@
           </Button>
           <TextBlock Text="{Binding Elapsed}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="4,0,0,0" />
         </StackPanel>
-        <TextBlock Text="{Binding Headline}" ToolTip="{Binding Headline}" Style="{StaticResource HeadingText}"
-                   FontSize="{DynamicResource RailHeadingSize}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+        <Button x:Name="BarTitle" Style="{StaticResource Glance}" Click="OnOpenTimed" IsEnabled="{Binding HasTimer}"
+                ToolTip="{Binding TimerOpensTo}" ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="{Binding TimerOpensTo}"
+                HorizontalAlignment="Left" VerticalAlignment="Center">
+          <TextBlock Text="{Binding Headline}" Style="{StaticResource HeadingText}" FontSize="{DynamicResource RailHeadingSize}"
+                     Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" TextTrimming="CharacterEllipsis" />
+        </Button>
       </DockPanel>
     </Grid>
   </Border>

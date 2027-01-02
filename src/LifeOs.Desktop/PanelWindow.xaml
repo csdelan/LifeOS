@@ -178,8 +178,8 @@
               <TextBlock Text="{Binding TimerState}" Style="{StaticResource Caption}" Foreground="{DynamicResource Accent}"
                          VerticalAlignment="Center" />
             </DockPanel>
-            <TextBlock Text="{Binding TimerTitle}" ToolTip="{Binding TimerTitle}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
-                       LineHeight="19" MaxHeight="40" FontWeight="SemiBold" Margin="0,4,0,2" />
+            <Button x:Name="TimerLink" Content="{Binding TimerTitle}" ToolTip="{Binding TimerOpensTo}" AutomationProperties.Name="{Binding TimerOpensTo}"
+                    Style="{StaticResource Link}" Click="OnOpenTimed" FontWeight="SemiBold" Margin="0,4,0,2" />
             <TextBlock Text="{Binding Recorded}" Style="{StaticResource Caption}" Margin="0,0,0,10" />
             <WrapPanel IsEnabled="{Binding Ready}">
               <Button Content="{Binding PauseOrResume}" Style="{StaticResource Primary}" Click="OnPauseOrResume" Margin="0,0,6,0" />
@@ -299,7 +299,7 @@
               <TextBlock Text="Today" Style="{StaticResource Caption}" Margin="0,0,0,4" />
               <TextBlock Text="Nothing due or planned for today." Foreground="{DynamicResource Muted}" Margin="0,6"
                          TextWrapping="Wrap" Visibility="{Binding Empty, Converter={StaticResource Show}}" />
-              <ItemsControl ItemsSource="{Binding Tasks}" Focusable="False">
+              <ItemsControl x:Name="TaskList" ItemsSource="{Binding Tasks}" Focusable="False">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate>
                     <StackPanel>
@@ -316,7 +316,8 @@
                         </Button>
                         <TextBlock DockPanel.Dock="Right" Text="{Binding Clock}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="8,0,0,0" />
                         <StackPanel VerticalAlignment="Center">
-                          <TextBlock Text="{Binding Title}" ToolTip="{Binding Title}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" LineHeight="19" MaxHeight="40" />
+                          <Button Content="{Binding Title}" ToolTip="{Binding OpensTo}" AutomationProperties.Name="{Binding OpensTo}"
+                                  Style="{StaticResource Link}" Click="OnOpenTask" />
                           <TextBlock FontSize="12" TextWrapping="Wrap">
                             <TextBlock.Style>
                               <Style TargetType="TextBlock">
@@ -346,8 +347,12 @@
                         <Label Foreground="{DynamicResource Accent}" Padding="0" Margin="0,-2,8,0" VerticalAlignment="Top">
                           <Path Style="{StaticResource Icon}" Data="{StaticResource IconCheck}" />
                         </Label>
-                        <TextBlock Text="{Binding Title}" ToolTip="{Binding Title}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
-                                   LineHeight="19" MaxHeight="40" VerticalAlignment="Center" />
+                        <Grid VerticalAlignment="Center">
+                          <Button Content="{Binding Title}" ToolTip="{Binding OpensTo}" AutomationProperties.Name="{Binding OpensTo}"
+                                  Style="{StaticResource Link}" Click="OnOpenTask" Visibility="{Binding IsTask, Converter={StaticResource Show}}" />
+                          <TextBlock Text="{Binding Title}" ToolTip="{Binding Title}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
+                                     LineHeight="19" MaxHeight="40" Visibility="{Binding IsLogged, Converter={StaticResource Show}}" />
+                        </Grid>
                       </DockPanel>
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>

@@ -14,6 +14,8 @@ internal sealed record TaskLine(Guid Id, string Title, string When, bool Late, s
     public string DoesTo => $"{char.ToUpperInvariant(Does[0])}{Does[1..]} the timer on {Title}";
 
     public string ParksTo => $"Park {Title}";
+
+    public string OpensTo => WebPages.Says(Title);
 }
 
 /// <summary>Something that came back from being parked, and waits in the Inbox.</summary>
@@ -128,6 +130,8 @@ internal sealed class TodayModel(ILifeOs api, TimeProvider clock) : INotifyPrope
     public bool NoTimer => Active is null;
 
     public bool Running => Active?.State == "running";
+
+    public string TimerOpensTo => Active is { } t ? WebPages.Says(t.SubjectTitle) : Focus;
 
     public string TimerTitle => Active?.SubjectTitle ?? "";
 

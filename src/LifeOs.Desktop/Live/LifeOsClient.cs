@@ -26,7 +26,15 @@ internal sealed record TimerRow(
     DateTimeOffset LastChangedAt);
 
 /// <summary>One thing done, from <c>GET /api/done</c>: logged, or a Task completed.</summary>
-internal sealed record DoneRow(Guid Id, string Title);
+internal sealed record DoneRow(Guid Id, string Title, string Kind = "logged")
+{
+    /// <summary>A Task, which has a page to open. What was only logged has none.</summary>
+    public bool IsTask => Kind == "task";
+
+    public bool IsLogged => !IsTask;
+
+    public string OpensTo => WebPages.Says(Title);
+}
 
 /// <summary>
 /// An Inbox item, as much as the strip shows. <see cref="TriagedAt"/> is when it went in, or was
