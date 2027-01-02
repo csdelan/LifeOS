@@ -148,15 +148,19 @@ public sealed class ItemWriteTools(McpWriteAccess access, AgentItemWrites writes
 
     [McpServerTool(Name = "create_item", Title = "Create an item", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
     [Description("""
-        Makes a new Task, Project, Problem, Idea, Decision or Appointment, optionally under a
-        parent: a Task serving a Project, a Project resulting in a Goal, and so on. A Problem or
+        Makes a new Goal, Project, Task, Problem, Idea, Decision or Appointment, optionally under
+        a parent: a Task serving a Project, a Project resulting in a Goal, and so on. Get Chris's
+        yes first: show him what you'd make, with its dates and what it goes under. One yes covers
+        the whole set you showed him; anything you add or change after it needs another. An item he
+        asked for himself, in this chat or in a job, has his yes. A Goal needs a parent Goal, since
+        a top-level Goal is his to make; give it a target_date, which it needs to be Active. A Problem or
         Idea also waits in Chris's Inbox for him to triage. A Problem titled like one already there
         is that one. An Appointment needs its date. It takes the same fields as update_item.
         """)]
     public async Task<CallToolResult> CreateItem(
-        [Description("Task, Project, Problem, Idea, Decision or Appointment.")] string type,
+        [Description("Goal, Project, Task, Problem, Idea, Decision or Appointment.")] string type,
         [Description("The new item's title.")] string title,
-        [Description("The id or URN of the item it's made under. Optional.")] string? parent = null,
+        [Description("The id or URN of the item it's made under. A Goal needs one, another Goal; for the rest it's optional.")] string? parent = null,
         [Description("How it links to parent: serves, results_in or supersedes. Leave out for its type's usual link.")] string? relation = null,
         [Description("Its description, at most 20,000 characters.")] string? description = null,
         [Description("A Task's due date, yyyy-MM-dd.")] string? due = null,
@@ -164,7 +168,7 @@ public sealed class ItemWriteTools(McpWriteAccess access, AgentItemWrites writes
         [Description("A Task's priority: Low, Medium or High.")] string? priority = null,
         [Description("A Task's estimated duration, such as 45m or 1h 30m.")] string? estimated_duration = null,
         [Description("The id or URN of the Area it belongs to.")] string? area = null,
-        [Description("A Project's target date, yyyy-MM-dd.")] string? target_date = null,
+        [Description("A Goal's or Project's target date, yyyy-MM-dd.")] string? target_date = null,
         [Description("An Appointment's day, yyyy-MM-dd. An Appointment needs one.")] string? date = null,
         [Description("An Appointment's start time, HH:mm on a 24-hour clock.")] string? start = null,
         [Description("An Appointment's end time, HH:mm on a 24-hour clock.")] string? end = null,

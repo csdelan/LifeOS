@@ -190,9 +190,54 @@ public sealed class McpItemWriteTests(PostgresFixture postgres)
         Assert.Contains(problem.GetProperty("item").GetProperty("id").GetGuid(), inbox);
         Assert.DoesNotContain(id, inbox);
 
-        await RefusedAsync(client, "create_item", new() { ["type"] = "Goal", ["title"] = "Be fit" }, "create_item makes a Task, Project, Problem, Idea, Decision or Appointment");
+        await RefusedAsync(client, "create_item", new() { ["type"] = "Habit", ["title"] = "Stretch" }, "create_item makes a Goal, Project, Task, Problem, Idea, Decision or Appointment");
         await RefusedAsync(client, "create_item", new() { ["type"] = "Task", ["title"] = "x", ["relation"] = "serves" }, "relation goes with parent");
         await RefusedAsync(client, "create_item", new() { ["type"] = "Project", ["title"] = "x", ["due"] = "2026-12-01" }, "A Project has no due");
+    }
+
+    // Auto-Plan's first need (agent-access plan §5.2, 2027-01-02): an agent breaks a Goal of
+    // Chris's into sub-goals, and a top-level Goal stays his to make.
+    [Fact]
+    public async Task Create_item_makes_a_sub_goal_under_a_goal_and_never_a_top_level_one()
+    {
+        await using var db = await DomainTestDatabase.CreateAsync(postgres, Ct);
+        await using var host = await StartAsync(db.ConnectionString);
+        var ns = Guid.NewGuid().ToString("N")[..8];
+        var year = await PostSubjectAsync(host, new { type = SubjectTypes.Goal, title = $"Learn to sail {ns}" });
+        var project = await PostSubjectAsync(host, new { type = SubjectTypes.Project, title = $"Boat {ns}" });
+        await using var client = await ConnectAsync(host);
+
+        var quarter = await CallAsync(client, "create_item", new()
+        {
+            ["type"] = "goal", ["title"] = $"Pass the theory test {ns}", ["parent"] = year.ToString(),
+            ["description"] = "Done when the certificate arrives.", ["target_date"] = "2027-03-31",
+            ["request_id"] = Guid.NewGuid().ToString(),
+        });
+        var id = quarter.GetProperty("item").GetProperty("id").GetGuid();
+        Assert.Equal(SubjectTypes.Goal, quarter.GetProperty("item").GetProperty("type").GetString());
+        var link = quarter.GetProperty("link");
+        Assert.Equal((SubjectRelations.Serves, year), (link.GetProperty("relation").GetString(), link.GetProperty("to").GetProperty("id").GetGuid()));
+
+        await using var owner = new NpgsqlConnection(db.ConnectionString);
+        var stored = await owner.QuerySingleAsync<(string Description, string Target)>(new CommandDefinition(
+            "SELECT attributes->>'description', attributes->>'target_date' FROM bsk.subject WHERE id = @id;", new { id }, cancellationToken: Ct));
+        Assert.Equal(("Done when the certificate arrives.", "2027-03-31"), stored);
+
+        // Its date lets it be Active, and a month's goal goes under the quarter's.
+        var active = await CallAsync(client, "set_status", new() { ["item"] = id.ToString(), ["status"] = "Active" });
+        Assert.Equal("Active", active.GetProperty("to").GetString());
+        var month = await CallAsync(client, "create_item", new()
+        {
+            ["type"] = "Goal", ["title"] = $"Read the handbook {ns}", ["parent"] = id.ToString(), ["relation"] = "serves",
+        });
+        Assert.Equal(id, month.GetProperty("link").GetProperty("to").GetProperty("id").GetGuid());
+
+        const string Goals = "SELECT count(*) FROM bsk.subject WHERE type = 'Goal';";
+        var goals = await owner.ExecuteScalarAsync<int>(new CommandDefinition(Goals, cancellationToken: Ct));
+        await RefusedAsync(client, "create_item", new() { ["type"] = "Goal", ["title"] = "Be fit" }, "a top-level Goal is Chris's to make");
+        await RefusedAsync(client, "create_item", new() { ["type"] = "Goal", ["title"] = "Be fit", ["parent"] = project.ToString() }, "is a Project");
+        await RefusedAsync(client, "create_item", new() { ["type"] = "Goal", ["title"] = "Be fit", ["parent"] = year.ToString(), ["relation"] = "supersedes" }, "serves its parent Goal");
+        Assert.Equal(goals, await owner.ExecuteScalarAsync<int>(new CommandDefinition(Goals, cancellationToken: Ct)));
     }
 
     // "Move my 3 PM" (agent-access plan §6.3.2, step 3.2): an agent makes an Appointment and moves

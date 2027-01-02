@@ -1117,7 +1117,7 @@ dictation from the Reviews page answers.
 |---|---|---|
 | `set_status(item, status)` | Completes, cancels, starts, and so on, within the type's own statuses. It pays as Chris's own status change does (decision 6), except that a job an agent closes pays nothing (§6.5, decision 5); the answer shows what it paid only while the rewards area is on | `POST /api/status`'s `StatusService` |
 | `update_item(item, title?, description?, due?, scheduled?, priority?, estimated_duration?, area?, target_date?)` | Renames an item and sets or clears (`""`) the fields its type's page has (`AgentItemWrites.FieldTypes`): a Task's description, due, scheduled, priority, estimated duration and area; a Goal's or Project's description, target date and area; most others' description and area. Days are `yyyy-MM-dd`, a priority Low, Medium or High, an area an Area's id or URN. Only what differs is written, and the answer gives each change from and to | `POST /api/rename`'s `RenameService` and `/api/attributes`' `AttributeService` |
-| `create_item(type, title, parent?, relation?, fields..., request_id?)` | A Task, Project, Problem, Idea or Decision, optionally under a parent, with the same fields. A Problem or Idea is flagged for the Inbox, and a Problem titled like one already there is that one | `POST /api/subjects`' `SubjectCreationService` |
+| `create_item(type, title, parent?, relation?, fields..., request_id?)` | A Goal, Project, Task, Problem, Idea, Decision or Appointment, optionally under a parent, with the same fields. A Goal needs a parent Goal, which it serves (added 2027-01-02): agents make sub-goals, and a top-level Goal is Chris's to make. A Problem or Idea is flagged for the Inbox, and a Problem titled like one already there is that one | `POST /api/subjects`' `SubjectCreationService` |
 | `tag(item, add?, remove?)` | Adds and removes an item's tags | `POST /api/tag`'s `TagService` |
 | `link(from, relation, to, remove?)` | Links one item to another (`serves`, `results_in`, `supersedes`) or removes the link, under the kernel's rules: nothing serves a Task, no loops, a Habit keeps its last parent | `POST /api/link`'s `RelationService` |
 | `park(item, until)` | Parks an item or a raw capture until a day, out of the Inbox and Focus; `""` brings it back now (INBOX-5, added 2027-01-01). `inbox(parked: true)` lists what's away. Reviews are refused | `POST /api/park`'s `TriageService` |
@@ -1135,6 +1135,13 @@ Every item tool names items by id or URN, never by title, so a write can't land 
 only shares a name, and an item of a switched-off area isn't found. Two kinds of item stay
 Chris's: a repeating Task's series (whether it repeats, its dates and its pattern; a repetition
 is the agent's like any Task) and a Review, which he completes and `link_reflection` links.
+
+**Confirming (Chris, 2027-01-02).** An agent edits what's there without asking him to confirm each
+change, and asks before it makes a new item. One yes covers a whole set it has shown him, so a
+planning session doesn't ask item by item, and an item he asked for himself has his yes. The server
+can't see a yes given in a chat, so the rule is in what agents read: the server instructions, the
+guide and `create_item`'s own description (`McpGuide`, `ItemWriteTools`). `capture` is his own
+words into his Inbox, so it doesn't ask.
 
 **Never offered** (no tool exists at any level):
 - archive or restore;
