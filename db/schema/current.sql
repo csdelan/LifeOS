@@ -1,4 +1,4 @@
--- The LifeOS schema as migrations 0001 to 0080 leave it. GENERATED: don't edit it.
+-- The LifeOS schema as migrations 0001 to 0081 leave it. GENERATED: don't edit it.
 -- Change the schema with a new migration in db/migrations, then run
 -- ./scripts/update-schema.ps1 to regenerate this file. CI fails while it is stale.
 --
@@ -72,6 +72,7 @@ CREATE TABLE bsk.event (
     CONSTRAINT event_archive_change_archived_check CHECK (((kind <> 'archive_change'::text) OR (jsonb_typeof((payload -> 'archived'::text)) = ANY (ARRAY['boolean'::text, 'null'::text])))) NOT VALID,
     CONSTRAINT event_artifact_id_fkey FOREIGN KEY (artifact_id) REFERENCES bsk.artifact(id),
     CONSTRAINT event_derived_has_sources CHECK (((provenance <> 'derived'::text) OR (cardinality(derived_from) >= 1))),
+    CONSTRAINT event_done_id_check CHECK (((NOT jsonb_exists(payload, 'done'::text)) OR COALESCE(bsk.is_uuid_text(((payload -> 'done'::text) ->> 'id'::text)), false))) NOT VALID,
     CONSTRAINT event_kind_check CHECK ((kind = ANY (ARRAY['journal'::text, 'note'::text, 'voice'::text, 'idea_session'::text, 'observation'::text, 'activity'::text, 'measurement'::text, 'interaction'::text, 'state_change'::text, 'archive_change'::text, 'triage'::text, 'ledger'::text, 'attribute_change'::text]))),
     CONSTRAINT event_ledger_amounts_check CHECK (((kind <> 'ledger'::text) OR ((jsonb_typeof((payload -> 'amounts'::text)) = 'object'::text) AND (NOT (payload @? '$."amounts".*?(((@.type() != "number" || @.floor() != @) || @ > 1000000000000000) || @ < -1000000000000000)'::jsonpath))))) NOT VALID,
     CONSTRAINT event_ledger_base_check CHECK (((kind <> 'ledger'::text) OR (COALESCE(jsonb_typeof((payload -> 'base'::text)), 'null'::text) = 'null'::text) OR ((jsonb_typeof((payload -> 'base'::text)) = 'object'::text) AND (NOT (payload @? '$."base".*?(((@.type() != "number" || @.floor() != @) || @ > 1000000000000000) || @ < -1000000000000000)'::jsonpath))))) NOT VALID,
@@ -1975,7 +1976,7 @@ BEGIN
 END;
 $function$;
 
--- The record an event is a version of (an Oura record, a meal, a fast, a space photo or rating, a metric reading, a lab visit, an exception day, a workout's note, the Primary focus), or null when it stands alone. Its newest version by recorded_at is the record.
+-- The record an event is a version of (an Oura record, a meal, a fast, a space photo or rating, a metric reading, a lab visit, an exception day, a workout's note, the Primary focus, a correction of something logged as done), or null when it stands alone. Its newest version by recorded_at is the record.
 CREATE OR REPLACE FUNCTION bsk.event_record(source_id text, external_id text, payload jsonb)
  RETURNS text
  LANGUAGE sql
@@ -1993,6 +1994,7 @@ AS $function$
         WHEN payload->'exception_day'->>'day' IS NOT NULL THEN 'exception_day:' || (payload->'exception_day'->>'day')
         WHEN payload->'workout_note'->>'workout' IS NOT NULL THEN 'workout_note:' || (payload->'workout_note'->>'workout')
         WHEN payload->'focus'->>'level' IS NOT NULL THEN 'focus:' || (payload->'focus'->>'level')
+        WHEN payload->'done'->>'id' IS NOT NULL THEN 'done:' || (payload->'done'->>'id')
     END;
 $function$;
 

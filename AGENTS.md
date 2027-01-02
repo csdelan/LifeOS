@@ -228,7 +228,7 @@ LifeOS is Chris's personal life tracker, and his real life data lives in it.
   day: a weekly review is named by its Sunday, reviews the week ending that day and plans the
   next one. On the web, `reviewPeriod` in `web/src/lib/reviews.ts` and `ReviewPeriods` in
   `src/LifeOs.Domain/Reviews.cs` hold that rule; `tests/rules/reviews.json` checks both.
-- Versioned entries (meals, fasts, room ratings, photos): the newest by `recorded_at` wins, never
+- Versioned entries (meals, fasts, room ratings, photos, things logged as done): the newest by `recorded_at` wins, never
   by `occurred_at`. A new kind of them also goes in `bsk.event_record`, which `recent_changes`
   folds by (`VersionedRecordTests` finds every newest-version view's payload key there), and a
   migration that replaces that function rebuilds `bsk.event_record_idx` (`REINDEX`), as one that

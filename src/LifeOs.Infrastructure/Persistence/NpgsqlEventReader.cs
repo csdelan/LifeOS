@@ -90,6 +90,51 @@ public sealed class NpgsqlEventReader(NpgsqlDataSource dataSource) : IEventReade
             new { eventId }, cancellationToken: cancellationToken))).AsList();
     }
 
+    public async Task<LoggedEntry?> FindLoggedAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        await using var connection = dataSource.CreateConnection();
+        await connection.OpenAsync(cancellationToken);
+        var row = await connection.QuerySingleOrDefaultAsync<LoggedRow>(new CommandDefinition(
+            FindLoggedSql, new { id }, cancellationToken: cancellationToken));
+        return row is null
+            ? null
+            : new LoggedEntry(row.Id, row.EventId, row.Text, new DateTimeOffset(row.OccurredAt, TimeSpan.Zero), row.SourceId, row.Text is null, row.OnCommitment);
+    }
+
+    /// <summary>
+    /// The read behind <see cref="FindLoggedAsync"/>: the entry's first event, and its newest
+    /// correction when it has any (<c>bsk.event_record</c>, migration 0081).
+    /// </summary>
+    public const string FindLoggedSql = """
+        SELECT f.id, coalesce(c.id, f.id) AS eventid,
+               CASE WHEN c.id IS NULL THEN f.payload->>'text' ELSE c.payload->>'text' END AS text,
+               coalesce(c.occurred_at, f.occurred_at) AS occurredat,
+               coalesce(c.source_id, f.source_id) AS sourceid,
+               EXISTS (SELECT 1 FROM bsk.subject_event se
+                       WHERE se.event_id = f.id AND se.relation IN ('evidences', 'violates')) AS oncommitment
+        FROM bsk.event asked
+        JOIN bsk.event f ON f.id = CASE WHEN bsk.is_uuid_text(asked.payload->'done'->>'id')
+                                        THEN (asked.payload->'done'->>'id')::uuid ELSE asked.id END
+        LEFT JOIN LATERAL (
+            SELECT n.id, n.payload, n.occurred_at, n.source_id
+            FROM bsk.event n
+            WHERE bsk.event_record(n.source_id, n.external_id, n.payload) = 'done:' || f.id::text
+            ORDER BY n.recorded_at DESC, n.id DESC
+            LIMIT 1
+        ) c ON true
+        WHERE asked.id = @id AND f.kind = 'activity' AND jsonb_typeof(f.payload->'text') = 'string';
+        """;
+
+    private sealed class LoggedRow
+    {
+        public Guid Id { get; set; }
+        public Guid EventId { get; set; }
+        public string? Text { get; set; }
+        public DateTime OccurredAt { get; set; }
+        public string SourceId { get; set; } = "";
+        public bool OnCommitment { get; set; }
+    }
+
     /// <summary>The read behind <see cref="FindWriteAsync"/>; <c>EventIndexTests</c> checks it uses <c>event_source_external_key</c>.</summary>
     public const string FindWriteSql = """
         SELECT e.id, e.kind, e.artifact_id AS artifactid, e.payload->>'subject_id' AS payloadsubject,

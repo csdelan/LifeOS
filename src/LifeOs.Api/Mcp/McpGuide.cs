@@ -81,7 +81,7 @@ public sealed class McpGuide
           otherwise name the review by kind and day, which opens it if it isn't yet. Linking again
           replaces the link. It never completes the review: Chris does that.
 
-        At the full level, six more change his items as he does on their pages:
+        At the full level, seven more change what's there, as he does on its page:
 
         - set_status: a status from the item's type (the table above). Completing pays what the
           item earns, as it would for Chris; moving it off Completed takes that back. A Task
@@ -99,6 +99,8 @@ public sealed class McpGuide
         - link: links one item to another (serves, results_in, supersedes), or removes the link.
         - park: takes an item or a raw capture out of his Inbox and Focus until a day, when it's in
           the Inbox again. Its status and dates stay as they are; "" brings it back now.
+        - correct_done: corrects or removes something you logged with log_done. What he logged, or
+          has corrected since, is his.
 
         A repeating Task's series (its pattern, whether it repeats, its dates) and a Review are
         his: change one repetition instead, and link a review with link_reflection. When a

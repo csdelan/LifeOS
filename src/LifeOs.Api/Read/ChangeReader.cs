@@ -32,7 +32,7 @@ public sealed class ChangeReader(NpgsqlDataSource dataSource)
     /// <item>Some records are kept as versions (<c>bsk.event_record</c>): Oura re-sends a day as
     /// it changes, and editing a meal, a fast, a space photo, a rating, a reading or a lab visit
     /// writes it again under the same id, as marking a day again does an exception day and editing a
-    /// workout's note does the note. Only the newest version comes back, with how many there
+    /// workout's note does the note, and correcting or removing something logged as done. Only the newest version comes back, with how many there
     /// are in <see cref="ChangeRow.Versions"/>. An older version in the window whose newest one is
     /// outside it (a meal moved to another day) is left out too.</item>
     /// <item><paramref name="before"/> continues a cut answer: only events older than that one,
@@ -50,6 +50,14 @@ public sealed class ChangeReader(NpgsqlDataSource dataSource)
         await using var db = await dataSource.OpenConnectionAsync(cancellationToken);
         return (await db.QueryAsync<ChangeRow>(new CommandDefinition(sql, parameters, cancellationToken: cancellationToken))).AsList();
     }
+
+    // The record an event is a version of. Something logged as done is one from the start, so that a
+    // correction (migration 0081) takes the place of what was first logged; the function can't name
+    // that event, since it doesn't see its id.
+    private const string Record = """
+        coalesce(bsk.event_record(e.source_id, e.external_id, e.payload),
+                 CASE WHEN e.kind = 'activity' AND jsonb_typeof(e.payload->'text') = 'string' THEN 'done:' || e.id::text END)
+        """;
 
     /// <summary>The query <see cref="GetChangesAsync"/> runs and its parameters, for a test to plan.</summary>
     public static (string Sql, object Parameters) Query(
@@ -74,12 +82,14 @@ public sealed class ChangeReader(NpgsqlDataSource dataSource)
                    CASE WHEN m.record IS NULL THEN 1
                         ELSE (SELECT count(*) FROM bsk.event v
                               WHERE bsk.event_record(v.source_id, v.external_id, v.payload) = m.record)
+                             -- event_record names an entry's corrections, not its first event.
+                             + CASE WHEN m.record LIKE 'done:%' THEN 1 ELSE 0 END
                    END AS versions
             FROM (
                 SELECT e.id, e.kind, e.source_id, e.provenance, e.occurred_at, e.recorded_at,
                        e.payload->>'status' AS status, e.artifact_id, e.payload,
                        s.id AS subject_id, s.urn AS subject_urn, s.type AS subject_type, s.title AS subject_title,
-                       bsk.event_record(e.source_id, e.external_id, e.payload) AS record
+                       {Record} AS record
                 FROM bsk.event e
                 -- An event whose payload names no subject is about the first one it's linked to.
                 LEFT JOIN LATERAL (
@@ -111,10 +121,10 @@ public sealed class ChangeReader(NpgsqlDataSource dataSource)
                                    ELSE false END)))
                   -- A record's newest version only, wherever its time falls: none of its record
                   -- recorded after it.
-                  AND (bsk.event_record(e.source_id, e.external_id, e.payload) IS NULL OR NOT EXISTS (
+                  AND ({Record} IS NULL OR NOT EXISTS (
                       SELECT 1 FROM bsk.event n
                       WHERE bsk.event_record(n.source_id, n.external_id, n.payload)
-                                = bsk.event_record(e.source_id, e.external_id, e.payload)
+                                = {Record}
                         AND (n.recorded_at, n.id) > (e.recorded_at, e.id)))
                 ORDER BY e.{at} DESC, e.id DESC
                 LIMIT @take
@@ -182,8 +192,8 @@ public sealed class ChangeRow
 
     /// <summary>
     /// How many versions of this record there are: above 1 for an Oura record Oura re-sent as it
-    /// changed, and a meal, fast, space photo, rating, reading, lab visit, exception day or workout
-    /// note that was edited. This row is the newest.
+    /// changed, and a meal, fast, space photo, rating, reading, lab visit, exception day, workout
+    /// note or thing done that was edited. This row is the newest.
     /// </summary>
     public long Versions { get; set; } = 1;
 }

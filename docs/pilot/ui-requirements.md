@@ -2184,8 +2184,14 @@ picked on the web) and **Done today** under today's tasks.
 - It's a record, so it isn't flagged into the Inbox.
 - `GET /api/done?from=&to=` reads what was logged and the Tasks completed over some days together,
   for Done today and the reviews. An activity that breached a Commitment is left out.
-- Open decisions: whether it earns rewards (it earns nothing until Chris says so), and how a
-  mistaken entry is corrected, since the log is append-only and no verb takes one back yet.
+- **Corrected or removed (Chris asked for it, 2027-01-02):** the log is append-only, so a correction
+  is a new `activity` event whose payload's `done` names the entry, with the new words, day and
+  items; a removal's says `voided` and has no words (migration 0081). The newest is how the entry
+  reads, everywhere it's read. On the web each logged entry in **Things I did** has Edit and Remove,
+  which asks first. Also `bsk log correct|remove <id>`, `POST /api/done/{id}` and `/{id}/delete`, and
+  the agents' `correct_done`, which changes only what that agent wrote. An entry that's evidence for
+  a Commitment, or a breach of one, is refused.
+- Open decisions: whether it earns rewards (it earns nothing until Chris says so).
 
 
 ### CAP-8 — Do it: capture a task and start it at once
@@ -2508,6 +2514,10 @@ rest (other types, Relate, tags, Drop). Undo puts what was parked or dismissed b
 
 **Update (2027-01-02 — Do it today):** a Task made there had no date, so it wasn't in the Focus
 list. Beside **Make task**, **Do it today** also plans it for today. It doesn't start the timer.
+
+**Update (2027-01-02 — from a Task):** Chris asked for Park on the web for tasks outside the Inbox.
+A Task's page has **Park**, and each row of the Tasks page has it too, with the same days to choose
+from and an Undo. A parked Task's page says until when, and brings it back now or moves its day.
 
 **Ontology fit (Claude):**
 - Maps to: INBOX-1's triage marker with a new state, `parked`, and the home-zone day it comes back

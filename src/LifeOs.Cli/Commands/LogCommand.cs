@@ -10,7 +10,8 @@ namespace LifeOs.Cli.Commands;
 /// <c>bsk log activity "text" [--evidences &lt;commitment&gt;] [--violates
 /// &lt;commitment&gt;] [--on &lt;day&gt;] [--about &lt;item&gt;]</c> — record something that
 /// happened, on its day and about its items (CAP-7), and mark it as evidence for or a breach of a
-/// Commitment.
+/// Commitment. <c>bsk log correct &lt;id&gt;</c> and <c>bsk log remove &lt;id&gt;</c> change or take back
+/// one that was logged.
 /// </summary>
 internal static class LogCommand
 {
@@ -18,6 +19,8 @@ internal static class LogCommand
     {
         var log = new Command("log", "Log events such as activities.");
         log.Subcommands.Add(CreateActivity(connectionOption, jsonOption));
+        log.Subcommands.Add(CreateCorrect(connectionOption, jsonOption));
+        log.Subcommands.Add(CreateRemove(connectionOption, jsonOption));
         return log;
     }
 
@@ -91,5 +94,70 @@ internal static class LogCommand
         });
 
         return command;
+    }
+
+    private static Argument<Guid> EntryArgument() => new("id") { Description = "The entry's id, as bsk log activity printed it." };
+
+    private static Command CreateCorrect(Option<string?> connectionOption, Option<bool> jsonOption)
+    {
+        var idArgument = EntryArgument();
+        var textOption = new Option<string?>("--text") { Description = "What happened, in place of what it says." };
+        var onOption = new Option<string?>("--on") { Description = "The day it happened, yyyy-MM-dd, today or yesterday." };
+        var aboutOption = new Option<string[]>("--about")
+        {
+            Description = "The items it's about, in place of those it has (urn, short id, or title; repeatable).",
+            AllowMultipleArgumentsPerToken = true
+        };
+
+        var command = new Command("correct", "Correct something you logged (CAP-7). What you leave out stays as it is.");
+        command.Arguments.Add(idArgument);
+        command.Options.Add(textOption);
+        command.Options.Add(onOption);
+        command.Options.Add(aboutOption);
+        command.SetAction((parseResult, cancellationToken) => ChangeAsync(
+            parseResult, connectionOption, jsonOption, "Corrected", async (activities, calendar) => await activities.CorrectAsync(
+                parseResult.GetValue(idArgument),
+                new DoneCorrection(
+                    parseResult.GetValue(textOption),
+                    parseResult.GetValue(onOption) is { Length: > 0 } day
+                        ? DomainsExceptionCommand.ParseDay(day, await calendar.TodayAsync(cancellationToken))
+                        : null,
+                    parseResult.GetValue(aboutOption) is { Length: > 0 } about ? about : null),
+                cancellationToken)));
+        return command;
+    }
+
+    private static Command CreateRemove(Option<string?> connectionOption, Option<bool> jsonOption)
+    {
+        var idArgument = EntryArgument();
+        var command = new Command("remove", "Take something you logged out of your record (CAP-7).");
+        command.Arguments.Add(idArgument);
+        command.SetAction((parseResult, cancellationToken) => ChangeAsync(
+            parseResult, connectionOption, jsonOption, "Removed",
+            (activities, _) => activities.RemoveAsync(parseResult.GetValue(idArgument), cancellationToken: cancellationToken)));
+        return command;
+    }
+
+    private static Task<int> ChangeAsync(
+        ParseResult parseResult, Option<string?> connectionOption, Option<bool> jsonOption, string did,
+        Func<ActivityService, IHomeCalendar, Task<LoggedEntry>> change)
+    {
+        var connectionString = KernelConnectionString.Resolve(parseResult.GetValue(connectionOption));
+        var asJson = parseResult.GetValue(jsonOption);
+        return Cli.RunAsync(asJson, async () =>
+        {
+            await using var provider = Cli.BuildServices(connectionString);
+            var entry = await change(provider.GetRequiredService<ActivityService>(), provider.GetRequiredService<IHomeCalendar>());
+            if (asJson)
+            {
+                Cli.WriteJson(new { entryId = entry.Id, text = entry.Text, removed = entry.Removed });
+            }
+            else
+            {
+                Console.WriteLine($"{did} entry {entry.Id}.");
+            }
+
+            return 0;
+        });
     }
 }

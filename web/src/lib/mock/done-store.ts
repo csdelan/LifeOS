@@ -1,5 +1,5 @@
 /** The mock's half of what was done (CAP-7): logged things are `activity` events, with their items beside them. */
-import type { DoneEntry, DoneItem } from "@/lib/features/done/types";
+import type { DoneCorrection, DoneEntry, DoneItem } from "@/lib/features/done/types";
 import { homeInstant, localDateFromTimestamp, nowIso, todayIso } from "@/lib/dates";
 import { byRef, emit, getState, newId } from "@/lib/mock/store";
 
@@ -12,13 +12,32 @@ interface Logged {
 
 let logged: Logged[] = [];
 
+function written(entry: DoneCorrection): Omit<Logged, "id"> {
+  if (entry.on > todayIso()) throw new Error(`${entry.on} hasn't come yet.`);
+  return {
+    title: entry.text.trim(),
+    doneAt: entry.on === todayIso() ? nowIso() : new Date(homeInstant(entry.on, "12:00")).toISOString(),
+    about: entry.about.flatMap((ref) => byRef(ref)?.id ?? []),
+  };
+}
+
 /** `POST /api/done`. */
 export function mockLogDone(entry: DoneEntry) {
-  if (entry.on > todayIso()) throw new Error(`${entry.on} hasn't come yet.`);
   if (logged.some((l) => l.id === entry.requestId)) return;
-  const about = entry.about.flatMap((ref) => byRef(ref)?.id ?? []);
-  const doneAt = entry.on === todayIso() ? nowIso() : new Date(homeInstant(entry.on, "12:00")).toISOString();
-  logged = [{ id: entry.requestId || newId(), title: entry.text.trim(), doneAt, about }, ...logged];
+  logged = [{ id: entry.requestId || newId(), ...written(entry) }, ...logged];
+  emit();
+}
+
+/** `POST /api/done/{id}`. */
+export function mockCorrectDone(id: string, entry: DoneCorrection) {
+  const next = written(entry);
+  logged = logged.map((l) => (l.id === id ? { id, ...next } : l));
+  emit();
+}
+
+/** `POST /api/done/{id}/delete`. */
+export function mockRemoveDone(id: string) {
+  logged = logged.filter((l) => l.id !== id);
   emit();
 }
 

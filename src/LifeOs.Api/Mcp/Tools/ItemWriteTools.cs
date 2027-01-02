@@ -78,6 +78,28 @@ public sealed class ItemWriteTools(McpWriteAccess access, AgentItemWrites writes
             new { result.ItemId, result.Item, Until = day, result.Written });
     }
 
+    [McpServerTool(Name = "correct_done", Title = "Correct something logged", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
+    [Description("""
+        Corrects something you logged with log_done, or takes it out of Chris's record when it was a
+        mistake. Send only what changes: what's left out stays as it is. Only an entry whose words
+        are yours: one Chris logged, or has corrected since, is his to change.
+        """)]
+    public async Task<CallToolResult> CorrectDone(
+        [Description("The entry_id log_done answered.")] string entry_id,
+        [Description("What he did, in place of what it says.")] string? text = null,
+        [Description("The day he did it, yyyy-MM-dd, today or earlier.")] string? on = null,
+        [Description("The ids or URNs of the items it's about, in place of those it has; an empty list is about nothing.")] string[]? about = null,
+        [Description("True takes the entry out of his record. Send it with nothing else to change.")] bool remove = false,
+        CancellationToken cancellationToken = default)
+    {
+        var agent = await access.CurrentAsync(cancellationToken);
+        var result = await captures.CorrectDoneAsync(agent, entry_id, text, on, about, remove, cancellationToken);
+        var stamp = await reads.NowAsync(cancellationToken);
+        return McpResults.Ok(stamp,
+            result.Removed ? "Took it out of Chris's record." : "Corrected it in Chris's record.",
+            new { result.EntryId, result.Removed });
+    }
+
     [McpServerTool(Name = "update_item", Title = "Update an item", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
     [Description("""
         Renames an item or sets its fields, as Chris does on its page. Send only what changes; a

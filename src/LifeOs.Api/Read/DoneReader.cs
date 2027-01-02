@@ -37,7 +37,7 @@ public sealed class DoneReader(NpgsqlDataSource dataSource, IHomeCalendar calend
             },
             splitOn: "name")).AsList();
 
-        var logged = items.Where(i => i.Kind == DoneItem.Logged).Select(i => i.Id).ToArray();
+        var logged = items.Where(i => i.Kind == DoneItem.Logged).Select(i => i.EventId).ToArray();
         var about = (await db.QueryAsync<AboutRow>(new CommandDefinition("""
             SELECT se.event_id, s.id, s.type, s.title
             FROM bsk.subject_event se
@@ -48,7 +48,7 @@ public sealed class DoneReader(NpgsqlDataSource dataSource, IHomeCalendar calend
             .ToLookup(a => a.EventId, a => new DoneAbout { Id = a.Id, Type = a.Type, Title = a.Title });
         foreach (var item in items)
         {
-            item.About = item.Kind == DoneItem.Logged ? [.. about[item.Id].DistinctBy(a => a.Id)] : [];
+            item.About = item.Kind == DoneItem.Logged ? [.. about[item.EventId].DistinctBy(a => a.Id)] : [];
         }
 
         return items;
@@ -67,20 +67,27 @@ public sealed class DoneReader(NpgsqlDataSource dataSource, IHomeCalendar calend
     /// <summary>
     /// What was logged. Only an activity that says what happened in words has <c>text</c> (timers,
     /// habit days and workouts don't), and one that breached a Commitment isn't an accomplishment.
+    /// A corrected entry (migration 0081) reads as its newest correction, under the id it was first logged
+    /// with; a removed one's has no text, so it's left out.
     /// </summary>
     public static readonly string LoggedSql = $"""
-        SELECT e.id, 'logged' AS kind, e.payload->>'text' AS title, {Day}, e.occurred_at AS done_at, {AgentSources.Columns}
+        SELECT CASE WHEN bsk.is_uuid_text(e.payload->'done'->>'id') THEN (e.payload->'done'->>'id')::uuid ELSE e.id END AS id,
+               e.id AS event_id, 'logged' AS kind, e.payload->>'text' AS title, {Day}, e.occurred_at AS done_at, {AgentSources.Columns}
         FROM bsk.event e
         {AgentSources.Join("e.source_id", AgentSources.PayloadPerson("e"))}
         WHERE e.kind = 'activity'
           AND jsonb_typeof(e.payload->'text') = 'string'
           AND NOT EXISTS (SELECT 1 FROM bsk.subject_event v WHERE v.event_id = e.id AND v.relation = 'violates')
+          AND NOT EXISTS (
+              SELECT 1 FROM bsk.event n
+              WHERE bsk.event_record(n.source_id, n.external_id, n.payload) = 'done:' || coalesce(e.payload->'done'->>'id', e.id::text)
+                AND (e.payload->'done'->>'id' IS NULL OR (n.recorded_at, n.id) > (e.recorded_at, e.id)))
           AND {Window}
         """;
 
     /// <summary>The Tasks that are Completed now, by when that was set; an archived one is left out.</summary>
     public static readonly string TasksSql = $"""
-        SELECT s.id, 'task' AS kind, s.title, {Day}, e.occurred_at AS done_at, {AgentSources.Columns}
+        SELECT s.id, e.id AS event_id, 'task' AS kind, s.title, {Day}, e.occurred_at AS done_at, {AgentSources.Columns}
         FROM bsk.event e
         JOIN bsk.v_subject s ON s.id::text = e.payload->>'subject_id'
         JOIN bsk_derived.subject_current_source c ON c.subject_id = s.id AND c.status_event_id = e.id

@@ -16,3 +16,6 @@ export interface DoneEntry {
   /** Kept while the same entry is retried, so a lost answer doesn't log it twice. */
   requestId: string;
 }
+
+/** What a logged thing becomes when it's corrected: its words, its day and the items it's about. */
+export type DoneCorrection = Pick<DoneEntry, "text" | "on" | "about">;

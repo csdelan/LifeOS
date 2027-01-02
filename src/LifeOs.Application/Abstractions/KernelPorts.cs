@@ -74,7 +74,22 @@ public interface IEventReader
     /// captured again finds what its first send was filed as (code review CR114).
     /// </summary>
     Task<IReadOnlyList<SubjectRef>> ConcernsAsync(Guid eventId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The logged entry (CAP-7) whose first event, or one of whose corrections, is
+    /// <paramref name="id"/>, as it reads now; null when that isn't one.
+    /// </summary>
+    Task<LoggedEntry?> FindLoggedAsync(Guid id, CancellationToken cancellationToken = default);
 }
+
+/// <summary>
+/// Something logged as done, as its newest version has it. <paramref name="Id"/> is its first
+/// event's, which stays its id; <paramref name="EventId"/> the version's. <paramref name="Text"/> is
+/// null once it's <paramref name="Removed"/>. <paramref name="OnCommitment"/> says that it's evidence
+/// for a Commitment, or a breach of one.
+/// </summary>
+public sealed record LoggedEntry(
+    Guid Id, Guid EventId, string? Text, DateTimeOffset OccurredAt, string SourceId, bool Removed, bool OnCommitment);
 
 /// <summary>
 /// A capture as Request to Claude reads it: its kind, the source that wrote it, its text, and

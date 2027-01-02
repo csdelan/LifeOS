@@ -55,6 +55,7 @@ public sealed class McpWriteAccess(McpOptions options, IHttpContextAccessor http
         ["tag"] = McpWrites.Full,
         ["link"] = McpWrites.Full,
         ["park"] = McpWrites.Full,
+        ["correct_done"] = McpWrites.Full,
 
         // Agent-access plan §6.3: the queue itself only reads, but it's held to the level a job
         // needs, so an agent that can only capture is never handed one.
@@ -269,6 +270,48 @@ public sealed class AgentWrites(
     }
 
     /// <summary>
+    /// Corrects or removes something the agent itself logged (CAP-7), as <c>POST /api/done/{id}</c>
+    /// does. What Chris or another agent wrote is refused: an agent rewrites only its own text.
+    /// </summary>
+    public async Task<AgentDoneChange> CorrectDoneAsync(
+        McpAgent agent, string entryId, string? text, string? on, IReadOnlyList<string>? about, bool remove,
+        CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParse((entryId ?? "").Trim(), out var id))
+        {
+            throw new McpException("entry_id is the entry_id log_done answered.");
+        }
+
+        var activities = Kernel(agent).Activities;
+        var own = agent.SourceId;
+        if (remove)
+        {
+            if (text is not null || on is not null || about is not null)
+            {
+                throw new McpException("Send remove on its own, or what to change without it.");
+            }
+
+            var removed = await activities.RemoveAsync(id, own, Payload(agent), cancellationToken);
+            return new AgentDoneChange(removed.Id, Removed: true);
+        }
+
+        DateOnly? day = string.IsNullOrWhiteSpace(on) ? null : Day(on, "on");
+        List<string>? items = null;
+        if (about is not null)
+        {
+            items = [];
+            foreach (var reference in about)
+            {
+                items.Add((await FindAsync(reference, "about", cancellationToken)).Urn);
+            }
+        }
+
+        var corrected = await activities.CorrectAsync(
+            id, new DoneCorrection(text is null ? null : Body(text), day, items, own, Payload(agent)), cancellationToken);
+        return new AgentDoneChange(corrected.Id, Removed: false);
+    }
+
+    /// <summary>
     /// Parks a raw capture or an item until a day (INBOX-5), as <c>POST /api/park</c> does, or with
     /// no day brings a parked one back to the Inbox now. A Review stays Chris's.
     /// </summary>
@@ -452,6 +495,9 @@ public sealed record AgentReflection(Review Review, string Status, bool Opened, 
 
 /// <summary>What <c>log_done</c> logged: its event and the items it's about; a retried request's is its first call's.</summary>
 public sealed record AgentDone(Guid EntryId, IReadOnlyList<McpItemRef> About, bool AlreadyDone);
+
+/// <summary>What <c>correct_done</c> did: the entry, and whether it was removed.</summary>
+public sealed record AgentDoneChange(Guid EntryId, bool Removed);
 
 /// <summary>
 /// What <c>park</c> did: the item (none for a raw capture), the day it comes back (null when it was

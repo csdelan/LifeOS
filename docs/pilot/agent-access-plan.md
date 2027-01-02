@@ -1121,6 +1121,7 @@ dictation from the Reviews page answers.
 | `tag(item, add?, remove?)` | Adds and removes an item's tags | `POST /api/tag`'s `TagService` |
 | `link(from, relation, to, remove?)` | Links one item to another (`serves`, `results_in`, `supersedes`) or removes the link, under the kernel's rules: nothing serves a Task, no loops, a Habit keeps its last parent | `POST /api/link`'s `RelationService` |
 | `park(item, until)` | Parks an item or a raw capture until a day, out of the Inbox and Focus; `""` brings it back now (INBOX-5, added 2027-01-01). `inbox(parked: true)` lists what's away. Reviews are refused | `POST /api/park`'s `TriageService` |
+| `correct_done(entry_id, text?, on?, about?, remove?)` | Corrects something the agent itself logged with `log_done`, or takes it out of the record (CAP-7, added 2027-01-02). An entry whose words are Chris's or another agent's is refused | `POST /api/done/{id}`'s `ActivityService` |
 
 Step 2.6 adds, after a week of these:
 
@@ -1197,7 +1198,7 @@ access log (§4.5) is the record of which agent did it, kept 90 days.
 
 - **Annotations.** Write tools are `readOnlyHint: false`. The ones that only add (`capture`,
   `add_journal_entry`, `log_done`, `dismiss`, `link_reflection`, `create_item`) are `destructiveHint: false`;
-  the ones that change what's there (`set_status`, `update_item`, `tag`, `link`, `park`) are
+  the ones that change what's there (`set_status`, `update_item`, `tag`, `link`, `park`, `correct_done`) are
   `destructiveHint: true` and `idempotentHint: true`, since saying the same thing again changes
   nothing. Clients like Claude ask Chris before using a tool that isn't read-only, unless he has
   allowed it.

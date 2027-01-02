@@ -12,6 +12,7 @@ namespace LifeOs.Api.Http;
 /// <item><c>POST /api/done</c>: logs something that was never a Task, as <c>bsk log activity</c> does.</item>
 /// <item><c>GET /api/done?from=&amp;to=</c>: what was logged and the Tasks completed over the days
 /// (today by default), newest first.</item>
+/// <item><c>POST /api/done/{id}</c> and <c>/{id}/delete</c>: corrects or removes something logged.</item>
 /// </list>
 /// </summary>
 public static class DoneEndpoints
@@ -29,6 +30,14 @@ public static class DoneEndpoints
             .Produces(StatusCodes.Status200OK)
             .Produces<ApiError>(StatusCodes.Status400BadRequest)
             .Produces<ApiError>(StatusCodes.Status409Conflict);
+        api.MapPost("/{id:guid}", Correct).WithName("CorrectDone")
+            .Produces(StatusCodes.Status200OK)
+            .Produces<ApiError>(StatusCodes.Status400BadRequest)
+            .Produces<ApiError>(StatusCodes.Status404NotFound);
+        api.MapPost("/{id:guid}/delete", Remove).WithName("RemoveDone")
+            .Produces(StatusCodes.Status200OK)
+            .Produces<ApiError>(StatusCodes.Status400BadRequest)
+            .Produces<ApiError>(StatusCodes.Status404NotFound);
     }
 
     private static async Task<IResult> List(
@@ -55,15 +64,9 @@ public static class DoneEndpoints
             return Results.BadRequest(new ApiError("text is required."));
         }
 
-        DateOnly? on = null;
-        if (!string.IsNullOrWhiteSpace(body.On))
+        if (!TryDay(body.On, out var on))
         {
-            if (!TryDay(body.On, default, out var day))
-            {
-                return Results.BadRequest(new ApiError("on is a day. Send it as yyyy-MM-dd."));
-            }
-
-            on = day;
+            return Results.BadRequest(new ApiError(BadDay));
         }
 
         string? requestId = null;
@@ -80,6 +83,33 @@ public static class DoneEndpoints
         await activities.LogAsync(
             new ActivityInput(body.Text, On: on, About: body.About, ExternalId: requestId), cancellationToken);
         return Results.Ok();
+    }
+
+    private static async Task<IResult> Correct(
+        Guid id, CorrectDoneBody body, ActivityService activities, CancellationToken cancellationToken)
+    {
+        if (!TryDay(body.On, out var on))
+        {
+            return Results.BadRequest(new ApiError(BadDay));
+        }
+
+        await activities.CorrectAsync(id, new DoneCorrection(body.Text, on, body.About), cancellationToken);
+        return Results.Ok();
+    }
+
+    private static async Task<IResult> Remove(Guid id, ActivityService activities, CancellationToken cancellationToken)
+    {
+        await activities.RemoveAsync(id, cancellationToken: cancellationToken);
+        return Results.Ok();
+    }
+
+    private const string BadDay = "on is a day. Send it as yyyy-MM-dd.";
+
+    private static bool TryDay(string? text, out DateOnly? day)
+    {
+        var read = TryDay(text, default, out var value);
+        day = string.IsNullOrWhiteSpace(text) ? null : value;
+        return read;
     }
 
     private static bool TryDay(string? text, DateOnly fallback, out DateOnly day)
@@ -103,4 +133,17 @@ public sealed class LogDoneBody
 
     /// <summary>A UUID kept across retries of one entry, so a retry doesn't log twice.</summary>
     public string? RequestId { get; set; }
+}
+
+/// <summary>What to change of something logged; what's left out stays as it is.</summary>
+public sealed class CorrectDoneBody
+{
+    /// <summary>What was done, in Chris's words.</summary>
+    public string? Text { get; set; }
+
+    /// <summary>The day it was done, <c>yyyy-MM-dd</c>, today or earlier.</summary>
+    public string? On { get; set; }
+
+    /// <summary>The items it's about, each an id, URN, short id or title; an empty list is about nothing.</summary>
+    public List<string>? About { get; set; }
 }

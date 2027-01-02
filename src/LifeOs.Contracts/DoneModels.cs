@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace LifeOs.Contracts;
 
 /// <summary>
@@ -9,8 +11,12 @@ public sealed class DoneItem
     public const string Logged = "logged";
     public const string Task = "task";
 
-    /// <summary>The logged event's id, or the Task's.</summary>
+    /// <summary>The logged entry's id (the event it was first logged as, whatever corrected it since), or the Task's.</summary>
     public Guid Id { get; set; }
+
+    /// <summary>The event this is read from: a logged entry's newest version, for the items it's about.</summary>
+    [JsonIgnore]
+    public Guid EventId { get; set; }
 
     /// <summary><c>logged</c> or <c>task</c>.</summary>
     public string Kind { get; set; } = "";

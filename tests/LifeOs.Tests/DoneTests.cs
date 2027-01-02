@@ -153,15 +153,147 @@ public sealed class DoneTests(PostgresFixture postgres)
                 "SELECT to_char(occurred_at AT TIME ZONE bsk.home_zone(), 'YYYY-MM-DD HH24:MI') FROM bsk.event WHERE payload->>'text' = 'Cleaned the grill';"));
     }
 
+    [Fact]
+    public async Task A_logged_entry_is_corrected_and_reads_as_its_newest_version()
+    {
+        await using var db = await DomainTestDatabase.CreateAsync(postgres, Ct, HomeZone.Default);
+        await using var host = await ApiTestHost.StartAsync(db.ConnectionString, Ct);
+        var (today, yesterday) = (Iso(await db.TodayAsync()), Iso((await db.TodayAsync()).AddDays(-1)));
+        var subjects = db.Get<SubjectService>();
+        var goal = await subjects.CreateAsync(SubjectTypes.Goal, $"Garden {Guid.NewGuid():N}", "{}", cancellationToken: Ct);
+        var friend = await subjects.CreateAsync(SubjectTypes.Person, $"Sam {Guid.NewGuid():N}", "{}", cancellationToken: Ct);
+        await PostAsync(host, new { text = "Planted the baens", about = new[] { goal.Urn } });
+        var first = Assert.Single(await ListAsync(host, ""));
+        var id = first.GetProperty("id").GetGuid();
+
+        // Only what's sent changes: the day, its time and the items stay.
+        Assert.Equal(HttpStatusCode.OK, await PostAsync(host, new { text = " Planted the beans " }, $"/{id}"));
+        var fixedWords = Assert.Single(await ListAsync(host, ""));
+        Assert.Equal((id, "Planted the beans", today), (fixedWords.GetProperty("id").GetGuid(), fixedWords.GetProperty("title").GetString(), fixedWords.GetProperty("day").GetString()));
+        Assert.Equal(first.GetProperty("doneAt").GetDateTime(), fixedWords.GetProperty("doneAt").GetDateTime());
+        Assert.Equal(goal.Id, Assert.Single(fixedWords.GetProperty("about").EnumerateArray()).GetProperty("id").GetGuid());
+
+        // Moved to another day, it leaves the first, and is about someone else.
+        Assert.Equal(HttpStatusCode.OK, await PostAsync(host, new { on = yesterday, about = new[] { friend.Urn } }, $"/{id}"));
+        Assert.Empty(await ListAsync(host, ""));
+        var moved = Assert.Single(await ListAsync(host, $"?from={yesterday}&to={yesterday}"));
+        Assert.Equal((id, "Planted the beans"), (moved.GetProperty("id").GetGuid(), moved.GetProperty("title").GetString()));
+        Assert.Equal(friend.Id, Assert.Single(moved.GetProperty("about").EnumerateArray()).GetProperty("id").GetGuid());
+
+        // The same again writes nothing.
+        var events = await CountAsync(db);
+        Assert.Equal(HttpStatusCode.OK, await PostAsync(host, new { text = "Planted the beans", on = yesterday, about = new[] { friend.Urn } }, $"/{id}"));
+        Assert.Equal(events, await CountAsync(db));
+
+        Assert.Equal(HttpStatusCode.OK, await PostAsync(host, new { about = Array.Empty<string>() }, $"/{id}"));
+        Assert.Empty(Assert.Single(await ListAsync(host, $"?from={yesterday}&to={yesterday}")).GetProperty("about").EnumerateArray());
+    }
+
+    [Fact]
+    public async Task A_removed_entry_is_read_nowhere_and_stays_in_the_log()
+    {
+        await using var db = await DomainTestDatabase.CreateAsync(postgres, Ct);
+        await using var host = await ApiTestHost.StartAsync(db.ConnectionString, Ct);
+        await PostAsync(host, new { text = "Called the wrong number" });
+        await PostAsync(host, new { text = "Swept the porch" });
+        var id = (await ListAsync(host, "")).Single(d => d.GetProperty("title").GetString() == "Called the wrong number").GetProperty("id").GetGuid();
+        await PostAsync(host, new { text = "Called a wrong number" }, $"/{id}");
+
+        Assert.Equal(HttpStatusCode.OK, await PostAsync(host, new { }, $"/{id}/delete"));
+
+        Assert.Equal("Swept the porch", Assert.Single(await ListAsync(host, "")).GetProperty("title").GetString());
+        var changes = await TestReaders.Changes(db.ConnectionString)
+            .GetChangesAsync(DateTimeOffset.UtcNow.AddMinutes(-5), ["activity"], new HashSet<string>(), 50, cancellationToken: Ct);
+        Assert.DoesNotContain(changes, c => c.Payload!.Contains("wrong number", StringComparison.Ordinal));
+        Assert.Equal([1, 3], changes.Select(c => c.Versions).Order());
+        Assert.Equal(4, await CountAsync(db));
+
+        foreach (var path in new[] { $"/{id}", $"/{id}/delete", $"/{Guid.NewGuid()}", $"/{Guid.NewGuid()}/delete" })
+        {
+            Assert.Equal(HttpStatusCode.NotFound, await PostAsync(host, new { text = "Back again" }, path));
+        }
+    }
+
+    [Fact]
+    public async Task A_change_that_makes_no_sense_or_touches_a_Commitment_is_refused()
+    {
+        await using var db = await DomainTestDatabase.CreateAsync(postgres, Ct);
+        await using var host = await ApiTestHost.StartAsync(db.ConnectionString, Ct);
+        await PostAsync(host, new { text = "Swept the porch" });
+        var id = Assert.Single(await ListAsync(host, "")).GetProperty("id").GetGuid();
+        var commitment = await db.Get<SubjectService>().CreateAsync(SubjectTypes.Commitment, $"Lights out {Guid.NewGuid():N}", "{}", cancellationToken: Ct);
+        var evidence = await db.Get<ActivityService>().LogAsync(new ActivityInput("In bed by ten", Evidences: [commitment.Urn]), Ct);
+        var events = await CountAsync(db);
+
+        Assert.Equal(HttpStatusCode.BadRequest, await PostAsync(host, new { text = " " }, $"/{id}"));
+        Assert.Equal(HttpStatusCode.BadRequest, await PostAsync(host, new { on = "soon" }, $"/{id}"));
+        Assert.Equal(HttpStatusCode.BadRequest, await PostAsync(host, new { on = Iso((await db.TodayAsync()).AddDays(1)) }, $"/{id}"));
+        Assert.Equal(HttpStatusCode.BadRequest, await PostAsync(host, new { text = "In bed by nine" }, $"/{evidence.EventId}"));
+        Assert.Equal(HttpStatusCode.BadRequest, await PostAsync(host, new { }, $"/{evidence.EventId}/delete"));
+        Assert.Equal(events, await CountAsync(db));
+    }
+
+    [Fact]
+    public async Task An_agent_corrects_only_what_it_wrote_itself()
+    {
+        await using var db = await DomainTestDatabase.CreateAsync(postgres, Ct);
+        var settings = McpWriteTests.Settings(McpWrites.Full);
+        settings[McpOptions.WriteClientsKey] = $"{Agent}:full";
+        await using var host = await ApiTestHost.StartAsync(db.ConnectionString, Ct, settings);
+        await McpWriteTests.ActAsAiPersonAsync(host, Agent);
+        await using var client = await McpServerTests.ConnectAsync(host, ApiTestHost.TokenFor(clientId: Agent));
+        await PostAsync(host, new { text = "Swept the porch" });
+        var his = Assert.Single(await ListAsync(host, "")).GetProperty("id").GetGuid();
+        var its = (await McpWriteTests.CallAsync(client, "log_done", new() { ["text"] = "Planted the baens" })).GetProperty("entry_id").GetGuid();
+
+        await McpWriteTests.CallAsync(client, "correct_done", new() { ["entry_id"] = its.ToString(), ["text"] = "Planted the beans" });
+        Assert.Contains("Planted the beans", (await ListAsync(host, "")).Select(d => d.GetProperty("title").GetString()));
+        Assert.True((await client.CallToolAsync("correct_done", new Dictionary<string, object?> { ["entry_id"] = his.ToString(), ["remove"] = true }, cancellationToken: Ct)).IsError);
+
+        // Once Chris has corrected it, the words are his.
+        await PostAsync(host, new { text = "Planted the runner beans" }, $"/{its}");
+        Assert.True((await client.CallToolAsync("correct_done", new Dictionary<string, object?> { ["entry_id"] = its.ToString(), ["text"] = "No" }, cancellationToken: Ct)).IsError);
+
+        var wrong = (await McpWriteTests.CallAsync(client, "log_done", new() { ["text"] = "A mistake" })).GetProperty("entry_id").GetString();
+        Assert.True((await McpWriteTests.CallAsync(client, "correct_done", new() { ["entry_id"] = wrong, ["remove"] = true })).GetProperty("removed").GetBoolean());
+        Assert.Equal(["Planted the runner beans", "Swept the porch"], (await ListAsync(host, "")).Select(d => d.GetProperty("title").GetString()).Order());
+    }
+
+    [Fact]
+    public async Task Bsk_corrects_and_removes_what_it_logged()
+    {
+        await using var db = await DomainTestDatabase.CreateAsync(postgres, Ct, HomeZone.Default);
+        await using var host = await ApiTestHost.StartAsync(db.ConnectionString, Ct);
+        async Task BskAsync(params string[] args)
+        {
+            var (exit, _, error) = await ConsoleCapture.RunAsync(() => BskRoot.Create().Command
+                .Parse([.. args, "--json", "--connection", db.ConnectionString]).InvokeAsync(cancellationToken: Ct));
+            Assert.True(exit == 0, error);
+        }
+
+        await BskAsync("log", "activity", "Cleaned the gril");
+        var id = Assert.Single(await ListAsync(host, "")).GetProperty("id").GetGuid().ToString();
+        await BskAsync("log", "correct", id, "--text", "Cleaned the grill");
+        Assert.Equal("Cleaned the grill", Assert.Single(await ListAsync(host, "")).GetProperty("title").GetString());
+        await BskAsync("log", "remove", id);
+        Assert.Empty(await ListAsync(host, ""));
+    }
+
+    private static async Task<int> CountAsync(DomainTestDatabase db)
+    {
+        await using var connection = new NpgsqlConnection(db.ConnectionString);
+        return await connection.ExecuteScalarAsync<int>("SELECT count(*)::int FROM bsk.event WHERE kind = 'activity';");
+    }
+
     private static (string, string, string) Row(JsonElement d)
         => (d.GetProperty("kind").GetString()!, d.GetProperty("title").GetString()!, d.GetProperty("day").GetString()!);
 
     private static async Task<List<JsonElement>> ListAsync(ApiTestHost host, string query)
         => [.. JsonDocument.Parse(await host.Client.GetStringAsync($"api/done{query}", Ct)).RootElement.Clone().EnumerateArray()];
 
-    private static async Task<HttpStatusCode> PostAsync(ApiTestHost host, object body)
+    private static async Task<HttpStatusCode> PostAsync(ApiTestHost host, object body, string path = "")
     {
-        using var response = await host.Client.PostAsJsonAsync("api/done", body, Ct);
+        using var response = await host.Client.PostAsJsonAsync($"api/done{path}", body, Ct);
         return response.StatusCode;
     }
 }

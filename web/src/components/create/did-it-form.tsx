@@ -7,7 +7,7 @@ import { Tag } from "@/components/primitives/tag";
 import { SubjectSearchCombobox } from "@/components/subject-search-combobox";
 import { addDays, formatDay } from "@/lib/dates";
 import { useHomeToday } from "@/lib/home-day";
-import type { SubjectListItem } from "@/lib/production-ui-types";
+import type { DoneItem } from "@/lib/features/done/types";
 import { useWrites } from "@/lib/queries";
 import { PICKED_DAY } from "@/lib/features/done/picked-day";
 import { cn } from "@/lib/utils";
@@ -16,12 +16,13 @@ import { useWriteAction } from "@/lib/write-action";
 
 /**
  * Logs something Chris did that was never a Task (CAP-7): the words, typed or spoken, the day and
- * the items it's about. It goes in the record, not the Inbox.
+ * the items it's about. It goes in the record, not the Inbox. Given an `entry`, it corrects that one.
  */
 export function DidItForm({
   text,
   onText,
   initialDay,
+  entry,
   onDone,
   onDiscard,
 }: {
@@ -30,16 +31,20 @@ export function DidItForm({
   onText: (text: string) => void;
   /** The day to start on, when it's opened from a day that isn't today. */
   initialDay?: string;
+  /** Something logged already, to correct. */
+  entry?: DoneItem;
   onDone: () => void;
   onDiscard: () => void;
 }) {
   const today = useHomeToday();
   const yesterday = addDays(today, -1);
-  const [picked, setPicked] = useState<string | undefined>(initialDay);
+  const [picked, setPicked] = useState<string | undefined>(entry?.day ?? initialDay);
   const day = picked ?? today;
-  const [about, setAbout] = useState<SubjectListItem[]>([]);
+  const [about, setAbout] = useState<Pick<DoneItem["about"][number], "id" | "title">[]>(entry?.about ?? []);
   const writes = useWrites();
-  const { run, pending, error, setError } = useWriteAction({ fallback: "It wasn't logged. Retry without retyping." });
+  const { run, pending, error, setError } = useWriteAction({
+    fallback: entry ? "It wasn't changed. Retry without retyping." : "It wasn't logged. Retry without retyping.",
+  });
   const dictation = useDictation(text, onText);
   // Kept while the same entry is retried, so a lost answer doesn't log it twice.
   const request = useRef<{ key: string; id: string } | null>(null);
@@ -53,6 +58,10 @@ export function DidItForm({
     }
     dictation.cancel();
     const ids = about.map((a) => a.id);
+    if (entry) {
+      await run(() => writes.correctDone(entry.id, { text: body, on: day, about: ids }), onDone);
+      return;
+    }
     const key = [body, day, ...ids].join("\n");
     if (request.current?.key !== key) request.current = { key, id: crypto.randomUUID() };
     await run(() => writes.logDone({ text: body, on: day, about: ids, requestId: request.current!.id }), onDone);
@@ -140,10 +149,10 @@ export function DidItForm({
           </Button>
         ) : null}
         <Button type="button" variant="outline" onClick={onDiscard}>
-          Discard
+          {entry ? "Cancel" : "Discard"}
         </Button>
         <Button type="button" onClick={() => void submit()} disabled={pending}>
-          {pending ? "Logging…" : "Log it"}
+          {entry ? (pending ? "Saving…" : "Save") : pending ? "Logging…" : "Log it"}
         </Button>
       </div>
     </>
