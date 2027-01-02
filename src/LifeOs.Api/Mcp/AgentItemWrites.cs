@@ -25,9 +25,12 @@ namespace LifeOs.Api.Mcp;
 /// </summary>
 public sealed class AgentItemWrites(SourceKernels kernels, SubjectReader reader, McpOptions options)
 {
-    /// <summary>The types <c>create_item</c> makes: the items an agent tracks work and questions with.</summary>
+    /// <summary>
+    /// The types <c>create_item</c> makes: the items an agent tracks work and questions with. A Goal
+    /// is made only under another Goal (<see cref="CheckSubGoal"/>); a top-level one is Chris's.
+    /// </summary>
     public static readonly IReadOnlyList<string> CreatableTypes =
-        [SubjectTypes.Task, SubjectTypes.Project, SubjectTypes.Problem, SubjectTypes.Idea, SubjectTypes.Decision, SubjectTypes.Appointment];
+        [SubjectTypes.Goal, SubjectTypes.Project, SubjectTypes.Task, SubjectTypes.Problem, SubjectTypes.Idea, SubjectTypes.Decision, SubjectTypes.Appointment];
 
     /// <summary>The longest estimated duration kept, which is free text such as <c>45m</c> or <c>1h 30m</c>.</summary>
     public const int MaxEstimateLength = AttributeValues.MaxEstimateLength;
@@ -150,8 +153,8 @@ public sealed class AgentItemWrites(SourceKernels kernels, SubjectReader reader,
     }
 
     /// <summary>
-    /// Makes a Task, Project, Problem, Idea, Decision or Appointment, under a parent when one is
-    /// named, as <c>POST /api/subjects</c> does. With a request id it's made once: a retry answers
+    /// Makes a Goal, Project, Task, Problem, Idea, Decision or Appointment, under a parent when one
+    /// is named, as <c>POST /api/subjects</c> does. A Goal needs a Goal as its parent. With a request id it's made once: a retry answers
     /// the item the first call made. A Problem with the title of one already there is that one,
     /// and an Appointment needs its day.
     /// </summary>
@@ -172,6 +175,11 @@ public sealed class AgentItemWrites(SourceKernels kernels, SubjectReader reader,
         }
 
         var under = string.IsNullOrWhiteSpace(parent) ? null : await FindAsync(parent, "parent", cancellationToken);
+        if (made == SubjectTypes.Goal)
+        {
+            CheckSubGoal(under, relation);
+        }
+
         var key = AgentWrites.RequestKey(requestId);
         var attributes = new JsonObject();
         var values = await CheckFieldsAsync(made, series: false, title, fields, cancellationToken);
@@ -192,6 +200,31 @@ public sealed class AgentItemWrites(SourceKernels kernels, SubjectReader reader,
             made, title, attributes.ToJsonString(), under?.Urn, relation?.Trim().ToLowerInvariant(), key, cancellationToken);
         var link = created.Link is { } l ? new AgentEdge(AgentWrites.Ref(l.Child), l.Relation, AgentWrites.Ref(l.Parent)) : null;
         return new AgentCreation(AgentWrites.Ref(created.Subject), link, created.Reused, created.AlreadyWritten);
+    }
+
+    /// <summary>
+    /// An agent's new Goal serves a Goal already there: the top-level ones are Chris's to make
+    /// (agent-access plan §5.2, 2027-01-02).
+    /// </summary>
+    private static void CheckSubGoal(SubjectDetail? parent, string? relation)
+    {
+        if (parent is null)
+        {
+            throw new McpException(
+                "A new Goal needs a parent Goal: you make sub-goals, and a top-level Goal is Chris's to make. Send parent, the id or URN of the Goal it serves.");
+        }
+
+        if (parent.Type != SubjectTypes.Goal)
+        {
+            throw new McpException(
+                $"A new Goal goes under another Goal, and '{parent.Title}' is {AgentWrites.Article(parent.Type)} {parent.Type}. A top-level Goal is Chris's to make.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(relation)
+            && !string.Equals(relation.Trim(), SubjectRelations.Serves, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new McpException($"A sub-goal serves its parent Goal; leave relation out, or send {SubjectRelations.Serves}.");
+        }
     }
 
     /// <summary>Adds and removes an item's tags, as <c>POST /api/tag</c> does.</summary>

@@ -59,6 +59,8 @@ public sealed class McpWriteTests(PostgresFixture postgres)
             tools.Where(t => McpWriteAccess.Tools.Contains(t.Name)),
             t => Assert.False(t.ProtocolTool.Annotations?.DestructiveHint ?? true, $"{t.Name} is marked destructive"));
         Assert.Contains("request_id", client.ServerInstructions ?? "", StringComparison.Ordinal);
+        // Chris's rule: agents edit freely, and ask once before making a set of new items.
+        Assert.Contains("One yes covers the whole set", client.ServerInstructions ?? "", StringComparison.Ordinal);
     }
 
     [Fact]

@@ -45,8 +45,10 @@ public sealed class McpGuide
         link_reflection are in your tools, you can add to his Inbox and his journals, log things he
         did, clear a raw capture you've dealt with from the Inbox, and link a review to the
         reflection note that answers it. If set_status, update_item, create_item, tag, link and park
-        are there too, you can also change his items, make new ones and park one until a day. Nothing deletes anything. Write only what he
-        asked for or agreed to, and name items by id or URN, never by title. Send a new UUID as
+        are there too, you can also change his items, make new ones and park one until a day. Nothing deletes anything.
+        Write only what serves something he asked for or agreed to. Within that, change items without
+        asking him to confirm each change, and say what you changed; but before create_item, show him
+        what you'd make and get his yes. One yes covers the whole set you showed him. Name items by id or URN, never by title. Send a new UUID as
         request_id with each write that takes one, and the same one if you retry it; the others
         write nothing when said again.
 
@@ -92,15 +94,27 @@ public sealed class McpGuide
           end, all_day, location, meeting_link, notes and area; most others' description and
           area. Days are yyyy-MM-dd, times HH:mm on a 24-hour clock, and an area is an Area's id
           or URN; "" clears a field. The answer gives each change from and to.
-        - create_item: a Task, Project, Problem, Idea, Decision or Appointment, optionally under
-          a parent (a Task serves a Project, a Project results in a Goal), with the same fields.
-          An Appointment needs its date. A Problem or Idea also waits in his Inbox.
+        - create_item: a Goal, Project, Task, Problem, Idea, Decision or Appointment, optionally
+          under a parent (a Task serves a Project, a Project results in a Goal), with the same
+          fields. An Appointment needs its date. A Problem or Idea also waits in his Inbox.
+          A Goal needs a parent Goal, which it serves: you make sub-goals, and a top-level Goal is
+          his. Give it a description that says how he'll know it's done, and a target_date: a
+          quarter or a month is its last day. It starts New, and can't be Active without
+          a target date.
         - tag: adds or removes an item's tags.
         - link: links one item to another (serves, results_in, supersedes), or removes the link.
         - park: takes an item or a raw capture out of his Inbox and Focus until a day, when it's in
           the Inbox again. Its status and dates stay as they are; "" brings it back now.
         - correct_done: corrects or removes something you logged with log_done. What he logged, or
           has corrected since, is his.
+
+        For what he asked for, change what's there without asking him to confirm each change, and
+        say what you changed.
+        Before create_item, ask. Show him everything you'd make, each with its dates and what it
+        goes under, and make it once he says yes. One yes covers the whole set you showed him, so
+        don't ask item by item; what he edits, make as he edited it, and what you add afterwards
+        needs a yes of its own. An item he asked for himself, in the chat or in a job, has his yes.
+        When you make a set, make each parent before what goes under it.
 
         A repeating Task's series (its pattern, whether it repeats, its dates) and a Review are
         his: change one repetition instead, and link a review with link_reflection. When a
