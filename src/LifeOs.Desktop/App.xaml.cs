@@ -41,6 +41,8 @@ public partial class App : Application
         Notices notices = new(account.Today, Dispatcher, () => _strip.OpenPanel());
         account.NudgeAfter = () => _strip.Settings.NudgeAfter;
         account.Nudged += notices.Show;
+        account.PickHour = () => _strip.Settings.PickHour;
+        account.PickNudged += notices.AskToPick;
         _strip.Show();
         account.Start();
     }

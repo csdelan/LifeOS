@@ -78,6 +78,62 @@
         <ContentControl Content="{Binding Month}" Focusable="False" />
       </StackPanel>
     </DataTemplate>
+
+    <!-- A task: its star, its title, and its clock, parking and timer while it's still to do. -->
+    <DataTemplate x:Key="TaskRow">
+      <StackPanel>
+        <DockPanel Margin="0,5">
+        <Button DockPanel.Dock="Left" Style="{StaticResource Square}" Width="32" Height="40" Click="OnPick" Margin="-6,0,4,0"
+                ToolTip="{Binding PicksTo}" AutomationProperties.Name="{Binding PicksTo}"
+                IsEnabled="{Binding DataContext.Ready, RelativeSource={RelativeSource AncestorType=ItemsControl}}">
+          <Path Data="{StaticResource IconStar}">
+            <Path.Style>
+              <Style TargetType="Path" BasedOn="{StaticResource Icon}">
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding Picked}" Value="True">
+                    <Setter Property="Fill" Value="{DynamicResource Accent}" />
+                    <Setter Property="Stroke" Value="{DynamicResource Accent}" />
+                  </DataTrigger>
+                  <DataTrigger Binding="{Binding Done}" Value="True">
+                    <Setter Property="Fill" Value="{x:Null}" />
+                  </DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </Path.Style>
+          </Path>
+        </Button>
+          <Button DockPanel.Dock="Right" Style="{StaticResource Square}" Width="40" Height="40" Click="OnTime" Visibility="{Binding ToDo, Converter={StaticResource Show}}" Margin="8,0,2,0"
+                  Foreground="{DynamicResource Accent}" ToolTip="{Binding DoesTo}" AutomationProperties.Name="{Binding DoesTo}"
+                  IsEnabled="{Binding DataContext.Ready, RelativeSource={RelativeSource AncestorType=ItemsControl}}">
+            <Path Style="{StaticResource TimerIcon}" />
+          </Button>
+          <Button DockPanel.Dock="Right" Style="{StaticResource Square}" Width="40" Height="40" Click="OnPark" Visibility="{Binding ToDo, Converter={StaticResource Show}}" Margin="8,0,-8,0"
+                  ToolTip="{Binding ParksTo}" AutomationProperties.Name="{Binding ParksTo}"
+                  IsEnabled="{Binding DataContext.Ready, RelativeSource={RelativeSource AncestorType=ItemsControl}}">
+            <Path Style="{StaticResource Icon}" Data="{StaticResource IconPark}" />
+          </Button>
+          <TextBlock DockPanel.Dock="Right" Text="{Binding Clock}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="8,0,0,0" />
+          <StackPanel VerticalAlignment="Center">
+            <Button Content="{Binding Title}" ToolTip="{Binding OpensTo}" AutomationProperties.Name="{Binding OpensTo}"
+                    Style="{StaticResource Link}" Click="OnOpenTask" />
+            <TextBlock FontSize="12" TextWrapping="Wrap">
+              <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                  <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+                  <Style.Triggers>
+                    <DataTrigger Binding="{Binding Late}" Value="True">
+                      <Setter Property="Foreground" Value="{DynamicResource Attention}" />
+                    </DataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </TextBlock.Style>
+              <Run Text="{Binding About, Mode=OneWay}" />
+            </TextBlock>
+          </StackPanel>
+        </DockPanel>
+        <ContentControl Content="{Binding Park}" Focusable="False" />
+      </StackPanel>
+    </DataTemplate>
   </Window.Resources>
   <DockPanel x:Name="Body" Margin="20,22,20,12">
     <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
@@ -95,6 +151,8 @@
       <WrapPanel x:Name="Looks" />
       <TextBlock Text="Ask about a timer after" Style="{StaticResource Caption}" Margin="0,8,0,4" />
       <WrapPanel x:Name="Nudges" />
+      <TextBlock Text="Ask for the day's objectives at" Style="{StaticResource Caption}" Margin="0,8,0,4" />
+      <WrapPanel x:Name="PickHours" />
       <TextBlock x:Name="NudgesOff" Text="Windows has notifications turned off for LifeOS, so it can't ask." TextWrapping="Wrap"
                  Foreground="{DynamicResource Attention}" Margin="0,4,0,0" Visibility="Collapsed" />
       <Button Content="Sign out on this computer" Style="{StaticResource Quiet}" Click="OnSignOut" HorizontalAlignment="Left"
@@ -207,7 +265,7 @@
 
       <DockPanel x:Name="TodayPart" Visibility="{Binding SignedIn, Converter={StaticResource Show}}">
         <WrapPanel x:Name="Views" DockPanel.Dock="Top" Margin="-11,0,0,8">
-          <RadioButton Content="Focus list" IsChecked="{Binding ShowsFocus}" Checked="OnView" Style="{StaticResource Choice}" />
+          <RadioButton Content="Today" IsChecked="{Binding ShowsFocus}" Checked="OnView" Style="{StaticResource Choice}" />
           <RadioButton Content="{Binding InboxTab}" IsChecked="{Binding ShowsInbox}" Checked="OnView" Style="{StaticResource Choice}" />
         </WrapPanel>
         <ScrollViewer x:Name="Lists" VerticalScrollBarVisibility="Auto" Focusable="False">
@@ -273,7 +331,7 @@
               </ItemsControl>
             </StackPanel>
     
-            <!-- What came back, today's tasks and what's done, in one list, so a long one scrolls. -->
+            <!-- What came back, today's objectives, the focus list and what's done, in one list, so a long one scrolls. -->
             <StackPanel Visibility="{Binding ShowsFocus, Converter={StaticResource Show}}">
               <ItemsControl x:Name="BackCards" ItemsSource="{Binding Back}" Focusable="False">
                 <ItemsControl.ItemTemplate>
@@ -301,48 +359,58 @@
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
-              <TextBlock Text="Today" Style="{StaticResource Caption}" Margin="0,0,0,4" />
-              <TextBlock Text="Nothing due or planned for today." Foreground="{DynamicResource Muted}" Margin="0,6"
-                         TextWrapping="Wrap" Visibility="{Binding Empty, Converter={StaticResource Show}}" />
-              <ItemsControl x:Name="TaskList" ItemsSource="{Binding Tasks}" Focusable="False">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate>
-                    <StackPanel>
-                      <DockPanel Margin="0,5">
-                        <Button DockPanel.Dock="Right" Style="{StaticResource Square}" Width="40" Height="40" Click="OnTime" Margin="8,0,2,0"
-                                Foreground="{DynamicResource Accent}" ToolTip="{Binding DoesTo}" AutomationProperties.Name="{Binding DoesTo}"
-                                IsEnabled="{Binding DataContext.Ready, RelativeSource={RelativeSource AncestorType=ItemsControl}}">
-                          <Path Style="{StaticResource TimerIcon}" />
-                        </Button>
-                        <Button DockPanel.Dock="Right" Style="{StaticResource Square}" Width="40" Height="40" Click="OnPark" Margin="8,0,-8,0"
-                                ToolTip="{Binding ParksTo}" AutomationProperties.Name="{Binding ParksTo}"
-                                IsEnabled="{Binding DataContext.Ready, RelativeSource={RelativeSource AncestorType=ItemsControl}}">
-                          <Path Style="{StaticResource Icon}" Data="{StaticResource IconPark}" />
-                        </Button>
-                        <TextBlock DockPanel.Dock="Right" Text="{Binding Clock}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="8,0,0,0" />
-                        <StackPanel VerticalAlignment="Center">
-                          <Button Content="{Binding Title}" ToolTip="{Binding OpensTo}" AutomationProperties.Name="{Binding OpensTo}"
-                                  Style="{StaticResource Link}" Click="OnOpenTask" />
-                          <TextBlock FontSize="12" TextWrapping="Wrap">
-                            <TextBlock.Style>
-                              <Style TargetType="TextBlock">
-                                <Setter Property="Foreground" Value="{DynamicResource Muted}" />
-                                <Style.Triggers>
-                                  <DataTrigger Binding="{Binding Late}" Value="True">
-                                    <Setter Property="Foreground" Value="{DynamicResource Attention}" />
-                                  </DataTrigger>
-                                </Style.Triggers>
-                              </Style>
-                            </TextBlock.Style>
-                            <Run Text="{Binding When, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Status, Mode=OneWay}" />
-                          </TextBlock>
-                        </StackPanel>
-                      </DockPanel>
-                      <ContentControl Content="{Binding Park}" Focusable="False" />
-                    </StackPanel>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
+              <TextBlock Text="{Binding ObjectivesTitle}" Style="{StaticResource Caption}" Margin="0,0,0,4" />
+              <TextBlock Text="Pick up to three tasks that would make today a success." Foreground="{DynamicResource Muted}" Margin="0,4,0,8"
+                         TextWrapping="Wrap" Visibility="{Binding NoObjectives, Converter={StaticResource Show}}" />
+              <ItemsControl x:Name="ObjectiveList" ItemsSource="{Binding Objectives}" Focusable="False" ItemTemplate="{StaticResource TaskRow}" />
+              <Button x:Name="AddObjective" Content="Add an objective" Style="{StaticResource Quiet}" BorderBrush="{DynamicResource Line}" MinHeight="36"
+                      HorizontalAlignment="Left" Margin="0,4,0,0" Click="OnAddObjective" Visibility="{Binding CanAdd, Converter={StaticResource Show}}" />
+              <StackPanel Margin="0,4,0,0" Visibility="{Binding Adding, Converter={StaticResource Show}}" IsEnabled="{Binding Ready}">
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Content="Cancel" Style="{StaticResource Quiet}" Padding="10,0" Click="OnStopAdding" Margin="4,0,-8,0" />
+                  <TextBox x:Name="FindBox" Style="{StaticResource Field}" Text="{Binding Find, UpdateSourceTrigger=PropertyChanged}" Tag="Find a task, or name a new one"
+                           PreviewKeyDown="OnFindKey" IsVisibleChanged="OnTitleShown" AutomationProperties.Name="Find a task, or name a new one" />
+                </DockPanel>
+                <Button Style="{StaticResource Row}" Click="OnPickNamed" Visibility="{Binding CanName, Converter={StaticResource Show}}"
+                        HorizontalContentAlignment="Stretch" AutomationProperties.Name="{Binding NamesTo}">
+                  <TextBlock Text="{Binding NamesTo}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Accent}" />
+                </Button>
+                <ItemsControl x:Name="FoundList" ItemsSource="{Binding Found}" Focusable="False">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Button Style="{StaticResource Row}" Click="OnPick" HorizontalContentAlignment="Stretch" AutomationProperties.Name="{Binding PicksTo}">
+                        <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+
+              <!-- What's due or planned, folded away until Chris asks for it. -->
+              <ToggleButton x:Name="ListToggle" IsChecked="{Binding ShowsList}" Style="{StaticResource Quiet}" Padding="0" MinHeight="36"
+                            HorizontalAlignment="Left" Margin="-5,14,0,0" AutomationProperties.Name="{Binding ListTitle}">
+                <StackPanel Orientation="Horizontal" Margin="0,0,10,0">
+                  <Path Data="{StaticResource IconNext}" RenderTransformOrigin="0.5,0.5">
+                    <Path.Style>
+                      <Style TargetType="Path" BasedOn="{StaticResource Icon}">
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding ShowsList}" Value="True">
+                            <Setter Property="RenderTransform">
+                              <Setter.Value><RotateTransform Angle="90" /></Setter.Value>
+                            </Setter>
+                          </DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </Path.Style>
+                  </Path>
+                  <TextBlock Text="{Binding ListTitle}" VerticalAlignment="Center" Margin="4,0,0,0" />
+                </StackPanel>
+              </ToggleButton>
+              <StackPanel Visibility="{Binding ShowsList, Converter={StaticResource Show}}">
+                <TextBlock Text="Nothing else is due or planned for today." Foreground="{DynamicResource Muted}" Margin="0,6"
+                           TextWrapping="Wrap" Visibility="{Binding Empty, Converter={StaticResource Show}}" />
+                <ItemsControl x:Name="TaskList" ItemsSource="{Binding Tasks}" Focusable="False" ItemTemplate="{StaticResource TaskRow}" />
+              </StackPanel>
               <StackPanel Margin="0,14,0,0" Visibility="{Binding HasDone, Converter={StaticResource Show}}">
                 <TextBlock Text="{Binding DoneCount}" Style="{StaticResource Caption}" Margin="0,0,0,2" />
                 <ItemsControl x:Name="DoneList" ItemsSource="{Binding DoneToday}" Focusable="False">

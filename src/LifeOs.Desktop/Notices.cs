@@ -5,13 +5,18 @@ using Windows.UI.Notifications;
 
 namespace LifeOs.Desktop;
 
-/// <summary>Windows notifications. There's one about the timer at most: a newer one takes its place, and it goes once that timer stops.</summary>
+/// <summary>
+/// Windows notifications: one about a timer left running, one that the day has no objectives. A newer
+/// one takes the older one's place, and each goes once what it asks is settled.
+/// </summary>
 internal sealed class Notices
 {
     private const string Timer = "timer";
+    private const string Objectives = "objectives";
 
     private readonly TodayModel _today;
     private TimerNudge? _shown;
+    private bool _asksToPick;
 
     /// <param name="open">What a click on the notification itself does.</param>
     public Notices(TodayModel today, Dispatcher dispatcher, Action open)
@@ -21,7 +26,14 @@ internal sealed class Notices
         {
             if (_shown is { } about && !(today.Running && today.Active?.SubjectId == about.Task))
             {
-                Clear();
+                _shown = null;
+                Clear(Timer);
+            }
+
+            if (_asksToPick && today.Objectives.Count > 0)
+            {
+                _asksToPick = false;
+                Clear(Objectives);
             }
         };
 
@@ -53,20 +65,31 @@ internal sealed class Notices
 
     public void Show(TimerNudge nudge)
     {
+        _shown = nudge;
+        Show(Timer, nudge.Title, nudge.Says, new ToastButton("Stop the timer", StopArgument(nudge.Task)), "Still on it");
+    }
+
+    public void AskToPick()
+    {
+        _asksToPick = true;
+        Show(Objectives, "What matters most today?", "You haven't picked any objectives yet.", new ToastButton("Pick them", "open"), "Not now");
+    }
+
+    private static void Show(string tag, string title, string text, ToastButton button, string dismiss)
+    {
         try
         {
             new ToastContentBuilder()
-                .AddArgument("open", "timer")
-                .AddText(nudge.Title)
-                .AddText(nudge.Says)
-                .AddButton(new ToastButton("Stop the timer", StopArgument(nudge.Task)))
-                .AddButton(new ToastButtonDismiss("Still on it"))
-                .Show(toast => toast.Tag = Timer);
-            _shown = nudge;
+                .AddArgument("open", tag)
+                .AddText(title)
+                .AddText(text)
+                .AddButton(button)
+                .AddButton(new ToastButtonDismiss(dismiss))
+                .Show(toast => toast.Tag = tag);
         }
         catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or UnauthorizedAccessException)
         {
-            // Windows won't show one; the strip still shows the clock.
+            // Windows won't show one; the strip still shows the clock and the day.
         }
     }
 
@@ -90,12 +113,11 @@ internal sealed class Notices
         return !(_today.Running && _today.Active?.SubjectId == task);
     }
 
-    private void Clear()
+    private static void Clear(string tag)
     {
-        _shown = null;
         try
         {
-            ToastNotificationManagerCompat.History.Remove(Timer);
+            ToastNotificationManagerCompat.History.Remove(tag);
         }
         catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or UnauthorizedAccessException)
         {

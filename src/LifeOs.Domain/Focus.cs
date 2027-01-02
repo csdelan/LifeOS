@@ -72,3 +72,26 @@ public sealed record ChosenFocus(
     /// <summary>What the chosen Goal reads as now, when it has lapsed: its status, or Archived.</summary>
     public string? LapsedAs => !Lapsed ? null : GoalArchived ? "Archived" : PrimaryFocus.StatusOrNew(GoalStatus);
 }
+
+/// <summary>
+/// The Tasks Chris picks as a day's objectives (TODAY-1, D6): up to <see cref="Limit"/>, kept as
+/// <c>note</c> events, <c>{day_objectives: {day, tasks}}</c>, of which the newest per day wins
+/// (<c>bsk.v_day_objectives</c>, migration 0081). A new day has none, and the Tasks aren't changed.
+/// </summary>
+public static class DayObjectives
+{
+    /// <summary>The payload key the event carries.</summary>
+    public const string PayloadKey = "day_objectives";
+
+    public const int Limit = 3;
+}
+
+/// <summary>A Task picked as an objective, as it is now.</summary>
+public sealed record DayObjective(Guid Id, string Title, string? Status, string? Due, string? Scheduled, bool Archived, bool Parked)
+{
+    /// <summary>It's finished, which an objective stays on the day's list for.</summary>
+    public bool Done => string.Equals(Status?.Trim(), "Completed", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>It still counts as one of the day's: not archived, parked until another day, or closed without being done.</summary>
+    public bool Holds => !Archived && (Done || (!Parked && !StatusVocabulary.IsTerminal(Status)));
+}

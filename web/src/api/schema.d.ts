@@ -1860,6 +1860,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/focus/today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetDayObjectives"];
+        put?: never;
+        post: operations["PickDayObjective"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/artifacts/{id}": {
         parameters: {
             query?: never;
@@ -2752,6 +2768,19 @@ export interface components {
             maintainingHabits: components["schemas"]["HabitDay"][];
             activeGoals: components["schemas"]["SubjectListItem"][];
             activeProjects: components["schemas"]["SubjectListItem"][];
+        };
+        DayObjectiveRow: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            status?: null | string;
+            done: boolean;
+            due?: null | string;
+            scheduled?: null | string;
+        };
+        DayObjectivesRead: {
+            day: string;
+            tasks: components["schemas"]["DayObjectiveRow"][];
         };
         DomainBackOnTrack: {
             /** Format: int32 */
@@ -3841,6 +3870,11 @@ export interface components {
             archived: boolean;
             /** Format: uuid */
             photoArtifactId?: null | string;
+        };
+        PickDayObjectiveBody: {
+            /** Format: uuid */
+            taskId?: string;
+            picked?: boolean;
         };
         PromoteBody: {
             source?: string;
@@ -8386,6 +8420,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FocusChoiceRow"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    GetDayObjectives: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DayObjectivesRead"];
+                };
+            };
+        };
+    };
+    PickDayObjective: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PickDayObjectiveBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DayObjectivesRead"];
                 };
             };
             /** @description Bad Request */

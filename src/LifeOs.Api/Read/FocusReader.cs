@@ -68,6 +68,13 @@ public sealed class FocusReader(SubjectReader subjects, IHomeCalendar calendar, 
             await subjects.CountInboxAsync(cancellationToken));
     }
 
+    /// <summary>The Tasks picked as today's objectives, those that still count (TODAY-1).</summary>
+    public async Task<DayObjectivesRead> ObjectivesAsync(CancellationToken cancellationToken = default)
+    {
+        var day = await calendar.TodayAsync(cancellationToken);
+        return DayObjectivesRead.From(day, [.. (await chosen.GetObjectivesAsync(day, cancellationToken)).Where(t => t.Holds)]);
+    }
+
     /// <summary>The Focus page for today.</summary>
     public async Task<DashboardRead> DashboardAsync(CancellationToken cancellationToken = default)
     {

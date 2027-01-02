@@ -319,7 +319,7 @@ public static class McpAreas
     public static readonly IReadOnlyList<string> CorePayloadKeys =
     [
         "subject_id", "status", "archived", "timer", "item_kind", "item_id", "state", TriageStates.UntilKey, "title", "attributes",
-        "occurrence", "result", "note", "text", "problem", "ideas", ReviewReflections.PayloadKey, PrimaryFocus.PayloadKey,
+        "occurrence", "result", "note", "text", "problem", "ideas", ReviewReflections.PayloadKey, PrimaryFocus.PayloadKey, DayObjectives.PayloadKey,
         AgentWrites.PersonField, PersonPhotoService.PayloadKey, AgentJobClose.PayloadKey,
     ];
 }

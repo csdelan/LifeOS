@@ -30,7 +30,7 @@
                   ToolTip="{Binding BackSays}" AutomationProperties.Name="{Binding BackSays}">
             <Path Style="{StaticResource Icon}" Data="{StaticResource IconBack}" />
           </Button>
-          <TextBlock Text="{Binding Count}" Style="{StaticResource Caption}" TextAlignment="Center" />
+          <TextBlock Text="{Binding Count}" ToolTip="{Binding CountSays}" Style="{StaticResource Caption}" TextAlignment="Center" />
           <Button Style="{StaticResource Square}" Click="OnToggle" Margin="0,4,0,0" HorizontalAlignment="Center"
                   AutomationProperties.Name="Today's tasks">
             <Path Style="{StaticResource Icon}" Data="{StaticResource IconList}" />
@@ -99,7 +99,7 @@
         <Button DockPanel.Dock="Right" Style="{StaticResource Square}" Click="OnToggle" AutomationProperties.Name="Today's tasks">
           <Path Style="{StaticResource Icon}" Data="{StaticResource IconList}" />
         </Button>
-        <TextBlock DockPanel.Dock="Right" Text="{Binding Count}" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="12,0,4,0" />
+        <TextBlock DockPanel.Dock="Right" Text="{Binding Count}" ToolTip="{Binding CountSays}" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="12,0,4,0" />
         <Button x:Name="BarBack" DockPanel.Dock="Right" Style="{StaticResource Quiet}" Click="OnToggle" Padding="10,0" Margin="12,0,0,0"
                 Foreground="{DynamicResource Attention}" VerticalAlignment="Center"
                 Visibility="{Binding HasBack, Converter={StaticResource Show}}"

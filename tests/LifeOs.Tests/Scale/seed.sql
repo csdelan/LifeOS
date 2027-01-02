@@ -581,6 +581,15 @@ SELECT id, review_id, 'concerns' FROM focus;
 
 UPDATE bsk.subject SET attributes = attributes || '{"keep_focus": false}' WHERE id IN (SELECT review_id FROM focus);
 
+-- A day's objectives (TODAY-1): one to three Tasks made by then, picked on about three days in five.
+INSERT INTO ev (id, kind, occurred_at, recorded_at, payload)
+SELECT pg_temp.u('objectives:' || d.day), 'note', d.t + interval '15 hours', d.t + interval '15 hours',
+       jsonb_build_object('day_objectives', jsonb_build_object(
+           'day', to_char(d.day, 'YYYY-MM-DD'),
+           'tasks', (SELECT jsonb_agg(pg_temp.u('task:' || greatest(1, (1095 - d.ago) * 1000 / 1094 - n))::text ORDER BY n)
+                     FROM generate_series(1, 1 + floor(pg_temp.r('objectives-n:' || d.day) * 3)::int) n)))
+FROM days d WHERE pg_temp.r('objectives:' || d.day) < 0.6;
+
 -- ---------------------------------------------------------------- the reward catalog
 
 INSERT INTO bsk.subject (id, urn, type, title, attributes, created_at)

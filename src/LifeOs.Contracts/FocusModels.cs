@@ -52,3 +52,33 @@ public sealed class FocusChoiceRow
                 Written = written,
             };
 }
+
+/// <summary>Today's objectives (TODAY-1, D6), which <c>GET</c> and <c>POST /api/focus/today</c> both answer.</summary>
+public sealed class DayObjectivesRead
+{
+    /// <summary>The home-zone day, <c>yyyy-MM-dd</c>.</summary>
+    public string Day { get; set; } = "";
+
+    /// <summary>The Tasks picked, in the order they were: none at the start of a day, three at most.</summary>
+    public IReadOnlyList<DayObjectiveRow> Tasks { get; set; } = [];
+
+    public static DayObjectivesRead From(DateOnly day, IReadOnlyList<DayObjective> tasks) => new()
+    {
+        Day = day.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+        Tasks = [.. tasks.Select(t => new DayObjectiveRow { Id = t.Id, Title = t.Title, Status = t.Status, Done = t.Done, Due = t.Due, Scheduled = t.Scheduled })],
+    };
+}
+
+/// <summary>A Task picked as one of a day's objectives, as it is now.</summary>
+public sealed class DayObjectiveRow
+{
+    public Guid Id { get; set; }
+    public string Title { get; set; } = "";
+    public string? Status { get; set; }
+
+    /// <summary>It's Completed. A finished objective stays on its day's list.</summary>
+    public bool Done { get; set; }
+
+    public string? Due { get; set; }
+    public string? Scheduled { get; set; }
+}

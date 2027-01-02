@@ -1,3 +1,4 @@
+using System.Globalization;
 using Dapper;
 using LifeOs.Application.Abstractions;
 using LifeOs.Domain;
@@ -26,6 +27,18 @@ public sealed class NpgsqlFocusRepository(NpgsqlDataSource dataSource) : IFocusR
         WHERE f.level = @level
         """;
 
+    private const string ObjectivesSql = """
+        SELECT s.id, s.title, c.status, s.attributes->>'due' AS due, s.attributes->>'scheduled' AS scheduled,
+               bsk.is_archived(s.id) AS archived,
+               EXISTS (SELECT 1 FROM bsk.v_parked p WHERE p.item_id = s.id) AS parked
+        FROM bsk.v_day_objectives o
+        CROSS JOIN LATERAL jsonb_array_elements_text(o.tasks) WITH ORDINALITY AS pick(id, n)
+        JOIN bsk.subject s ON s.id = CASE WHEN bsk.is_uuid_text(pick.id) THEN pick.id::uuid END
+        LEFT JOIN bsk_derived.subject_current_source c ON c.subject_id = s.id
+        WHERE o.day_key = @day
+        ORDER BY pick.n
+        """;
+
     private const string StateSql = """
         SELECT (SELECT status FROM bsk_derived.subject_current_source WHERE subject_id = @id) AS status,
                bsk.is_archived(@id) AS archived
@@ -40,6 +53,15 @@ public sealed class NpgsqlFocusRepository(NpgsqlDataSource dataSource) : IFocusR
         return row?.ToFocus();
     }
 
+    public async Task<IReadOnlyList<DayObjective>> GetObjectivesAsync(DateOnly day, CancellationToken cancellationToken = default)
+    {
+        await using var connection = dataSource.CreateConnection();
+        await connection.OpenAsync(cancellationToken);
+        var rows = await connection.QueryAsync<ObjectiveRow>(new CommandDefinition(
+            ObjectivesSql, new { day = day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) }, cancellationToken: cancellationToken));
+        return [.. rows.Select(r => new DayObjective(r.Id, r.Title, r.Status, r.Due, r.Scheduled, r.Archived, r.Parked))];
+    }
+
     public async Task<(string? Status, bool Archived)> GetStateAsync(Guid subjectId, CancellationToken cancellationToken = default)
     {
         await using var connection = dataSource.CreateConnection();
@@ -47,6 +69,17 @@ public sealed class NpgsqlFocusRepository(NpgsqlDataSource dataSource) : IFocusR
         var row = await connection.QuerySingleAsync<StateRow>(
             new CommandDefinition(StateSql, new { id = subjectId }, cancellationToken: cancellationToken));
         return (row.Status, row.Archived);
+    }
+
+    private sealed class ObjectiveRow
+    {
+        public Guid Id { get; set; }
+        public string Title { get; set; } = "";
+        public string? Status { get; set; }
+        public string? Due { get; set; }
+        public string? Scheduled { get; set; }
+        public bool Archived { get; set; }
+        public bool Parked { get; set; }
     }
 
     private sealed class StateRow

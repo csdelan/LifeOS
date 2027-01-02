@@ -3,9 +3,17 @@ using System.Globalization;
 
 namespace LifeOs.Desktop.Live;
 
-/// <summary>One Task in today's list.</summary>
-internal sealed record TaskLine(Guid Id, string Title, string When, bool Late, string Status, string State, string Clock, ParkChoices? Park)
+/// <summary>One Task: an objective of today's, or in the focus list under them.</summary>
+internal sealed record TaskLine(
+    Guid Id, string Title, string When, bool Late, string Status, string State, string Clock, ParkChoices? Park, bool Picked = false, bool Done = false)
 {
+    public bool ToDo => !Done;
+
+    /// <summary>Its dates and status, in one line.</summary>
+    public string About => When.Length == 0 ? Status : $"{When} · {Status}";
+
+    public string PicksTo => Picked ? $"Take {Title} off today's objectives" : $"Make {Title} one of today's objectives";
+
     public bool Running => State == "running";
 
     /// <summary>What the row's button says and does.</summary>
@@ -54,6 +62,11 @@ internal sealed class TodayModel(ILifeOs api, TimeProvider clock) : INotifyPrope
     internal const string InProgress = "In progress";
 
     /// <summary>Long enough to reach for Undo, as the web gives.</summary>
+    private const int MostObjectives = 3;
+
+    /// <summary>From this hour a day without objectives is left alone.</summary>
+    private const int TooLateToPick = 17;
+
     private static readonly TimeSpan UndoShows = TimeSpan.FromSeconds(10);
 
     private IReadOnlyList<TaskRow> _rows = [];
@@ -65,6 +78,14 @@ internal sealed class TodayModel(ILifeOs api, TimeProvider clock) : INotifyPrope
     private (Guid Item, string Title)? _undo;
     private DateTimeOffset _undoUntil;
     private bool _showsInbox;
+    private bool _showsList;
+    private bool _adding;
+    private string _find = "";
+    private int _finds;
+    private IReadOnlyList<TaskRow> _picked = [];
+    private IReadOnlyList<TaskRow> _found = [];
+    private DateOnly? _pickNudged;
+    private DateTimeOffset _pickNext;
     private readonly HashSet<Guid> _quick = [];
     private (Guid Item, string Title, MonthModel? Month)? _parking;
     private DateOnly _today;
@@ -108,11 +129,61 @@ internal sealed class TodayModel(ILifeOs api, TimeProvider clock) : INotifyPrope
 
     public bool InboxEmpty => Loaded && Inbox.Count == 0;
 
+    /// <summary>The Tasks Chris picked for today (TODAY-1), in his order; a finished one stays.</summary>
+    public IReadOnlyList<TaskLine> Objectives { get; private set; } = [];
+
+    public bool NoObjectives => Loaded && Objectives.Count == 0;
+
+    public string ObjectivesTitle => Objectives.Count == 0 ? "Today's objectives" : $"Today's objectives, {Objectives.Count(o => o.Done)} of {Objectives.Count} done";
+
+    public bool CanAdd => Loaded && Objectives.Count < MostObjectives && !_adding;
+
+    /// <summary>The focus list: what's due or planned by today and isn't an objective. It's folded away until asked for.</summary>
     public IReadOnlyList<TaskLine> Tasks { get; private set; } = [];
 
-    public string Count => !Loaded ? "" : Tasks.Count == 1 ? "1 today" : $"{Tasks.Count} today";
+    public bool ShowsList
+    {
+        get => _showsList;
+        set
+        {
+            _showsList = value;
+            Changed(nameof(ShowsList));
+        }
+    }
+
+    public string ListTitle => $"Focus list, {Tasks.Count}";
+
+    /// <summary>On the strip: how many objectives are done, or with none picked, how long the focus list is.</summary>
+    public string Count => !Loaded ? "" : Objectives.Count > 0 ? $"{Objectives.Count(o => o.Done)} of {Objectives.Count}" : $"{Tasks.Count} today";
+
+    public string CountSays => Objectives.Count > 0 ? ObjectivesTitle : "Tasks due or planned for today";
 
     public bool Empty => SignedIn && Loaded && Tasks.Count == 0;
+
+    /// <summary>The box that finds a Task to pick, or names a new one, is open.</summary>
+    public bool Adding
+    {
+        get => _adding;
+        set
+        {
+            (_adding, _find, _found) = (value, "", []);
+            _finds++;
+            Changed();
+        }
+    }
+
+    public string Find
+    {
+        get => _find;
+        set => _ = FindAsync(value);
+    }
+
+    /// <summary>Open Tasks with the words in the box.</summary>
+    public IReadOnlyList<TaskLine> Found { get; private set; } = [];
+
+    public bool CanName => _adding && _find.Trim().Length > 0;
+
+    public string NamesTo => $"New task: {Shorten(_find.Trim())}";
 
     /// <summary>What came back from being parked, and hasn't been dealt with.</summary>
     public IReadOnlyList<BackLine> Back { get; private set; } = [];
@@ -124,11 +195,12 @@ internal sealed class TodayModel(ILifeOs api, TimeProvider clock) : INotifyPrope
     public string BackSays => Back.Count == 1 ? "1 parked item is back" : $"{Back.Count} parked items are back";
 
     /// <summary>Tasks completed today and things logged today, which were never Tasks (CAP-7).</summary>
-    public IReadOnlyList<DoneRow> DoneToday => _done;
+    public IReadOnlyList<DoneRow> DoneToday { get; private set; } = [];
 
-    public bool HasDone => _done.Count > 0;
+    public bool HasDone => DoneToday.Count > 0;
 
-    public string DoneCount => $"Done today, {_done.Count}";
+    /// <summary>A finished objective is counted with the objectives.</summary>
+    public string DoneCount => Objectives.Any(o => o.Done) ? $"Also done today, {DoneToday.Count}" : $"Done today, {DoneToday.Count}";
 
     /// <summary>The running timer, else the one paused last.</summary>
     public TimerRow? Active { get; private set; }
@@ -176,6 +248,7 @@ internal sealed class TodayModel(ILifeOs api, TimeProvider clock) : INotifyPrope
             _timers = [];
             _done = [];
             _inbox = [];
+            (_picked, _found, _adding, _find) = ([], [], false, "");
             (_parking, _open, _draft, _undo) = (null, null, null, null);
             _asking = null;
             _settled = null;
@@ -198,7 +271,7 @@ internal sealed class TodayModel(ILifeOs api, TimeProvider clock) : INotifyPrope
     /// <summary>start, pause, resume or stop.</summary>
     public async Task TimeAsync(Guid task, string action, CancellationToken cancellationToken = default)
     {
-        TaskRow? row = _rows.FirstOrDefault(r => r.Id == task);
+        TaskRow? row = _picked.Concat(_rows).FirstOrDefault(r => r.Id == task);
         await WriteAsync(
             async () =>
             {
@@ -250,9 +323,107 @@ internal sealed class TodayModel(ILifeOs api, TimeProvider clock) : INotifyPrope
     /// <summary>Opens the days to park an item until under it, or closes them.</summary>
     public void AskToPark(Guid item)
     {
-        string? title = Tasks.FirstOrDefault(t => t.Id == item)?.Title ?? Inbox.FirstOrDefault(i => i.Item == item)?.Title;
+        string? title = Objectives.Concat(Tasks).FirstOrDefault(t => t.Id == item)?.Title ?? Inbox.FirstOrDefault(i => i.Item == item)?.Title;
         _parking = title is null || _parking?.Item == item ? null : (item, title, null);
         Build();
+    }
+
+    /// <summary>Makes a Task one of today's objectives, or takes it off. The Task itself isn't changed.</summary>
+    public Task PickAsync(Guid task, bool picked, CancellationToken cancellationToken = default)
+        => WriteAsync(
+            async () =>
+            {
+                await api.PickAsync(task, picked, cancellationToken);
+                (_adding, _find, _found) = (false, "", []);
+                return null;
+            },
+            cancellationToken);
+
+    /// <summary>Picks a new Task by the words in the box, planned for today, or the open one that has that very title.</summary>
+    public async Task PickNamedAsync(CancellationToken cancellationToken = default)
+    {
+        string words = _find.Trim();
+        if (words.Length == 0 || Busy)
+        {
+            return;
+        }
+
+        string title = Shorten(words);
+        await WriteAsync(
+            async () =>
+            {
+                // Looked for first, so a try that failed halfway makes no second Task.
+                TaskRow? there = (await api.FindTasksAsync(title, cancellationToken)).FirstOrDefault(t => string.Equals(t.Title, title, StringComparison.OrdinalIgnoreCase));
+                Guid task = there?.Id ?? await api.NewTaskAsync(title, title == words ? null : words, await api.TodayAsync(cancellationToken), cancellationToken);
+                await api.PickAsync(task, true, cancellationToken);
+                (_adding, _find, _found) = (false, "", []);
+                return null;
+            },
+            cancellationToken);
+    }
+
+    /// <summary>Looks for the words once typing pauses. Newer words overtake older ones.</summary>
+    public async Task FindAsync(string words, CancellationToken cancellationToken = default)
+    {
+        int find = ++_finds;
+        _find = words;
+        Changed(nameof(CanName), nameof(NamesTo));
+        IReadOnlyList<TaskRow> found = [];
+        if (words.Trim().Length > 0)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(250), cancellationToken);
+            if (find != _finds)
+            {
+                return;
+            }
+
+            try
+            {
+                found = await api.FindTasksAsync(words.Trim(), cancellationToken);
+            }
+            catch (LifeOsException ex)
+            {
+                Ended(ex);
+                Say(ex.Message);
+                return;
+            }
+        }
+
+        if (find == _finds)
+        {
+            _found = found;
+            Build();
+        }
+    }
+
+    /// <summary>
+    /// Whether to ask for today's objectives: from <paramref name="hour"/> on, once a day, while none is
+    /// picked. It reads first: they may have been picked on another computer.
+    /// </summary>
+    public async Task<bool> PickNudgeAsync(int hour, CancellationToken cancellationToken = default)
+    {
+        if (Busy || !NoObjectives || clock.GetUtcNow() < _pickNext)
+        {
+            return false;
+        }
+
+        _pickNext = clock.GetUtcNow() + TimeSpan.FromMinutes(1);
+        try
+        {
+            int now = await api.HourAsync(cancellationToken);
+            DateOnly today = await api.TodayAsync(cancellationToken);
+            if (now < hour || now >= TooLateToPick || _pickNudged == today || await ReadAsync(cancellationToken) is not null || !NoObjectives)
+            {
+                return false;
+            }
+
+            _pickNudged = today;
+            return true;
+        }
+        catch (LifeOsException)
+        {
+            return false;
+        }
     }
 
     /// <summary>Opens a month for the item being parked.</summary>
@@ -500,7 +671,8 @@ internal sealed class TodayModel(ILifeOs api, TimeProvider clock) : INotifyPrope
             Task<IReadOnlyList<TimerRow>> timers = api.ActiveTimersAsync(cancellationToken);
             Task<IReadOnlyList<DoneRow>> done = api.DoneAsync(today, cancellationToken);
             Task<IReadOnlyList<InboxRow>> inbox = api.InboxAsync(cancellationToken);
-            await Task.WhenAll(focus, timers, done, inbox);
+            Task<ObjectivesRead> picked = api.ObjectivesAsync(cancellationToken);
+            await Task.WhenAll(focus, timers, done, inbox, picked);
 
             // A newer read, or a sign-out, overtook this one.
             if (read == _reads)
@@ -508,6 +680,7 @@ internal sealed class TodayModel(ILifeOs api, TimeProvider clock) : INotifyPrope
                 (_rows, _timers, _today) = (focus.Result.DueAndOverdue, timers.Result, today);
                 _done = done.Result;
                 _inbox = inbox.Result;
+                _picked = picked.Result.Tasks;
                 Focus = focus.Result.PrimaryFocus.Title;
                 Loaded = true;
                 if (_undo is null || clock.GetUtcNow() >= _undoUntil)
@@ -539,23 +712,28 @@ internal sealed class TodayModel(ILifeOs api, TimeProvider clock) : INotifyPrope
     {
         Active = _timers.Where(t => t.State == "running").Concat(_timers.Where(t => t.State == "paused").OrderByDescending(t => t.LastChangedAt)).FirstOrDefault();
         Dictionary<Guid, TimerRow> timers = _timers.ToDictionary(t => t.SubjectId);
-        Tasks =
-        [
-            .. _rows.Select(r =>
-            {
-                TimerRow? timer = timers.GetValueOrDefault(r.Id);
-                DateOnly? due = Days.Read(r.Due);
-                return new TaskLine(
-                    r.Id,
-                    r.Title,
-                    When(due, Days.Read(r.Scheduled)),
-                    due < _today,
-                    StatusOf(r),
-                    timer?.State ?? "stopped",
-                    timer?.State == "paused" ? FormatClock(timer.SessionSeconds) : "",
-                    ChoicesFor(r.Id));
-            }),
-        ];
+        HashSet<Guid> picked = [.. _picked.Select(r => r.Id)];
+        TaskLine Line(TaskRow r)
+        {
+            TimerRow? timer = timers.GetValueOrDefault(r.Id);
+            DateOnly? due = Days.Read(r.Due);
+            return new TaskLine(
+                r.Id,
+                r.Title,
+                r.Done ? "" : When(due, Days.Read(r.Scheduled)),
+                due < _today && !r.Done,
+                StatusOf(r),
+                timer?.State ?? "stopped",
+                timer?.State == "paused" ? FormatClock(timer.SessionSeconds) : "",
+                ChoicesFor(r.Id),
+                picked.Contains(r.Id),
+                r.Done);
+        }
+
+        Objectives = [.. _picked.Select(Line)];
+        Tasks = [.. _rows.Where(r => !picked.Contains(r.Id)).Select(Line)];
+        Found = [.. _found.Where(r => !picked.Contains(r.Id)).Select(Line)];
+        DoneToday = [.. _done.Where(d => !picked.Contains(d.Id))];
         Back =
         [
             .. _inbox.Where(i => i.CameBackOn is not null).Select(i => new BackLine(i.ItemId, TitleOf(i), BackWhen(i), ChoicesFor(i.ItemId))),

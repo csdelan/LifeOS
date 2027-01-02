@@ -8,12 +8,18 @@ using System.Text.Json;
 namespace LifeOs.Desktop.Live;
 
 /// <summary>A Task as <c>/api/focus</c> lists it, as much as the strip shows.</summary>
-internal sealed record TaskRow(Guid Id, string Title, string? Status = null, string? Due = null, string? Scheduled = null);
+internal sealed record TaskRow(Guid Id, string Title, string? Status = null, string? Due = null, string? Scheduled = null, bool Done = false);
 
 internal sealed record FocusTitle(string Title, string SubjectId);
 
 /// <summary><c>GET /api/focus</c>: the focus goal, and the open Tasks due or planned on or before today.</summary>
 internal sealed record FocusRead(FocusTitle PrimaryFocus, IReadOnlyList<TaskRow> DueAndOverdue);
+
+/// <summary><c>GET /api/focus/today</c>: the Tasks picked as today's objectives, three at most (TODAY-1).</summary>
+internal sealed record ObjectivesRead(IReadOnlyList<TaskRow> Tasks);
+
+/// <summary><c>GET /api/browse</c>, as much as the strip's search reads.</summary>
+internal sealed record FoundRead(IReadOnlyList<TaskRow> Rows);
 
 /// <summary>A Task's timer. The seconds leave out the stretch running since <see cref="RunningSince"/>.</summary>
 internal sealed record TimerRow(
@@ -60,6 +66,14 @@ internal interface ILifeOs
 {
     Task<FocusRead> FocusAsync(CancellationToken cancellationToken);
 
+    Task<ObjectivesRead> ObjectivesAsync(CancellationToken cancellationToken);
+
+    /// <summary>Makes a Task one of today's objectives, or takes it off. The Task itself isn't changed.</summary>
+    Task PickAsync(Guid task, bool picked, CancellationToken cancellationToken);
+
+    /// <summary>A few open Tasks with every word given in their title.</summary>
+    Task<IReadOnlyList<TaskRow>> FindTasksAsync(string words, CancellationToken cancellationToken);
+
     /// <summary>The running and paused timers.</summary>
     Task<IReadOnlyList<TimerRow>> ActiveTimersAsync(CancellationToken cancellationToken);
 
@@ -104,6 +118,9 @@ internal interface ILifeOs
 
     /// <summary>Today in Chris's home zone, which the PC may not be in.</summary>
     Task<DateOnly> TodayAsync(CancellationToken cancellationToken);
+
+    /// <summary>The hour in Chris's home zone, 0 to 23.</summary>
+    Task<int> HourAsync(CancellationToken cancellationToken);
 }
 
 /// <summary>A failure in words to show: the API's own refusal, or what kept it from answering.</summary>
@@ -120,6 +137,19 @@ internal sealed class LifeOsClient(HttpClient http, Func<bool, CancellationToken
 
     public Task<FocusRead> FocusAsync(CancellationToken cancellationToken)
         => SendAsync<FocusRead>(HttpMethod.Get, "api/focus", null, cancellationToken);
+
+    public Task<ObjectivesRead> ObjectivesAsync(CancellationToken cancellationToken)
+        => SendAsync<ObjectivesRead>(HttpMethod.Get, "api/focus/today", null, cancellationToken);
+
+    public Task PickAsync(Guid task, bool picked, CancellationToken cancellationToken)
+        => WriteAsync("api/focus/today", () => JsonContent.Create(new { taskId = task, picked }, options: Json), cancellationToken);
+
+    public async Task<IReadOnlyList<TaskRow>> FindTasksAsync(string words, CancellationToken cancellationToken)
+        => (await SendAsync<FoundRead>(
+            HttpMethod.Get,
+            $"api/browse?type=Task&limit=6&status=Not%20started&status=In%20progress&status=Waiting&text={Uri.EscapeDataString(words)}",
+            null,
+            cancellationToken)).Rows;
 
     public async Task<IReadOnlyList<TimerRow>> ActiveTimersAsync(CancellationToken cancellationToken)
         => await SendAsync<List<TimerRow>>(HttpMethod.Get, "api/timers?active=true", null, cancellationToken);
@@ -202,6 +232,9 @@ internal sealed class LifeOsClient(HttpClient http, Func<bool, CancellationToken
 
     public async Task<DateOnly> TodayAsync(CancellationToken cancellationToken)
         => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), await HomeAsync(cancellationToken)).DateTime);
+
+    public async Task<int> HourAsync(CancellationToken cancellationToken)
+        => TimeZoneInfo.ConvertTime(clock.GetUtcNow(), await HomeAsync(cancellationToken)).Hour;
 
     private async Task<TimeZoneInfo> HomeAsync(CancellationToken cancellationToken)
         => TimeZoneInfo.FindSystemTimeZoneById((await config(cancellationToken)).HomeTimeZone);

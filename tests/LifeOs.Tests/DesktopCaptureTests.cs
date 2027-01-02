@@ -384,6 +384,14 @@ public sealed class DesktopCaptureTests(PostgresFixture postgres)
 
         public Task<Guid> MakeTaskAsync(Guid item, string title, CancellationToken cancellationToken) => throw new NotSupportedException();
 
+        public Task<ObjectivesRead> ObjectivesAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task PickAsync(Guid task, bool picked, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<TaskRow>> FindTasksAsync(string words, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<int> HourAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+
         public Task PlanAsync(Guid task, DateOnly day, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public Task FlagAsync(Guid item, CancellationToken cancellationToken) => throw new NotSupportedException();
