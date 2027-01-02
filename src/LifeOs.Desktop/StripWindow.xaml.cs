@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -67,6 +68,23 @@ public partial class StripWindow : Window
             _bar.MoveTo(settings.Edge, settings.Device);
         }
     }
+
+    /// <summary>Opens a page in the browser. SelfCheck only notes which.</summary>
+    internal Action<Uri> Browse { get; set; } = page => Process.Start(new ProcessStartInfo(page.AbsoluteUri) { UseShellExecute = true })?.Dispose();
+
+    /// <summary>Opens a Task in the web app, to read or edit it (TASKS-1).</summary>
+    internal void OpenTask(Guid task) => Browse(WebPages.Task(Settings.ServerAddress, task));
+
+    /// <summary>Opens the Task being timed.</summary>
+    internal void OpenTimed()
+    {
+        if (Today.Active is { } timer)
+        {
+            OpenTask(timer.SubjectId);
+        }
+    }
+
+    private void OnOpenTimed(object sender, RoutedEventArgs e) => OpenTimed();
 
     internal void Undock() => _bar.Dispose();
 

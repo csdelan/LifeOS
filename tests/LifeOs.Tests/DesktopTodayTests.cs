@@ -177,7 +177,7 @@ public sealed class DesktopTodayTests(PostgresFixture postgres)
         (await host.Client.PostAsJsonAsync("/api/done", new { text = "Swept the garage" }, Ct)).EnsureSuccessStatusCode();
         await model.RefreshAsync(Ct);
         Assert.Equal("Done today, 1", model.DoneCount);
-        Assert.Equal("Swept the garage", model.DoneToday[0].Title);
+        Assert.Equal(("Swept the garage", false), (model.DoneToday[0].Title, model.DoneToday[0].IsTask));
     }
 
     [Fact]
@@ -261,7 +261,7 @@ public sealed class DesktopTodayTests(PostgresFixture postgres)
         await model.CompleteAsync(Ct);
         Assert.False(model.HasQuestion);
         Assert.Equal("Completed", await StatusAsync(host, line.Id));
-        Assert.Equal(["Water the plants"], model.DoneToday.Select(d => d.Title));
+        Assert.Equal([("Water the plants", true)], model.DoneToday.Select(d => (d.Title, d.IsTask)));
 
         // What it paused is back, and that one still asks.
         Assert.Equal(("Easy run", false), (model.TimerTitle, model.Running));

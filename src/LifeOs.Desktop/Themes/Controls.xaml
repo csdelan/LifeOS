@@ -100,6 +100,55 @@
     <Setter Property="Foreground" Value="{DynamicResource OnAccent}" />
   </Style>
 
+  <!-- A Task's title, which opens it in the browser. -->
+  <Style x:Key="Link" TargetType="Button">
+    <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Border Background="Transparent">
+            <TextBlock x:Name="Words" Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}"
+                       TextWrapping="Wrap" TextTrimming="CharacterEllipsis" LineHeight="19" MaxHeight="40" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Words" Property="TextDecorations" Value="Underline" />
+              <Setter Property="Foreground" Value="{DynamicResource Accent}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- What the strip reads at a glance: a link while it's a Task, plain words while it's the focus. -->
+  <Style x:Key="Glance" TargetType="Button">
+    <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+    <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Border Background="Transparent">
+            <ContentPresenter />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter Property="Foreground" Value="{DynamicResource Accent}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+    <Style.Triggers>
+      <Trigger Property="IsEnabled" Value="True">
+        <Setter Property="Cursor" Value="Hand" />
+      </Trigger>
+    </Style.Triggers>
+  </Style>
+
   <Style x:Key="Square" TargetType="ButtonBase" BasedOn="{StaticResource Quiet}">
     <Setter Property="Width" Value="44" />
     <Setter Property="Height" Value="44" />

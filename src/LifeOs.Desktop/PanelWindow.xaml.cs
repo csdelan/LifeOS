@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
@@ -268,11 +267,23 @@ public partial class PanelWindow : Window
         }
     }
 
-    private void OpenOnWeb(Guid item)
+    private void OpenOnWeb(Guid item) => _strip.Browse(WebPages.InboxItem(_strip.Settings.ServerAddress, item));
+
+    /// <summary>A task of today's, or one that's done.</summary>
+    private void OnOpenTask(object sender, RoutedEventArgs e)
     {
-        Uri page = new(_strip.Settings.ServerAddress, $"inbox?item={item}");
-        Process.Start(new ProcessStartInfo(page.AbsoluteUri) { UseShellExecute = true })?.Dispose();
+        switch (((FrameworkElement)sender).DataContext)
+        {
+            case TaskLine task:
+                _strip.OpenTask(task.Id);
+                break;
+            case DoneRow done:
+                _strip.OpenTask(done.Id);
+                break;
+        }
     }
+
+    private void OnOpenTimed(object sender, RoutedEventArgs e) => _strip.OpenTimed();
 
     private void OnView(object sender, RoutedEventArgs e) => Lists?.ScrollToTop();
 

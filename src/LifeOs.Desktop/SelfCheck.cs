@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -47,12 +48,21 @@ internal static class SelfCheck
             Picture(strip.Panel, Path.Combine(folder, "signed-out.png"));
             strip.Panel.Hide();
 
+            List<Uri> opened = [];
+            strip.Browse = opened.Add;
+            static IEnumerable<T> Within<T>(DependencyObject parent) where T : DependencyObject
+                => Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(parent)).Select(n => VisualTreeHelper.GetChild(parent, n))
+                    .SelectMany(child => Within<T>(child).Concat(child is T found ? [found] : Array.Empty<T>()));
+            static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+
             today.SetSignedIn(true);
             await today.RefreshAsync();
             strip.TogglePanel();
             await Task.Delay(500);
             Picture(strip.Panel, Path.Combine(folder, "nothing-typed.png"));
             Picture(strip, Path.Combine(folder, "one-back-strip.png"));
+            Click(Within<Button>(strip.Panel.TaskList).Single(b => b.Content is "30 minute easy run"));
+            Check("A task's title opens it in the browser", opened.Count == 1 && opened[0].PathAndQuery == $"/tasks?selected={MadeUp.Run}");
             Check("What came back shows", today.HasBack && strip.Panel.BackCards.Items.Count == 1 && strip.RailBack.IsVisible);
 
             // Parking: the days under a task, then a month under what came back, then it's away again.
@@ -116,6 +126,9 @@ internal static class SelfCheck
             strip.Apply(strip.Settings with { Edge = DockEdge.Top });
             await Task.Delay(500);
             Picture(strip, Path.Combine(folder, "do-it-bar.png"));
+            Click(strip.BarTitle);
+            Click(strip.Panel.TimerLink);
+            Check("So does the timer's", opened.Count == 3 && opened[1] == opened[2] && opened[1] == WebPages.Task(strip.Settings.ServerAddress, today.Active!.SubjectId));
             Check("The top bar has room for it", strip.BarDo.IsVisible && strip.BarDone.IsVisible);
             await today.CompleteAsync();
             Check("It completes in one click", !today.HasQuestion && !today.HasTimer);
@@ -275,7 +288,7 @@ internal static class SelfCheck
         public static readonly Guid Bench = Guid.NewGuid();
 
         private readonly DateOnly _today = new(2027, 1, 1);
-        private readonly List<DoneRow> _done = [new DoneRow(Guid.NewGuid(), "Order new running shoes")];
+        private readonly List<DoneRow> _done = [new DoneRow(Guid.NewGuid(), "Order new running shoes", "task")];
         private readonly HashSet<Guid> _gone = [];
         private string _status = "Not started";
         private TimerRow? _timer;
