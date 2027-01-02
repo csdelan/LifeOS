@@ -93,6 +93,10 @@
       <WrapPanel x:Name="ScreenChoices" />
       <TextBlock Text="Style" Style="{StaticResource Caption}" Margin="0,8,0,4" />
       <WrapPanel x:Name="Looks" />
+      <TextBlock Text="Ask about a timer after" Style="{StaticResource Caption}" Margin="0,8,0,4" />
+      <WrapPanel x:Name="Nudges" />
+      <TextBlock x:Name="NudgesOff" Text="Windows has notifications turned off for LifeOS, so it can't ask." TextWrapping="Wrap"
+                 Foreground="{DynamicResource Attention}" Margin="0,4,0,0" Visibility="Collapsed" />
       <Button Content="Sign out on this computer" Style="{StaticResource Quiet}" Click="OnSignOut" HorizontalAlignment="Left"
               Margin="-14,6,0,0" Visibility="{Binding SignedIn, Converter={StaticResource Show}}" />
     </StackPanel>
@@ -258,6 +262,7 @@
                                  PreviewKeyDown="OnTitleKey" IsVisibleChanged="OnTitleShown" AutomationProperties.Name="Task title" />
                         <WrapPanel Margin="0,8,0,0">
                           <Button Content="Make task" Style="{StaticResource Primary}" Click="OnMakeTask" Margin="0,0,6,0" />
+                          <Button Content="Do it today" Style="{StaticResource Quiet}" BorderBrush="{DynamicResource Line}" Click="OnMakeTaskToday" Margin="0,0,6,0" />
                           <Button Content="Cancel" Style="{StaticResource Quiet}" Click="OnDropDraft" />
                         </WrapPanel>
                       </StackPanel>

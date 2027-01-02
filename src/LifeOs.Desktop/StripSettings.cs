@@ -14,10 +14,15 @@ internal enum StripTheme
 
 /// <summary>Where the strip sits and how it looks on this computer: Chris wants a rail on one and a top bar on another.</summary>
 internal sealed record StripSettings(
-    DockEdge Edge = DockEdge.Right, string? Device = null, StripTheme Theme = StripTheme.Night, string Server = StripSettings.Staging)
+    DockEdge Edge = DockEdge.Right, string? Device = null, StripTheme Theme = StripTheme.Night, string Server = StripSettings.Staging,
+    int NudgeMinutes = 90)
 {
     /// <summary>Where Chris's LifeOS runs until production is set up.</summary>
     public const string Staging = "https://lifeos-mz55-staging.fly.dev/";
+
+    /// <summary>How long a timer runs before Windows asks about it; null is never.</summary>
+    [JsonIgnore]
+    public TimeSpan? NudgeAfter => NudgeMinutes > 0 ? TimeSpan.FromMinutes(NudgeMinutes) : null;
 
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
 

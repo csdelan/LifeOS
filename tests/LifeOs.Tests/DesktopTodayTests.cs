@@ -218,16 +218,66 @@ public sealed class DesktopTodayTests(PostgresFixture postgres)
         model.DraftTask();
         var writing = model.Inbox;
         writing[0].Draft!.Title = " ";
-        await model.MakeTaskAsync(Ct);
+        await model.MakeTaskAsync(cancellationToken: Ct);
         Assert.Contains("title", model.Message);
         writing[0].Draft!.Title = "Fix the gate latch ";
         await model.RefreshAsync(Ct);
         Assert.Same(writing, model.Inbox);
-        await model.MakeTaskAsync(Ct);
+        await model.MakeTaskAsync(cancellationToken: Ct);
         Assert.Equal(("Made the task Fix the gate latch.", false), (model.Message, model.CanUndo));
         Assert.Equal([bench], model.Inbox.Select(i => i.Item));
         var tasks = await host.Client.GetFromJsonAsync<JsonElement>("/api/subjects?type=Task", Ct);
         Assert.Equal("Fix the gate latch", Assert.Single(tasks.EnumerateArray().ToList()).GetProperty("title").GetString());
+        Assert.Empty(model.Tasks);
+
+        // Do it today: the same, and it's planned for today, so it's in the focus list.
+        model.OpenItem(bench);
+        model.DraftTask();
+        await model.MakeTaskAsync(forToday: true, Ct);
+        Assert.Equal(("A bench under the window is in today's list.", 0), (model.Message, model.Inbox.Count));
+        Assert.Equal([("A bench under the window", "Planned today")], model.Tasks.Select(t => (t.Title, t.When)));
+    }
+
+    /// <summary>A timer left running is asked about once it has run long, then again as long after; never one that's over.</summary>
+    [Fact]
+    public async Task A_timer_left_running_is_asked_about()
+    {
+        await using var db = await DomainTestDatabase.CreateAsync(postgres, Ct);
+        await using var host = await ApiTestHost.StartAsync(db.ConnectionString, Ct, DomainTestDatabase.ApiZone);
+        var run = await TaskAsync(host, "Easy run", "due", await db.TodayAsync());
+        var clock = new Later();
+        var model = new TodayModel(Client(host), clock);
+        model.SetSignedIn(true);
+        await model.RefreshAsync(Ct);
+        var after = TimeSpan.FromMinutes(90);
+        Assert.Null(await model.NudgeAsync(after, Ct));
+        await model.TimeAsync(run, "start", Ct);
+
+        clock.By = TimeSpan.FromMinutes(89);
+        Assert.Null(await model.NudgeAsync(after, Ct));
+        clock.By = TimeSpan.FromMinutes(91);
+        var nudge = await model.NudgeAsync(after, Ct);
+        Assert.Equal((run, "Easy run", "The timer has been running for 1h 31m. Still on it?"), (nudge!.Task, nudge.Title, nudge.Says));
+
+        // "Still on it" needs no answer: it asks again 90 minutes later, not before.
+        clock.By = TimeSpan.FromMinutes(180);
+        Assert.Null(await model.NudgeAsync(after, Ct));
+        clock.By = TimeSpan.FromMinutes(182);
+        Assert.NotNull(await model.NudgeAsync(after, Ct));
+
+        // Stopped on the web meanwhile: it finds that out instead of asking.
+        clock.By = TimeSpan.FromMinutes(300);
+        (await host.Client.PostAsJsonAsync("/api/timer", new { task = run, action = "stop" }, Ct)).EnsureSuccessStatusCode();
+        Assert.True(model.Running);
+        Assert.Null(await model.NudgeAsync(after, Ct));
+        Assert.False(model.HasTimer);
+    }
+
+    private sealed class Later : TimeProvider
+    {
+        public TimeSpan By { get; set; }
+
+        public override DateTimeOffset GetUtcNow() => base.GetUtcNow() + By;
     }
 
     /// <summary>Do it (CAP-8): from words to a running timer in one go, and done in one click.</summary>

@@ -14,6 +14,8 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <IsPackable>false</IsPackable>
+    <!-- The name Windows puts on the strip's notifications. -->
+    <AssemblyTitle>LifeOS</AssemblyTitle>
     <!-- WPF resolves "en-US" for every window's language, which invariant mode refuses. -->
     <InvariantGlobalization>false</InvariantGlobalization>
   </PropertyGroup>
@@ -22,6 +24,7 @@
     <PackageReference Include="Whisper.net" />
     <PackageReference Include="Whisper.net.Runtime" />
     <PackageReference Include="NAudio.WinMM" />
+    <PackageReference Include="Microsoft.Toolkit.Uwp.Notifications" />
   </ItemGroup>
 
   <ItemGroup>
