@@ -48,6 +48,11 @@ internal sealed class Account : IAccount
 
     public CaptureModel Capture { get; }
 
+    /// <summary>How long a timer may run before <see cref="Nudged"/>; null is never.</summary>
+    public Func<TimeSpan?> NudgeAfter { get; set; } = () => null;
+
+    public event Action<TimerNudge>? Nudged;
+
     public async void Start()
     {
         _second.Tick += OnSecond;
@@ -101,7 +106,17 @@ internal sealed class Account : IAccount
     {
         Today.Tick();
         Capture.Tick();
-        if (Environment.TickCount64 - _looked < Look.TotalMilliseconds || Away())
+        if (Away())
+        {
+            return; // what a long timer has to ask waits until he's back
+        }
+
+        if (NudgeAfter() is { } after && await Today.NudgeAsync(after) is { } nudge)
+        {
+            Nudged?.Invoke(nudge);
+        }
+
+        if (Environment.TickCount64 - _looked < Look.TotalMilliseconds)
         {
             return;
         }

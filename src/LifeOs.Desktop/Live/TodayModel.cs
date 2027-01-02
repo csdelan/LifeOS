@@ -41,6 +41,12 @@ internal sealed record InboxLine(Guid Item, string Title, string? More, string W
     public string Says => $"{Title}. {When}";
 }
 
+/// <summary>A timer that has run a long time without a pause, to ask whether Chris is still on it.</summary>
+internal sealed record TimerNudge(Guid Task, string Title, long Seconds)
+{
+    public string Says => $"The timer has been running for {TodayModel.FormatTracked(Seconds)}. Still on it?";
+}
+
 /// <summary>What the strip and its panel show, and the timer's rules, which are the web's (TASKS-2).</summary>
 internal sealed class TodayModel(ILifeOs api, TimeProvider clock) : INotifyPropertyChanged
 {
@@ -65,6 +71,8 @@ internal sealed class TodayModel(ILifeOs api, TimeProvider clock) : INotifyPrope
     private DateOnly? _settled;
     private (Guid Task, string Title, bool Completing)? _asking;
     private long _reads;
+    private (DateTimeOffset Since, DateTimeOffset At)? _nudged;
+    private DateTimeOffset _nudgeNext;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -321,7 +329,8 @@ internal sealed class TodayModel(ILifeOs api, TimeProvider clock) : INotifyPrope
     }
 
     /// <summary>Makes the Task, which takes the item out of the Inbox (the web's Promote).</summary>
-    public async Task MakeTaskAsync(CancellationToken cancellationToken = default)
+    /// <param name="forToday">Plans it for today as well, so it's in the focus list.</param>
+    public async Task MakeTaskAsync(bool forToday = false, CancellationToken cancellationToken = default)
     {
         if (_open is not { } item || _draft is not { } draft || Busy)
         {
@@ -338,9 +347,23 @@ internal sealed class TodayModel(ILifeOs api, TimeProvider clock) : INotifyPrope
         await WriteAsync(
             async () =>
             {
-                await api.MakeTaskAsync(item, title, cancellationToken);
+                DateOnly today = await api.TodayAsync(cancellationToken);
+                Guid task = await api.MakeTaskAsync(item, title, cancellationToken);
                 (_open, _draft) = (null, null);
-                return $"Made the task {title}.";
+                if (!forToday)
+                {
+                    return $"Made the task {title}.";
+                }
+
+                try
+                {
+                    await api.PlanAsync(task, today, cancellationToken);
+                    return $"{title} is in today's list.";
+                }
+                catch (LifeOsException ex) when (ex is not SignedOutException)
+                {
+                    return $"Made the task {title}, but it isn't planned for today. {ex.Message}"; // the item has left the Inbox, so it can't be tried again here
+                }
             },
             cancellationToken);
     }
@@ -390,6 +413,32 @@ internal sealed class TodayModel(ILifeOs api, TimeProvider clock) : INotifyPrope
             Changed(nameof(Clock), nameof(Recorded));
         }
     }
+
+    /// <summary>
+    /// The running timer, once it has run <paramref name="after"/> without a pause, and again each time
+    /// that long passes. It reads first: the timer may have been stopped on the web since.
+    /// </summary>
+    public async Task<TimerNudge?> NudgeAsync(TimeSpan after, CancellationToken cancellationToken = default)
+    {
+        if (Busy || !NudgeDue(after) || clock.GetUtcNow() < _nudgeNext)
+        {
+            return null;
+        }
+
+        _nudgeNext = clock.GetUtcNow() + TimeSpan.FromMinutes(1); // a failed read is tried again then
+        if (await ReadAsync(cancellationToken) is not null || !NudgeDue(after))
+        {
+            return null;
+        }
+
+        DateTimeOffset now = clock.GetUtcNow();
+        _nudged = (Active!.RunningSince!.Value, now);
+        return new TimerNudge(Active.SubjectId, Active.SubjectTitle, (long)(now - Active.RunningSince.Value).TotalSeconds);
+    }
+
+    private bool NudgeDue(TimeSpan after)
+        => Active is { State: "running", RunningSince: { } since }
+            && clock.GetUtcNow() - (_nudged is { } last && last.Since == since ? last.At : since) >= after;
 
     /// <summary>One write at a time, then what the API holds now, whether it landed or not.</summary>
     /// <param name="undo">An item this takes out of the Inbox, which can go back. One that wasn't in it can't.</param>

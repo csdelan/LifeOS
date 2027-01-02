@@ -74,7 +74,7 @@ LifeOS is Chris's personal life tracker, and his real life data lives in it.
   (`StaleBskGuard`).
 - `src/LifeOs.Desktop`: the desktop strip (WPF), docked to a screen edge as a Windows appbar. It
   shows today's Tasks, what's done and the Inbox, runs the timer, parks, promotes to a Task, captures Sparks, logs what was never
-  a Task and starts a new one at once (Do it, CAP-8), typed or spoken, through the API, never Postgres, on the server
+  a Task and starts a new one at once (Do it, CAP-8), typed or spoken, asks about a timer left running (`Notices`), through the API, never Postgres, on the server
   `.lifeos\desktop.json` names (staging unless changed), so a click in it is a real write. It signs
   in with Google in the browser, back to `http://localhost:5173`. `Live/` holds the client, the
   session, and the timer's, the Spark box's and parking's rules (the web's, TASKS-1/2, CAP-1/2/7 and INBOX-5) with no WPF

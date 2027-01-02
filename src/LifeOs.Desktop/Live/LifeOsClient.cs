@@ -93,8 +93,11 @@ internal interface ILifeOs
     /// <summary>Makes a Task planned for a day; answers its id.</summary>
     Task<Guid> NewTaskAsync(string title, string? description, DateOnly planned, CancellationToken cancellationToken);
 
-    /// <summary>Makes a Task of an Inbox item, which leaves the Inbox.</summary>
-    Task MakeTaskAsync(Guid item, string title, CancellationToken cancellationToken);
+    /// <summary>Makes a Task of an Inbox item, which leaves the Inbox; answers the Task's id.</summary>
+    Task<Guid> MakeTaskAsync(Guid item, string title, CancellationToken cancellationToken);
+
+    /// <summary>Plans a Task for a day.</summary>
+    Task PlanAsync(Guid task, DateOnly day, CancellationToken cancellationToken);
 
     /// <summary>Puts an item back in the Inbox, parked or dismissed.</summary>
     Task FlagAsync(Guid item, CancellationToken cancellationToken);
@@ -185,8 +188,14 @@ internal sealed class LifeOsClient(HttpClient http, Func<bool, CancellationToken
         return (await SendAsync<CreatedRow>(HttpMethod.Post, "api/subjects", new { type = "Task", title, attrs }, cancellationToken)).Id;
     }
 
-    public Task MakeTaskAsync(Guid item, string title, CancellationToken cancellationToken)
-        => WriteAsync("api/promote", () => JsonContent.Create(new { source = item.ToString(), type = "Task", title }, options: Json), cancellationToken);
+    public async Task<Guid> MakeTaskAsync(Guid item, string title, CancellationToken cancellationToken)
+        => (await SendAsync<CreatedRow>(HttpMethod.Post, "api/promote", new { source = item.ToString(), type = "Task", title }, cancellationToken)).Id;
+
+    public Task PlanAsync(Guid task, DateOnly day, CancellationToken cancellationToken)
+        => WriteAsync(
+            "api/attributes",
+            () => JsonContent.Create(new { subject = task.ToString(), attrs = new Dictionary<string, string> { ["scheduled"] = Iso(day) } }, options: Json),
+            cancellationToken);
 
     public Task FlagAsync(Guid item, CancellationToken cancellationToken)
         => WriteAsync("api/flag", () => JsonContent.Create(new { item = item.ToString() }, options: Json), cancellationToken);

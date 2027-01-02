@@ -104,6 +104,8 @@ public partial class PanelWindow : Window
         StripSettings settings = _strip.Settings;
         Fill(Edges, Enum.GetValues<DockEdge>(), e => e.ToString(), settings.Edge, e => _strip.Settings with { Edge = e });
         Fill(Looks, Enum.GetValues<StripTheme>(), ThemeName, settings.Theme, t => _strip.Settings with { Theme = t });
+        Fill(Nudges, [60, 90, 120, 0], m => m == 0 ? "Never" : TodayModel.FormatTracked(m * 60), settings.NudgeMinutes, m => _strip.Settings with { NudgeMinutes = m });
+        NudgesOff.Visibility = Notices.Allowed ? Visibility.Collapsed : Visibility.Visible;
 
         IReadOnlyList<Screen> screens = Screens.All();
         ScreensLabel.Visibility = ScreenChoices.Visibility = screens.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
@@ -326,6 +328,8 @@ public partial class PanelWindow : Window
     private void OnDropDraft(object sender, RoutedEventArgs e) => _strip.Today.DropDraft();
 
     private async void OnMakeTask(object sender, RoutedEventArgs e) => await _strip.Today.MakeTaskAsync();
+
+    private async void OnMakeTaskToday(object sender, RoutedEventArgs e) => await _strip.Today.MakeTaskAsync(forToday: true);
 
     private async void OnTitleKey(object sender, KeyEventArgs e)
     {

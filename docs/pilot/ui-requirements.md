@@ -1168,6 +1168,12 @@ Horizon:    Pilot
 Definition: active
 Build:      built
 
+**Update (2027-01-02 — a timer left running):** Chris asked the strip to nudge him about one. Once a
+timer has run 90 minutes without a pause, Windows shows a notification with **Stop the timer** and
+**Still on it**, and again each 90 minutes after. The strip's Settings change that to an hour, two
+hours or never, per computer. It waits while he's away from the PC, reads the timer again first, and
+goes away when that timer stops.
+
 **Workflow (Chris):**
 - "I'd like a Toggl-like timer widget to start/stop/pause/complete a timer on a task, and it
   will record total duration. This is optional per task, just like with a tool like
@@ -2499,6 +2505,9 @@ it, and couldn't: it was in the Inbox, and the strip listed only today's tasks. 
 two views, **Focus list** and **Inbox**. In the Inbox an item is parked, or opened to read it, make
 it a Task (Promote, with its title to change first), dismiss it, or go to it on the web for the
 rest (other types, Relate, tags, Drop). Undo puts what was parked or dismissed back.
+
+**Update (2027-01-02 — Do it today):** a Task made there had no date, so it wasn't in the Focus
+list. Beside **Make task**, **Do it today** also plans it for today. It doesn't start the timer.
 
 **Ontology fit (Claude):**
 - Maps to: INBOX-1's triage marker with a new state, `parked`, and the home-zone day it comes back

@@ -99,7 +99,8 @@ internal static class SelfCheck
             today.DraftTask();
             await Task.Delay(300);
             Picture(strip.Panel, Path.Combine(folder, "inbox-task.png"));
-            await today.MakeTaskAsync();
+            await today.MakeTaskAsync(forToday: true);
+            Check("An Inbox item is planned for today", lifeOs.Planned);
             await today.DismissAsync(MadeUp.Bench);
             await Task.Delay(300);
             Picture(strip.Panel, Path.Combine(folder, "inbox-undo.png"));
@@ -122,6 +123,19 @@ internal static class SelfCheck
             await Task.Delay(300);
             Picture(strip.Panel, Path.Combine(folder, "do-it-started.png"));
             Picture(strip, Path.Combine(folder, "do-it-rail.png"));
+
+            // The notification about a long timer: Windows takes it, Stop stops that timer only, and it goes.
+            Notices notices = new(today, strip.Dispatcher, () => { });
+            report.Add($"      notifications allowed: {Notices.Allowed}");
+            Guid watering = today.Active!.SubjectId;
+            notices.Show(new TimerNudge(watering, today.TimerTitle, 5400));
+            await Task.Delay(1000);
+            Check("Windows lists the notification", Microsoft.Toolkit.Uwp.Notifications.ToastNotificationManagerCompat.History.GetHistory().Count == 1);
+            Check("An old one stops nothing", !await notices.AnswerAsync(Notices.StopArgument(MadeUp.Run)) && today.Running);
+            strip.Panel.SetupToggle.IsChecked = true;
+            await Task.Delay(300);
+            Picture(strip.Panel, Path.Combine(folder, "settings.png"));
+            strip.Panel.SetupToggle.IsChecked = false;
             Check("Do it starts a timer", began && today.Running && today.Headline == "Water the plants" && strip.RailDone.IsVisible);
             strip.Apply(strip.Settings with { Edge = DockEdge.Top });
             await Task.Delay(500);
@@ -132,6 +146,8 @@ internal static class SelfCheck
             Check("The top bar has room for it", strip.BarDo.IsVisible && strip.BarDone.IsVisible);
             await today.CompleteAsync();
             Check("It completes in one click", !today.HasQuestion && !today.HasTimer);
+            await Task.Delay(500);
+            Check("The notification goes with its timer", Microsoft.Toolkit.Uwp.Notifications.ToastNotificationManagerCompat.History.GetHistory().Count == 0);
             strip.Apply(strip.Settings with { Edge = DockEdge.Right });
             await Task.Delay(500);
             strip.Panel.Hide();
@@ -366,7 +382,19 @@ internal static class SelfCheck
             return Task.FromResult(_quick.Id);
         }
 
-        public Task MakeTaskAsync(Guid item, string title, CancellationToken cancellationToken) => DismissAsync(item, cancellationToken);
+        public bool Planned { get; private set; }
+
+        public async Task<Guid> MakeTaskAsync(Guid item, string title, CancellationToken cancellationToken)
+        {
+            await DismissAsync(item, cancellationToken);
+            return item;
+        }
+
+        public Task PlanAsync(Guid task, DateOnly day, CancellationToken cancellationToken)
+        {
+            Planned = task == Latch && day == _today;
+            return Task.CompletedTask;
+        }
 
         public Task FlagAsync(Guid item, CancellationToken cancellationToken)
         {

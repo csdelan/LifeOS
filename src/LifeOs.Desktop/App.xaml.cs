@@ -38,6 +38,9 @@ public partial class App : Application
         StripSettings settings = StripSettings.Load(StripSettings.DefaultPath);
         Account account = new(settings.ServerAddress);
         _strip = new StripWindow(StripSettings.DefaultPath, settings, account.Today, account.Capture, account);
+        Notices notices = new(account.Today, Dispatcher, () => _strip.OpenPanel());
+        account.NudgeAfter = () => _strip.Settings.NudgeAfter;
+        account.Nudged += notices.Show;
         _strip.Show();
         account.Start();
     }
