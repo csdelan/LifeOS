@@ -54,7 +54,7 @@ public partial class PanelWindow : Window
     internal void Open(Screen screen, DockEdge edge)
     {
         _closeOnSave = false;
-        Lists.ScrollToTop(); // where what came back is
+        Lists.ScrollToTop(); // where today's objectives are
         ShowChoices(screen);
         Place(screen, edge);
         Show();

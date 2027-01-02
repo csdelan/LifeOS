@@ -374,6 +374,21 @@ or, with none chosen or the chosen Goal ended, "Suggested: the Active Goal with 
 date.", and says when a chosen focus has ended. `bsk focus` sets it too, and `life_snapshot`
 shows it.
 
+**Update (2027-01-02 — daily objectives, on the desktop strip):** Chris finds the day's objectives more
+important than the focus list, which can fall into a collapsed section he opens when he wants it.
+- Up to three Tasks are starred for today, in the focus list, by searching open Tasks, or by naming a
+  new one (planned for today). They lead the strip's panel, the strip counts how many are done, and the
+  focus list is folded under them. A fourth is refused in words.
+- A star is the day's, not the Task's: nothing on the Task changes, and a new day starts with none.
+  A finished objective stays, done; one parked, cancelled or archived makes room.
+- From 10 AM Windows asks once if none is picked, until 5 PM. The strip's Settings change the hour or
+  turn it off, per computer.
+- Kept as `day_objectives` events, the newest per day (`v_day_objectives`, migration 0081), so each
+  computer shows the same ones. `GET` and `POST /api/focus/today`.
+- This differs from the workflow above: an unfinished objective drops off quietly overnight and isn't
+  flagged into the Inbox, and an objective is a Task, not a Goal, an Area or free text. Reordering and
+  the web's Focus page aren't built.
+
 **Update (2026-11-17 — built, [focus plan](focus-plan.md) G2):** the Focus card lists the focus
 Goal's Active sub-goals and their target dates as its milestones, and its projects are the
 Active Projects that result in the focus or in any of its Active sub-goals, nearest date first.
@@ -4945,6 +4960,8 @@ not a Commitment base type.)*
   alignment described above. D6 is fully settled.
 - **Reconcile:** TODAY-1 still allows Primary focus as free text / set on the Today screen —
   Chris to align those bullets with "Goal-linked, review-set" when convenient.
+- **Update (2027-01-02):** daily objectives are built for Tasks, and unfinished ones clear overnight
+  without going to the Inbox, as Chris agreed (TODAY-1).
 - **Update (2026-11-17, [focus plan](focus-plan.md)):** the weekly focus is built first (G1),
   set in the daily or weekly review; the monthly one waits for monthly reviews. Chris chose
   sub-goals (a Goal that `serves` a Goal) for a long-term Goal's milestones (G2), which is also
