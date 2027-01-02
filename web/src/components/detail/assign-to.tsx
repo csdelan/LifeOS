@@ -23,7 +23,7 @@ export function AssignTo({ taskId, attributes }: { taskId: string; attributes?: 
   const saving = useWriteAction({ report: "toast", fallback: "Couldn't change who it's assigned to." });
   // Until the list is here it can't say who, and "Nobody" would be a wrong answer.
   if (peopleRead.isError && !people) {
-    return <ReadFailed read={peopleRead} what="Who it's assigned to" className="mt-3" />;
+    return <ReadFailed read={peopleRead} what="Who it's assigned to" />;
   }
   if (!people) return null;
   const urns = assigneeUrns(attributes);
@@ -42,7 +42,7 @@ export function AssignTo({ taskId, attributes }: { taskId: string; attributes?: 
   }
 
   return (
-    <div className="mt-3 flex items-center gap-2">
+    <div className="flex items-center gap-2">
       <span className="text-xs text-muted-foreground">Assigned to</span>
       <Select value={assigned[0]?.id ?? NOBODY} onValueChange={choose} disabled={saving.pending}>
         <SelectTrigger size="sm" className="min-w-40" aria-label="Assign to">

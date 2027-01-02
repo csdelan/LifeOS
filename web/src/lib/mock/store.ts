@@ -773,7 +773,8 @@ export function inboxRows(): InboxItem[] {
 
 /** `POST /api/park`: out of the Inbox until `until`. The .NET tests hold what is refused. */
 export function parkItem(itemRef: string, until: string) {
-  const row = rowFor([...state.inbox, ...state.parked, ...state.resolved.map((r) => r.row)], itemRef);
+  const row =
+    rowFor([...state.inbox, ...state.parked, ...state.resolved.map((r) => r.row)], itemRef) ?? freshRow(itemRef);
   if (!row) return;
   if (until <= todayIso()) throw new Error("Park it until a day after today.");
   unpark(row.itemId);
@@ -781,6 +782,20 @@ export function parkItem(itemRef: string, until: string) {
   state.resolved = state.resolved.filter((r) => r.row.itemId !== row.itemId);
   state.parked = [...state.parked, { ...row, triagedAt: nowIso(), parkedUntil: until }];
   emit();
+}
+
+/** A row for a subject that was never in the Inbox, such as a Task parked from its page. */
+function freshRow(itemRef: string): InboxItem | undefined {
+  const subject = byRef(itemRef);
+  if (!subject) return undefined;
+  return {
+    itemId: newId(),
+    itemKind: "subject",
+    triagedAt: nowIso(),
+    subjectUrn: subject.urn,
+    subjectType: subject.type,
+    subjectTitle: subject.title,
+  };
 }
 
 /** Takes a row off the parked list and answers it as it was before it was parked. */
@@ -808,18 +823,9 @@ export function flagItem(itemRef: string) {
     emit();
     return;
   }
-  if (subject) {
-    state.inbox = [
-      {
-        itemId: newId(),
-        itemKind: "subject",
-        triagedAt: nowIso(),
-        subjectUrn: subject.urn,
-        subjectType: subject.type,
-        subjectTitle: subject.title,
-      },
-      ...state.inbox,
-    ];
+  const fresh = subject ? freshRow(itemRef) : undefined;
+  if (fresh) {
+    state.inbox = [fresh, ...state.inbox];
   } else {
     state.inbox = [
       {

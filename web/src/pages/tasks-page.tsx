@@ -21,18 +21,21 @@ import { useDirty } from "@/components/shell/unsaved-edits";
 import { PeekPanel } from "@/components/shell/panels";
 import { TimerChip } from "@/components/timer/task-timer";
 import { SeriesList } from "@/components/tasks/series-list";
+import { ParkTask } from "@/components/tasks/park-task";
 import { useTaskSettleOnOpen } from "@/components/tasks/use-task-settle-on-open";
 import {
   useAreas,
   useCreateSubject,
   useSubjects,
   useParentOptions,
+  useParked,
   useRelations,
   useTagUniverse,
   useTimers,
 } from "@/lib/queries";
 import { STATUS_BY_TYPE, defaultStatus, type SubjectListItem, type SubjectType } from "@/lib/production-ui-types";
-import { todayIso } from "@/lib/dates";
+import { formatDay, todayIso } from "@/lib/dates";
+import { canPark } from "@/lib/features/parking/can-park";
 import { NONE } from "@/lib/subject-forms";
 import {
   TASK_GROUP_LABEL,
@@ -161,6 +164,9 @@ export function TasksPage() {
     [timers],
   );
 
+  const { data: parked } = useParked();
+  const parkedUntil = useMemo(() => new Map((parked ?? []).map((p) => [p.subjectUrn, p.parkedUntil ?? undefined])), [parked]);
+
   function select(id: string) {
     requestNavigation(() => {
       void navigate({ search: { selected: id } });
@@ -272,13 +278,21 @@ export function TasksPage() {
                       <span className="ml-2 tabular-nums">{grouped[g].length}</span>
                     </h2>
                     {grouped[g].slice(0, drawnIn[g]).map((item) => (
-                      <ListRow
-                        key={item.id}
-                        item={item}
-                        selected={selected === item.id}
-                        onSelect={() => select(item.id)}
-                        trailing={<TimerChip timer={timerById.get(item.id)} />}
-                      />
+                      <div key={item.id} className="flex items-center gap-1">
+                        <ListRow
+                          item={item}
+                          selected={selected === item.id}
+                          onSelect={() => select(item.id)}
+                          className="min-w-0 flex-1"
+                          trailing={
+                            <>
+                              <TimerChip timer={timerById.get(item.id)} />
+                              <ParkedNote until={parkedUntil.get(item.urn)} />
+                            </>
+                          }
+                        />
+                        {parked && canPark(item) ? <ParkTask task={item} until={parkedUntil.get(item.urn)} compact /> : null}
+                      </div>
                     ))}
                   </section>
                 ),
@@ -312,6 +326,11 @@ export function TasksPage() {
       </PeekPanel>
     </div>
   );
+}
+
+/** What a parked Task's row says; the row's Park button changes the day. */
+function ParkedNote({ until }: { until?: string }) {
+  return until ? <span className="text-[0.6875rem] text-muted-foreground">Parked until {formatDay(until)}</span> : null;
 }
 
 /**

@@ -62,7 +62,8 @@ export function ListRow({
       )}
     >
       {withCover && item.cover ? <CoverThumb cover={item.cover} size={36} /> : null}
-      <div className="min-w-0 flex-1">
+      {/* On a phone the chips go on a line of their own rather than squeeze the title out. */}
+      <div className="min-w-0 grow basis-52 md:basis-0">
         <div className="flex items-center gap-2">
           <span
             className={cn("text-sm font-medium", stacked ? "min-w-0 break-words" : "truncate")}

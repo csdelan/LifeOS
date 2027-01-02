@@ -44,8 +44,8 @@ test.describe("golden paths: repeating tasks and timers", () => {
     await expect(dialog).toBeHidden();
 
     const group = (name: string | RegExp) => page.locator("section", { has: page.getByRole("heading", { name }) });
-    const overdue = group(/^Overdue/).getByRole("button", { name: /Water plants/ });
-    const today = group(/^Today/).getByRole("button", { name: /Water plants/ });
+    const overdue = group(/^Overdue/).getByRole("button", { name: /^Water plants/ });
+    const today = group(/^Today/).getByRole("button", { name: /^Water plants/ });
     await expect(overdue).toContainText("Every Wednesday");
     await expect(overdue).toContainText("7 days overdue");
     await expect(today).toContainText("Every Wednesday");
@@ -61,7 +61,7 @@ test.describe("golden paths: repeating tasks and timers", () => {
     await page.getByRole("option", { name: "Completed", exact: true }).click();
     await detail.getByRole("button", { name: "Save" }).click();
     await expect(detail.getByRole("button", { name: "Edit" })).toBeVisible();
-    await expect(group(/^Upcoming/).getByRole("button", { name: /Water plants/ })).toContainText("Oct 28");
+    await expect(group(/^Upcoming/).getByRole("button", { name: /^Water plants/ })).toContainText("Oct 28");
 
     // Close the late one myself: missed, not paid, and gone from the working view.
     await overdue.click();
@@ -71,12 +71,12 @@ test.describe("golden paths: repeating tasks and timers", () => {
     // One success message, the status change's own (code review CR145).
     await expect(page.getByText("Status → Missed")).toHaveCount(1);
     await expect(page.getByText("Marked missed")).toHaveCount(0);
-    await expect(group(/^Overdue/).getByRole("button", { name: /Water plants/ })).toHaveCount(0);
+    await expect(group(/^Overdue/).getByRole("button", { name: /^Water plants/ })).toHaveCount(0);
 
     // The Repeating view lists the task itself, with how it's gone.
     await page.getByRole("combobox", { name: "Status" }).first().click();
     await page.getByRole("option", { name: "Repeating", exact: true }).click();
-    const series = group(/^Repeating/).getByRole("button", { name: /Water plants/ });
+    const series = group(/^Repeating/).getByRole("button", { name: /^Water plants/ });
     await expect(series).toContainText("1 of 2 done");
     await expect(series).toContainText("Oct 28");
     await series.click();

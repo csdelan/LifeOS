@@ -25,6 +25,7 @@ import { ListSkeleton } from "@/components/primitives/skeletons";
 import { useCreateActions } from "@/components/create/create-context";
 import { BountyChip } from "@/components/rewards/bounty-chip";
 import { TaskTimerPanel } from "@/components/timer/task-timer";
+import { ParkTaskRow } from "@/components/tasks/park-task";
 import { AssignTo } from "@/components/detail/assign-to";
 import { CoverBanner } from "@/components/cover/cover-banner";
 import { CoverPicker } from "@/components/cover/cover-picker";
@@ -488,7 +489,10 @@ function ItemDetail({
           />
         ) : null}
         {subject.type === "Task" && !series ? (
-          <AssignTo taskId={subject.id} attributes={subject.attributes} />
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <AssignTo taskId={subject.id} attributes={subject.attributes} />
+            <ParkTaskRow task={subject} />
+          </div>
         ) : null}
       </header>
 

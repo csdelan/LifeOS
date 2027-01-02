@@ -47,6 +47,8 @@ test.describe("accessibility: every page, habits and tasks", () => {
 
       await repeats.getByRole("list", { name: "Repetitions" }).getByRole("button").first().click();
       await expect(repeats.getByRole("button", { name: "Mark missed" })).toBeVisible();
+      // Start fades in once the Task's timer is read; scanned half-way, its contrast is too low.
+      await expect(page.getByRole("region", { name: "Timer" }).getByRole("button", { name: "Start" })).toHaveCSS("opacity", "1");
       await expectAccessible(page);
     });
   }

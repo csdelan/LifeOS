@@ -77,8 +77,12 @@ describe("scoped reads (code review CR107, CR120, CR121)", () => {
     expect(readers(/(?<!function )\buseAlignment\(/g, () => true)).toEqual(["/src/lib/queries.ts", "/src/pages/map-page.tsx"]);
   });
 
-  it("reads the whole Inbox only on the Inbox page: the shell's badge reads its count", () => {
-    expect(readers(/(?<!function )\buseInbox\(/g, () => true)).toEqual(["/src/pages/inbox-page.tsx"]);
+  it("reads the whole Inbox only on the Inbox page, and for Park's Undo: the shell's badge reads its count", () => {
+    // Park on a Task reads it once its choices are opened, so Undo knows whether the Task was in the Inbox.
+    expect(readers(/(?<!function )\buseInbox\(/g, () => true)).toEqual([
+      "/src/components/tasks/park-task.tsx",
+      "/src/pages/inbox-page.tsx",
+    ]);
   });
 
   it("reads a habit's days for a day or a range, never its whole history", () => {
