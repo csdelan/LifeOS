@@ -38,7 +38,7 @@ public sealed class DesktopTodayTests(PostgresFixture postgres)
         return model;
     }
 
-    private static LifeOsClient Client(ApiTestHost host)
+    private static LifeOsClient Client(ApiTestHost host, TimeProvider? clock = null)
     {
         // The host's client carries the owner's token already; the strip sends the same one itself.
         string token = host.Client.DefaultRequestHeaders.Authorization!.Parameter!;
@@ -46,7 +46,7 @@ public sealed class DesktopTodayTests(PostgresFixture postgres)
             new HttpClient { BaseAddress = host.Client.BaseAddress },
             (_, _) => Task.FromResult(token),
             _ => Task.FromResult(new PublicConfig("https://x.supabase.co", "key", DomainTestDatabase.ApiZone[HomeZone.ConfigurationKey]!)),
-            TimeProvider.System);
+            clock ?? TimeProvider.System);
     }
 
     [Fact]
@@ -271,6 +271,95 @@ public sealed class DesktopTodayTests(PostgresFixture postgres)
         Assert.True(model.Running);
         Assert.Null(await model.NudgeAsync(after, Ct));
         Assert.False(model.HasTimer);
+    }
+
+    /// <summary>Today's objectives (TODAY-1): starred in the focus list, found, or named, three at most.</summary>
+    [Fact]
+    public async Task Objectives_are_starred_found_or_named_and_leave_the_focus_list()
+    {
+        await using var db = await DomainTestDatabase.CreateAsync(postgres, Ct);
+        await using var host = await ApiTestHost.StartAsync(db.ConnectionString, Ct, DomainTestDatabase.ApiZone);
+        var today = await db.TodayAsync();
+        var run = await TaskAsync(host, "Easy run", "due", today);
+        var sweep = await TaskAsync(host, "Sweep the garage", "due", today);
+        var shed = await TaskAsync(host, "Paint the shed", "due", today.AddDays(30));
+        var model = Model(host);
+        await model.RefreshAsync(Ct);
+        Assert.Equal((true, true, false, "2 today"), (model.NoObjectives, model.CanAdd, model.ShowsList, model.Count));
+
+        await model.PickAsync(run, true, Ct);
+        Assert.Equal([sweep], model.Tasks.Select(t => t.Id));
+
+        // One that isn't due is found by its words, and its own dates don't change.
+        model.Adding = true;
+        await model.FindAsync("shed paint", Ct);
+        Assert.Equal([shed], model.Found.Select(t => t.Id));
+        await model.PickAsync(shed, true, Ct);
+        Assert.False(model.Adding);
+        Assert.Equal([("Easy run", "Due today · Not started"), ("Paint the shed", $"Due {Days.Say(today.AddDays(30))} · Not started")],
+            model.Objectives.Select(t => (t.Title, t.About)));
+
+        // A name with no task makes one, planned for today; the same name again picks that one.
+        foreach (var attempt in new[] { 1, 2 })
+        {
+            model.Adding = true;
+            await model.FindAsync("Call Sam", Ct);
+            await model.PickNamedAsync(Ct);
+            Assert.Equal(["Easy run", "Paint the shed", "Call Sam"], model.Objectives.Select(t => t.Title));
+            Assert.Equal((false, "Planned today"), (model.CanAdd, model.Objectives[2].When));
+            if (attempt == 1)
+            {
+                await model.PickAsync(model.Objectives[2].Id, false, Ct);
+                Assert.Equal(["Call Sam", "Sweep the garage"], model.Tasks.Select(t => t.Title).Order());
+            }
+        }
+
+        await model.PickAsync(sweep, true, Ct);
+        Assert.Contains("Take one off first", model.Message);
+
+        // It's timed, and finished, where it is: on the objectives, not among the rest of what's done.
+        await model.TimeAsync(shed, "start", Ct);
+        Assert.Contains("Move Paint the shed", model.Question);
+        await model.CompleteAsync(Ct);
+        await model.AnswerAsync(true, Ct);
+        Assert.Equal((true, false, "1 of 3"), (model.Objectives[1].Done, model.HasDone, model.Count));
+    }
+
+    /// <summary>Asked once, by mid-morning, while nothing is picked.</summary>
+    [Fact]
+    public async Task The_day_is_asked_for_its_objectives_once()
+    {
+        await using var db = await DomainTestDatabase.CreateAsync(postgres, Ct);
+        await using var host = await ApiTestHost.StartAsync(db.ConnectionString, Ct, DomainTestDatabase.ApiZone);
+        var run = await TaskAsync(host, "Easy run", "due", await db.TodayAsync());
+        var clock = new Later();
+        var api = Client(host, clock);
+        clock.By = TimeSpan.FromHours(10 - await api.HourAsync(Ct)); // ten in the morning, today
+        var model = new TodayModel(api, clock);
+        model.SetSignedIn(true);
+        await model.RefreshAsync(Ct);
+
+        Assert.False(await model.PickNudgeAsync(11, Ct)); // not yet
+        clock.By += TimeSpan.FromMinutes(2);
+        Assert.True(await model.PickNudgeAsync(10, Ct));
+        clock.By += TimeSpan.FromMinutes(2);
+        Assert.False(await model.PickNudgeAsync(10, Ct)); // once a day
+
+        // Nor when the day is mostly over.
+        var late = new TodayModel(api, clock);
+        late.SetSignedIn(true);
+        await late.RefreshAsync(Ct);
+        clock.By += TimeSpan.FromHours(7);
+        Assert.False(await late.PickNudgeAsync(10, Ct));
+        clock.By -= TimeSpan.FromHours(7);
+
+        // Picked on another computer: it finds that out instead of asking.
+        var other = new TodayModel(api, clock);
+        other.SetSignedIn(true);
+        await other.RefreshAsync(Ct);
+        (await host.Client.PostAsJsonAsync("/api/focus/today", new { taskId = run, picked = true }, Ct)).EnsureSuccessStatusCode();
+        Assert.True(other.NoObjectives);
+        Assert.False(await other.PickNudgeAsync(10, Ct));
     }
 
     private sealed class Later : TimeProvider

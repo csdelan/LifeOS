@@ -63,6 +63,8 @@ public sealed class EventIndexTests(ClassDatabase classDb) : IClassFixture<Class
         new("food days", "SELECT * FROM bsk.v_food_day;", "event_food_day_idx", false),
         // Focus plan G1 (migration 0074): the Primary focus, by its level.
         new("the Primary focus", "SELECT * FROM bsk.v_focus WHERE level = 'weekly';", "event_focus_idx", true),
+        // TODAY-1 (migration 0082): a day's objectives, by the day.
+        new("a day's objectives", "SELECT * FROM bsk.v_day_objectives WHERE day_key = '2026-11-02';", "event_day_objectives_idx", true),
         new("one kind over a time range",
             "SELECT id FROM bsk.event WHERE kind = 'note' AND occurred_at >= now() - interval '7 days' ORDER BY occurred_at DESC LIMIT 20;",
             "event_kind_occurred_idx", true),
@@ -170,6 +172,7 @@ public sealed class EventIndexTests(ClassDatabase classDb) : IClassFixture<Class
         ["bsk.v_award_credit"] = Bounded("some awards' credit by day"),
         ["bsk.v_event"] = Bounded("the change feed"),
         ["bsk.v_exception_day"] = Whole("the domain fold reads every exception day, by design: a few a year"),
+        ["bsk.v_day_objectives"] = Bounded("a day's objectives"),
         ["bsk.v_fast"] = Bounded("one fast"),
         ["bsk.v_focus"] = Bounded("the Primary focus"),
         ["bsk.v_food_day"] = Whole(

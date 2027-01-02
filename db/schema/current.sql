@@ -1,4 +1,4 @@
--- The LifeOS schema as migrations 0001 to 0081 leave it. GENERATED: don't edit it.
+-- The LifeOS schema as migrations 0001 to 0082 leave it. GENERATED: don't edit it.
 -- Change the schema with a new migration in db/migrations, then run
 -- ./scripts/update-schema.ps1 to regenerate this file. CI fails while it is stale.
 --
@@ -238,6 +238,7 @@ CREATE INDEX artifact_object_sha256 ON bsk.artifact_object USING btree (sha256);
 CREATE INDEX event_activity_occurrence_idx ON bsk.event USING btree (((payload ->> 'subject_id'::text)), ((payload ->> 'occurrence'::text)), occurred_at DESC, recorded_at DESC, id DESC) WHERE (kind = 'activity'::text);
 CREATE INDEX event_archive_change_subject ON bsk.event USING btree (((payload ->> 'subject_id'::text)), occurred_at DESC) WHERE (kind = 'archive_change'::text);
 CREATE INDEX event_artifact_idx ON bsk.event USING btree (artifact_id, recorded_at, id) WHERE (artifact_id IS NOT NULL);
+CREATE INDEX event_day_objectives_idx ON bsk.event USING btree ((((payload -> 'day_objectives'::text) ->> 'day'::text)), recorded_at) WHERE ((kind = 'note'::text) AND jsonb_exists(payload, 'day_objectives'::text));
 CREATE INDEX event_exception_day_idx ON bsk.event USING btree ((((payload -> 'exception_day'::text) ->> 'day'::text)), recorded_at) WHERE ((kind = 'note'::text) AND jsonb_exists(payload, 'exception_day'::text));
 CREATE INDEX event_fast_idx ON bsk.event USING btree ((((payload -> 'fast'::text) ->> 'id'::text)), recorded_at) WHERE ((kind = 'activity'::text) AND jsonb_exists(payload, 'fast'::text));
 CREATE INDEX event_focus_idx ON bsk.event USING btree ((((payload -> 'focus'::text) ->> 'level'::text)), recorded_at) WHERE ((kind = 'note'::text) AND jsonb_exists(payload, 'focus'::text));
@@ -432,6 +433,27 @@ CREATE VIEW bsk.v_award_credit AS
     le.event_id
    FROM net n
      JOIN latest_earn le ON le.award_key = n.award_key;
+
+-- TODAY-1, D6: the Tasks Chris picked as a day's objectives, one row per day he picked any: the newest day_objectives event by recorded_at. day_key is the home-zone day (yyyy-MM-dd); tasks a JSON array of Task ids in the order he picked them.
+CREATE VIEW bsk.v_day_objectives AS
+ WITH version AS (
+         SELECT e.id AS event_id,
+            (e.payload -> 'day_objectives'::text) ->> 'day'::text AS day_key,
+            (e.payload -> 'day_objectives'::text) -> 'tasks'::text AS tasks,
+            e.recorded_at,
+            row_number() OVER (PARTITION BY ((e.payload -> 'day_objectives'::text) ->> 'day'::text) ORDER BY e.recorded_at DESC, e.id DESC) AS rn
+           FROM bsk.event e
+          WHERE e.kind = 'note'::text AND jsonb_exists(e.payload, 'day_objectives'::text) AND jsonb_typeof(e.payload -> 'day_objectives'::text) = 'object'::text
+        )
+ SELECT day_key,
+        CASE
+            WHEN jsonb_typeof(tasks) = 'array'::text THEN tasks
+            ELSE '[]'::jsonb
+        END AS tasks,
+    recorded_at AS chosen_at,
+    event_id
+   FROM version
+  WHERE rn = 1 AND day_key IS NOT NULL;
 
 CREATE VIEW bsk.v_event AS
  SELECT id,
@@ -1976,7 +1998,7 @@ BEGIN
 END;
 $function$;
 
--- The record an event is a version of (an Oura record, a meal, a fast, a space photo or rating, a metric reading, a lab visit, an exception day, a workout's note, the Primary focus, a correction of something logged as done), or null when it stands alone. Its newest version by recorded_at is the record.
+-- The record an event is a version of (an Oura record, a meal, a fast, a space photo or rating, a metric reading, a lab visit, an exception day, a workout's note, the Primary focus, a correction of something logged as done, a day's objectives), or null when it stands alone. Its newest version by recorded_at is the record.
 CREATE OR REPLACE FUNCTION bsk.event_record(source_id text, external_id text, payload jsonb)
  RETURNS text
  LANGUAGE sql
@@ -1995,6 +2017,7 @@ AS $function$
         WHEN payload->'workout_note'->>'workout' IS NOT NULL THEN 'workout_note:' || (payload->'workout_note'->>'workout')
         WHEN payload->'focus'->>'level' IS NOT NULL THEN 'focus:' || (payload->'focus'->>'level')
         WHEN payload->'done'->>'id' IS NOT NULL THEN 'done:' || (payload->'done'->>'id')
+        WHEN payload->'day_objectives'->>'day' IS NOT NULL THEN 'day_objectives:' || (payload->'day_objectives'->>'day')
     END;
 $function$;
 

@@ -53,6 +53,11 @@ internal sealed class Account : IAccount
 
     public event Action<TimerNudge>? Nudged;
 
+    /// <summary>The hour from which <see cref="PickNudged"/> asks for the day's objectives; 0 is never.</summary>
+    public Func<int> PickHour { get; set; } = () => 0;
+
+    public event Action? PickNudged;
+
     public async void Start()
     {
         _second.Tick += OnSecond;
@@ -114,6 +119,11 @@ internal sealed class Account : IAccount
         if (NudgeAfter() is { } after && await Today.NudgeAsync(after) is { } nudge)
         {
             Nudged?.Invoke(nudge);
+        }
+
+        if (PickHour() is > 0 and int hour && await Today.PickNudgeAsync(hour))
+        {
+            PickNudged?.Invoke();
         }
 
         if (Environment.TickCount64 - _looked < Look.TotalMilliseconds)

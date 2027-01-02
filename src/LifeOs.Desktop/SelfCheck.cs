@@ -61,9 +61,32 @@ internal static class SelfCheck
             await Task.Delay(500);
             Picture(strip.Panel, Path.Combine(folder, "nothing-typed.png"));
             Picture(strip, Path.Combine(folder, "one-back-strip.png"));
+            Check("The focus list starts folded", !strip.Panel.TaskList.IsVisible && strip.Panel.AddObjective.IsVisible);
+            today.ShowsList = true;
+            await Task.Delay(300);
+            Picture(strip.Panel, Path.Combine(folder, "focus-list.png"));
             Click(Within<Button>(strip.Panel.TaskList).Single(b => b.Content is "30 minute easy run"));
             Check("A task's title opens it in the browser", opened.Count == 1 && opened[0].PathAndQuery == $"/tasks?selected={MadeUp.Run}");
             Check("What came back shows", today.HasBack && strip.Panel.BackCards.Items.Count == 1 && strip.RailBack.IsVisible);
+
+            // Objectives: one starred in the list, one found, and a new one; the count is on the strip.
+            await today.PickAsync(MadeUp.Run, true);
+            today.Adding = true;
+            await today.FindAsync("den");
+            await Task.Delay(300);
+            Picture(strip.Panel, Path.Combine(folder, "objective-find.png"));
+            Check("A task is found to pick", strip.Panel.FoundList.Items.Count == 1 && strip.Panel.FindBox.IsVisible);
+            await today.PickAsync(today.Found[0].Id, true);
+            today.Adding = true;
+            await today.FindAsync("Write to Grandma");
+            await today.PickNamedAsync();
+            lifeOs.Finish("Book the dentist");
+            await today.RefreshAsync();
+            today.ShowsList = false;
+            await Task.Delay(300);
+            Picture(strip.Panel, Path.Combine(folder, "objectives.png"));
+            Picture(strip, Path.Combine(folder, "objectives-strip.png"));
+            Check("Three objectives show, one done", strip.Panel.ObjectiveList.Items.Count == 3 && today.Count == "1 of 3" && !strip.Panel.AddObjective.IsVisible);
 
             // Parking: the days under a task, then a month under what came back, then it's away again.
             today.AskToPark(MadeUp.Run);
@@ -129,8 +152,9 @@ internal static class SelfCheck
             report.Add($"      notifications allowed: {Notices.Allowed}");
             Guid watering = today.Active!.SubjectId;
             notices.Show(new TimerNudge(watering, today.TimerTitle, 5400));
+            notices.AskToPick();
             await Task.Delay(1000);
-            Check("Windows lists the notification", Microsoft.Toolkit.Uwp.Notifications.ToastNotificationManagerCompat.History.GetHistory().Count == 1);
+            Check("Windows lists the notifications", Microsoft.Toolkit.Uwp.Notifications.ToastNotificationManagerCompat.History.GetHistory().Count == 2);
             Check("An old one stops nothing", !await notices.AnswerAsync(Notices.StopArgument(MadeUp.Run)) && today.Running);
             strip.Panel.SetupToggle.IsChecked = true;
             await Task.Delay(300);
@@ -147,7 +171,7 @@ internal static class SelfCheck
             await today.CompleteAsync();
             Check("It completes in one click", !today.HasQuestion && !today.HasTimer);
             await Task.Delay(500);
-            Check("The notification goes with its timer", Microsoft.Toolkit.Uwp.Notifications.ToastNotificationManagerCompat.History.GetHistory().Count == 0);
+            Check("Each goes once it's settled", Microsoft.Toolkit.Uwp.Notifications.ToastNotificationManagerCompat.History.GetHistory().Count == 0);
             strip.Apply(strip.Settings with { Edge = DockEdge.Right });
             await Task.Delay(500);
             strip.Panel.Hide();
@@ -306,17 +330,49 @@ internal static class SelfCheck
         private readonly DateOnly _today = new(2027, 1, 1);
         private readonly List<DoneRow> _done = [new DoneRow(Guid.NewGuid(), "Order new running shoes", "task")];
         private readonly HashSet<Guid> _gone = [];
+        private readonly List<Guid> _picked = [];
+        private readonly HashSet<Guid> _finished = [];
+        private readonly List<TaskRow> _tasks =
+        [
+            new TaskRow(Guid.NewGuid(), "Book the dentist", "In progress", Due: "2026-12-30"),
+            new TaskRow(Run, "30 minute easy run", "Not started", Due: "2027-01-01"),
+            new TaskRow(Guid.NewGuid(), "Fix the side gate latch before the next windy weekend takes it off its hinges", Scheduled: "2027-01-01"),
+        ];
+
         private string _status = "Not started";
         private TimerRow? _timer;
         private (Guid Id, string Title) _quick;
 
         public Task<FocusRead> FocusAsync(CancellationToken cancellationToken) => Task.FromResult(new FocusRead(
             new FocusTitle("Run a 10K this year", ""),
-            [
-                new TaskRow(Guid.NewGuid(), "Book the dentist", "In progress", Due: "2026-12-30"),
-                new TaskRow(Run, "30 minute easy run", _status, Due: "2027-01-01"),
-                new TaskRow(Guid.NewGuid(), "Fix the side gate latch before the next windy weekend takes it off its hinges", Scheduled: "2027-01-01"),
-            ]));
+            [.. _tasks.Select(Now).Where(t => !t.Done)]));
+
+        private TaskRow Now(TaskRow task) => task with
+        {
+            Status = _finished.Contains(task.Id) ? "Completed" : task.Id == Run ? _status : task.Status,
+            Done = _finished.Contains(task.Id),
+        };
+
+        public void Finish(string title) => _finished.Add(_tasks.Single(t => t.Title == title).Id);
+
+        public Task<ObjectivesRead> ObjectivesAsync(CancellationToken cancellationToken)
+            => Task.FromResult(new ObjectivesRead([.. _picked.Select(id => Now(_tasks.Single(t => t.Id == id)))]));
+
+        public Task PickAsync(Guid task, bool picked, CancellationToken cancellationToken)
+        {
+            _picked.Remove(task);
+            if (picked)
+            {
+                _picked.Add(task);
+            }
+
+            return Task.CompletedTask;
+        }
+
+        public Task<IReadOnlyList<TaskRow>> FindTasksAsync(string words, CancellationToken cancellationToken)
+            => Task.FromResult<IReadOnlyList<TaskRow>>([.. _tasks.Where(t => t.Title.Contains(words, StringComparison.OrdinalIgnoreCase))]);
+
+        public Task<int> HourAsync(CancellationToken cancellationToken) => Task.FromResult(10);
 
         public Task<IReadOnlyList<TimerRow>> ActiveTimersAsync(CancellationToken cancellationToken)
             => Task.FromResult<IReadOnlyList<TimerRow>>(_timer is null ? [] : [_timer]);
@@ -379,6 +435,7 @@ internal static class SelfCheck
         public Task<Guid> NewTaskAsync(string title, string? description, DateOnly planned, CancellationToken cancellationToken)
         {
             _quick = (Guid.NewGuid(), title);
+            _tasks.Add(new TaskRow(_quick.Id, title, Scheduled: "2027-01-01"));
             return Task.FromResult(_quick.Id);
         }
 

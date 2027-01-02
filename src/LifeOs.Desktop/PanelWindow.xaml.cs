@@ -54,7 +54,7 @@ public partial class PanelWindow : Window
     internal void Open(Screen screen, DockEdge edge)
     {
         _closeOnSave = false;
-        Lists.ScrollToTop(); // where what came back is
+        Lists.ScrollToTop(); // where today's objectives are
         ShowChoices(screen);
         Place(screen, edge);
         Show();
@@ -105,6 +105,7 @@ public partial class PanelWindow : Window
         Fill(Edges, Enum.GetValues<DockEdge>(), e => e.ToString(), settings.Edge, e => _strip.Settings with { Edge = e });
         Fill(Looks, Enum.GetValues<StripTheme>(), ThemeName, settings.Theme, t => _strip.Settings with { Theme = t });
         Fill(Nudges, [60, 90, 120, 0], m => m == 0 ? "Never" : TodayModel.FormatTracked(m * 60), settings.NudgeMinutes, m => _strip.Settings with { NudgeMinutes = m });
+        Fill(PickHours, [9, StripSettings.MidMorning, 11, 0], h => h == 0 ? "Never" : $"{h} AM", settings.PickHour, h => _strip.Settings with { PickHour = h });
         NudgesOff.Visibility = Notices.Allowed ? Visibility.Collapsed : Visibility.Visible;
 
         IReadOnlyList<Screen> screens = Screens.All();
@@ -233,6 +234,30 @@ public partial class PanelWindow : Window
         if (((FrameworkElement)sender).DataContext is TaskLine task)
         {
             await _strip.Today.TimeAsync(task.Id, task.Does);
+        }
+    }
+
+    /// <summary>Stars a task for today, or takes its star off.</summary>
+    private async void OnPick(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is TaskLine task)
+        {
+            await _strip.Today.PickAsync(task.Id, !task.Picked);
+        }
+    }
+
+    private void OnAddObjective(object sender, RoutedEventArgs e) => _strip.Today.Adding = true;
+
+    private void OnStopAdding(object sender, RoutedEventArgs e) => _strip.Today.Adding = false;
+
+    private async void OnPickNamed(object sender, RoutedEventArgs e) => await _strip.Today.PickNamedAsync();
+
+    private async void OnFindKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            e.Handled = true;
+            await _strip.Today.PickNamedAsync();
         }
     }
 

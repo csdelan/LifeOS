@@ -15,8 +15,11 @@ internal enum StripTheme
 /// <summary>Where the strip sits and how it looks on this computer: Chris wants a rail on one and a top bar on another.</summary>
 internal sealed record StripSettings(
     DockEdge Edge = DockEdge.Right, string? Device = null, StripTheme Theme = StripTheme.Night, string Server = StripSettings.Staging,
-    int NudgeMinutes = 90)
+    int NudgeMinutes = 90, int PickHour = StripSettings.MidMorning)
 {
+    /// <summary>When Windows asks for the day's objectives, if none is picked; 0 is never.</summary>
+    public const int MidMorning = 10;
+
     /// <summary>Where Chris's LifeOS runs until production is set up.</summary>
     public const string Staging = "https://lifeos-mz55-staging.fly.dev/";
 

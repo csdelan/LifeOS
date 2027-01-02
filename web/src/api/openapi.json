@@ -5404,6 +5404,74 @@
         }
       }
     },
+    "/api/focus/today": {
+      "get": {
+        "tags": [
+          "Focus"
+        ],
+        "operationId": "GetDayObjectives",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DayObjectivesRead"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Focus"
+        ],
+        "operationId": "PickDayObjective",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PickDayObjectiveBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DayObjectivesRead"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/artifacts/{id}": {
       "get": {
         "tags": [
@@ -8543,6 +8611,62 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/SubjectListItem"
+            }
+          }
+        }
+      },
+      "DayObjectiveRow": {
+        "required": [
+          "id",
+          "title",
+          "done"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "done": {
+            "type": "boolean"
+          },
+          "due": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "scheduled": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "DayObjectivesRead": {
+        "required": [
+          "day",
+          "tasks"
+        ],
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string"
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DayObjectiveRow"
             }
           }
         }
@@ -12524,6 +12648,18 @@
               "string"
             ],
             "format": "uuid"
+          }
+        }
+      },
+      "PickDayObjectiveBody": {
+        "type": "object",
+        "properties": {
+          "taskId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "picked": {
+            "type": "boolean"
           }
         }
       },
